@@ -13,8 +13,6 @@ extends Node
 ## usa para ningún panel (todos comparten la lista del menú salvo la pausa).
 
 const MENU_MUSIC_PATHS := [
-	"res://sounds/music/menu/botpack_9.mp3",
-	"res://sounds/music/menu/mechanism_eight.mp3",
 	"res://sounds/music/menu/the_course.mp3",
 	"res://sounds/music/menu/skylab_9000.mp3",
 	"res://sounds/music/menu/mekalopolis.mp3",

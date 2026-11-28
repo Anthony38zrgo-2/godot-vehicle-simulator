@@ -299,7 +299,7 @@ func test_menu_to_garage_music_flow() -> void:
 	if music != null:
 		check(music.is_playing_menu_music(), "La música del menú debe estar reproduciéndose en el primer menú")
 		var playlist := music.menu_stream as AudioStreamPlaylist
-		check(playlist != null and playlist.loop and playlist.shuffle and playlist.stream_count == 5, "El menú debe rotar cinco pistas al azar en bucle")
+		check(playlist != null and playlist.loop and playlist.shuffle and playlist.stream_count == 3, "El menú debe rotar tres pistas al azar en bucle")
 		if playlist != null:
 			for index in playlist.stream_count:
 				var track := playlist.get_list_stream(index) as AudioStreamMP3
