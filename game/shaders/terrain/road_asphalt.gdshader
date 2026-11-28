@@ -8,6 +8,7 @@ render_mode fog_disabled;
 #include "res://shaders/lib/math/cpu_gpu_parity.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
 #include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
+#include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 uniform sampler2DArray surface_textures : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float snow_station_m = -1.0;
@@ -19,6 +20,13 @@ varying vec3 world_normal;
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec2 road_uv = vec2(clamp(UV.x, 0.0, 1.0), UV2.y / 4.0);
+	vec4 psx_pack = psx_affine_pack(clip, road_uv, 0.5, 2.0);
+	v_psx_uv_over_w = psx_pack.xy;
+	v_psx_w = psx_pack.z;
+	v_psx_affine_weight = psx_pack.w;
+	POSITION = psx_snap_clip_range(clip, 0.5, 2.0);
 }
 
 void fragment() {
@@ -26,7 +34,7 @@ void fragment() {
 	float lateral = clamp(UV.x, 0.0, 1.0);
 	float edge = 2.0 * abs(lateral - 0.5);
 	float grain = value_noise2_sin(world_position.xz * 1.15);
-	vec2 tile = vec2(lateral, station / 4.0);
+	vec2 tile = psx_resolve_uv(vec2(lateral, station / 4.0));
 	vec3 pavement = texture(surface_textures, vec3(tile, 0.0)).rgb;
 	vec2 shoulder = vec2((1.0 - edge) * 1.4, tile.y);
 	vec3 worn_edge = texture(surface_textures, vec3(shoulder, 1.0)).rgb;
@@ -37,9 +45,9 @@ void fragment() {
 	// Centerline markings sit along the left edge of layers 2..7.
 	float marking_zone = floor(station / 115.0);
 	float marking = 2.0 + floor(hash21_sin(vec2(marking_zone, 7.0)) * 6.0);
-	float stripe_x = 0.063 + (lateral - 0.5) * 2.4;
-	vec3 marked = texture(surface_textures, vec3(stripe_x, station / 5.0, marking)).rgb;
-	float stripe = 1.0 - smoothstep(0.022, 0.050, abs(lateral - 0.5));
+	float stripe_x = 0.063 + (tile.x - 0.5) * 2.4;
+	vec3 marked = texture(surface_textures, vec3(stripe_x, tile.y * 0.8, marking)).rgb;
+	float stripe = 1.0 - smoothstep(0.022, 0.050, abs(tile.x - 0.5));
 	pavement = mix(pavement, marked, stripe);
 
 	float coverage = 0.0;

@@ -11,6 +11,11 @@ const CDI_TERRAIN := preload("res://shaders/terrain/terrain_near_blend.gdshader"
 const CDI_BACKDROP := preload("res://shaders/terrain/terrain_mid_backdrop.gdshader")
 const CDI_REGIONAL := preload("res://shaders/terrain/terrain_far_regional.gdshader")
 const CDI_ASPHALT := preload("res://shaders/terrain/road_asphalt.gdshader")
+const SURFACE_PSX_SNAP_RESOLUTION := Vector2(320.0, 240.0)
+const SURFACE_PSX_SNAP_STRENGTH := 0.25
+const SURFACE_PSX_AFFINE_STRENGTH := 0.45
+const REGIONAL_PSX_SNAP_STRENGTH := 0.40
+const REGIONAL_PSX_AFFINE_STRENGTH := 0.45
 const ShaderEnvironmentBus := preload("res://scripts/shaders/shader_environment_bus.gd")
 const CDI_ASPHALT_TEXTURES := "res://assets/rally/CDI/asfalto_estepa/"
 const ASPHALT_LAYERS := [
@@ -140,6 +145,7 @@ func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = fal
 			sampler.call("set_snow_coverage", rgba_snow.get_width(), rgba_snow.get_height(), rgba_snow.get_data(), _grass_gis_bounds)
 	_asphalt_material = ShaderMaterial.new()
 	_asphalt_material.shader = CDI_ASPHALT
+	_apply_surface_psx_params(_asphalt_material)
 	_asphalt_material.set_shader_parameter("surface_textures", textures)
 	_asphalt_material.set_shader_parameter("snow_station_m", -1.0 if keep_ticlio_roadside_snow else snow_station)
 	_asphalt_material.set_shader_parameter("procedural_surface_enabled", _procedural_surface_enabled)
@@ -638,6 +644,16 @@ func tune_materials(root: Node) -> void:
 			terrain.set_surface_override_material(surface, material)
 
 
+static func _apply_surface_psx_params(
+	material: ShaderMaterial,
+	snap_strength: float = SURFACE_PSX_SNAP_STRENGTH,
+	affine_strength: float = SURFACE_PSX_AFFINE_STRENGTH,
+) -> void:
+	material.set_shader_parameter("psx_snap_resolution", SURFACE_PSX_SNAP_RESOLUTION)
+	material.set_shader_parameter("psx_snap_strength", snap_strength)
+	material.set_shader_parameter("psx_affine_strength", affine_strength)
+
+
 func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if mesh_name == "Road" and _asphalt_material != null:
 		return _asphalt_material
@@ -658,6 +674,10 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 		return _terrain_materials[mode]
 	var material := ShaderMaterial.new()
 	material.shader = CDI_REGIONAL if mode == 4 else (CDI_BACKDROP if mode == 3 else CDI_TERRAIN)
+	if mode == 4:
+		_apply_surface_psx_params(material, REGIONAL_PSX_SNAP_STRENGTH, REGIONAL_PSX_AFFINE_STRENGTH)
+	else:
+		_apply_surface_psx_params(material)
 	material.set_shader_parameter("terrain_palette", terrain_palette)
 	material.set_shader_parameter("grass_gis", _grass_gis)
 	material.set_shader_parameter("grass_gis_bounds", _grass_gis_bounds)

@@ -40,8 +40,8 @@
         "psx_dither_strength": 0.35,
         "psx_dither_scale": 1.0,
         "psx_snap_resolution": [320.0, 240.0],
-        "psx_snap_strength": 0.56,
-        "psx_affine_strength": 0.48,
+        "psx_snap_strength": 0.40,
+        "psx_affine_strength": 0.45,
         "psx_gouraud_mix": 0.35
       }
     },

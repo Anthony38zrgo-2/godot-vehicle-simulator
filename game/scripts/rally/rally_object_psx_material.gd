@@ -6,6 +6,9 @@ const SURFACE := preload("res://shaders/props/psx_object_opaque.gdshader")
 const SURFACE_NO_FOG := preload("res://shaders/props/psx_object_opaque_nofog.gdshader")
 const SURFACE_ALPHA := preload("res://shaders/props/psx_object_alpha.gdshader")
 const SURFACE_ALPHA_NO_FOG := preload("res://shaders/props/psx_object_alpha_nofog.gdshader")
+const DEFAULT_PSX_SNAP_RESOLUTION := Vector2(320.0, 240.0)
+const DEFAULT_PSX_SNAP_STRENGTH := 0.40
+const DEFAULT_PSX_AFFINE_STRENGTH := 0.45
 
 
 static func from_standard(source: Material) -> Material:
@@ -24,6 +27,9 @@ static func from_standard(source: Material) -> Material:
 			return source
 	material.resource_name = source.resource_name
 	material.next_pass = source.next_pass
+	material.set_shader_parameter("psx_snap_resolution", DEFAULT_PSX_SNAP_RESOLUTION)
+	material.set_shader_parameter("psx_snap_strength", DEFAULT_PSX_SNAP_STRENGTH)
+	material.set_shader_parameter("psx_affine_strength", DEFAULT_PSX_AFFINE_STRENGTH)
 	material.set_shader_parameter("tint", base.albedo_color)
 	material.set_shader_parameter("billboard_y", base.billboard_mode == BaseMaterial3D.BILLBOARD_FIXED_Y)
 	material.set_shader_parameter("cull_side", base.cull_mode)

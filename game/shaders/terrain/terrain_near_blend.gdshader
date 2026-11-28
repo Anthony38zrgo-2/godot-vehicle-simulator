@@ -10,47 +10,67 @@ render_mode fog_disabled;
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
 #include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
+#include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 uniform int terrain_mode = 0;
 uniform float loose_gravel_scale : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 world_point;
 varying vec3 world_normal;
+varying vec3 v_world_affine;
+varying float v_affine_w;
 
 void vertex() {
-	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_point = wp;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 psx_pack = psx_affine_pack(clip, UV, 0.5, 2.0);
+	v_psx_uv_over_w = psx_pack.xy;
+	v_psx_w = psx_pack.z;
+	v_psx_affine_weight = psx_pack.w;
+	float w_eff = max(clip.w, 1.0);
+	v_world_affine = wp * w_eff;
+	v_affine_w = w_eff;
+	POSITION = psx_snap_clip_range(clip, 0.5, 2.0);
 }
 
 void fragment() {
 	vec3 p = world_point;
+	vec3 p_tex = p;
+	if (v_psx_affine_weight > 0.001) {
+		vec3 wp_affine = v_world_affine / max(v_affine_w, 0.001);
+		vec3 affine_delta = clamp(wp_affine - p, vec3(-2.5), vec3(2.5));
+		p_tex = p + affine_delta * v_psx_affine_weight;
+	}
+	vec2 tex_uv = psx_resolve_uv(UV);
 	vec3 n = normalize(world_normal);
-	float fine = value_noise2_sin(p.xz * 0.82);
-	float patch = value_noise2_sin(p.xz * 0.052) * 0.70 + fine * 0.30;
+	float fine = value_noise2_sin(p_tex.xz * 0.82);
+	float patch = value_noise2_sin(p_tex.xz * 0.052) * 0.70 + fine * 0.30;
 	vec3 zone = zone_layers(UV2.y);
 
 	if (terrain_mode == 2) {
 		float edge = min(UV.x, 1.0 - UV.x);
 		float gravel = smoothstep(0.0, 0.085 + fine * 0.030, edge);
-		ALBEDO = mix(zone_shoulder(p, zone), zone_texture(UV, 0.0, 4.0, zone), gravel);
+		ALBEDO = mix(zone_shoulder(p_tex, zone), zone_texture(tex_uv, 0.0, 4.0, zone), gravel);
 	} else {
-		vec3 cover = ground_cover(p, patch);
+		vec3 cover = ground_cover(p_tex, patch);
 		if (terrain_mode == 1) {
 			float side = clamp(UV2.x, 0.0, 1.0);
 			float grass = smoothstep(0.37 + fine * 0.15, 0.99, side);
 			float incline = degrees(acos(clamp(abs(n.y), 0.0, 1.0)));
 			float exposure = smoothstep(12.0, 33.0, incline + (fine - 0.5) * 9.0);
 			float rock = exposure * smoothstep(0.08, 0.30, side) * (1.0 - smoothstep(0.58, 0.99, side));
-			float mineral = value_noise2_sin(p.xz * 0.19 + vec2(7.0, 23.0));
+			float mineral = value_noise2_sin(p_tex.xz * 0.19 + vec2(7.0, 23.0));
 			float scree = smoothstep(0.22, 0.68, mineral) * exposure;
 			vec3 soil = mix(
-				zone_shoulder(p, zone),
-				palette_layer(p.xz / 2.5, 13.0),
+				zone_shoulder(p_tex, zone),
+				palette_layer(p_tex.xz / 2.5, 13.0),
 				exposure * smoothstep(0.0, 0.12, side) * (1.0 - smoothstep(0.60, 0.95, side))
 			);
-			vec3 debris = zone_texture(p.xz / 2.0 + terrain_warp(p.xz) * 0.64, 17.0, 2.0, zone);
+			vec3 debris = zone_texture(p_tex.xz / 2.0 + terrain_warp(p_tex.xz) * 0.64, 17.0, 2.0, zone);
 			ALBEDO = mix(
-				mix(mix(soil, debris, scree * smoothstep(0.0, 0.12, side)), cut_rock(p, n, zone), rock),
+				mix(mix(soil, debris, scree * smoothstep(0.0, 0.12, side)), cut_rock(p_tex, n, zone), rock),
 				cover,
 				grass
 			);
@@ -59,7 +79,7 @@ void fragment() {
 		}
 	}
 
-	ALBEDO *= terrain_macro_tone(p.xz);
+	ALBEDO *= terrain_macro_tone(p_tex.xz);
 	float road_roughness = 0.95;
 	float road_specular = 0.0;
 	vec3 road_emission = vec3(0.0);
@@ -138,7 +158,7 @@ void fragment() {
 		road_specular = wet_opt.z * 0.65 * snow_suppress * (1.0 - emergent_stones * 0.50) * (1.0 - dry_clay_cov * 0.45);
 	} else if (terrain_mode != 2) {
 		float ditch = terrain_mode == 1 ? 1.0 - smoothstep(0.24, 0.73, UV2.x) : 0.0;
-		ALBEDO = ticlio_winter_ground(ALBEDO, p, n, length(VERTEX), ditch);
+		ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, length(VERTEX), ditch);
 	}
 
 	float haze = depth_haze_factor(length(VERTEX));

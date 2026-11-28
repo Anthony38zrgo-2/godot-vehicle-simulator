@@ -16,8 +16,8 @@ extends Node3D
 @export var louver_material := ""
 @export_group("PSX Vehicle Distortion")
 @export var psx_snap_resolution := Vector2(320.0, 240.0)
-const DEFAULT_PSX_SNAP_STRENGTH := 0.48
-const DEFAULT_PSX_AFFINE_STRENGTH := 0.45
+const DEFAULT_PSX_SNAP_STRENGTH := 0.40
+const DEFAULT_PSX_AFFINE_STRENGTH := 0.80
 
 @export_range(0.0, 1.0) var psx_snap_strength := DEFAULT_PSX_SNAP_STRENGTH
 @export_range(0.0, 1.0) var psx_affine_strength := DEFAULT_PSX_AFFINE_STRENGTH

@@ -944,6 +944,9 @@ func _make_material(visual: MeshInstance3D) -> Material:
 		outlined.set_shader_parameter("card_center", visual.mesh.get_aabb().get_center())
 		outlined.set_shader_parameter("alpha_cutoff", ALPHA_SCISSOR_THRESHOLD)
 		outlined.set_shader_parameter("face_camera", face_camera)
+		outlined.set_shader_parameter("psx_snap_resolution", ObjectMaterial.DEFAULT_PSX_SNAP_RESOLUTION)
+		outlined.set_shader_parameter("psx_snap_strength", ObjectMaterial.DEFAULT_PSX_SNAP_STRENGTH)
+		outlined.set_shader_parameter("psx_affine_strength", ObjectMaterial.DEFAULT_PSX_AFFINE_STRENGTH)
 		material.next_pass = outlined
 	return ObjectMaterial.from_standard(material)
 
