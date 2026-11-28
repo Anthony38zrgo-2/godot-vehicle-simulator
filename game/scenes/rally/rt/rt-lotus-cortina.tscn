@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/rally/rally_escort_vehicle.gd" id="vehicle"]
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-lotus-cortina/chassis.glb" id="chassis"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-lotus-cortina/wheel_rear_left.glb" id="rear_left"]
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-lotus-cortina/wheel_rear_right.glb" id="rear_right"]
 [ext_resource type="Script" path="res://scripts/rally/rally_toon_surface.gd" id="toon"]
+[ext_resource type="Texture2D" path="res://assets/rally/liveries/rt-lotus-cortina_glass_reflection.png" id="glass_mask"]
 
 [sub_resource type="PhysicsMaterial" id="surface"]
 friction = 0.35
@@ -31,6 +32,8 @@ cockpit_camera_enabled = false
 [node name="Chassis" parent="." instance=ExtResource("chassis")]
 script = ExtResource("toon")
 pixel_albedo = true
+glass_reflection_material = "LotusCortina_Stylized_PSX"
+glass_reflection_mask = ExtResource("glass_mask")
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("vfx")

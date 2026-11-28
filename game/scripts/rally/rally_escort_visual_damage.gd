@@ -127,6 +127,8 @@ func _make_tinted_glass(texture: Texture2D, cracked: bool) -> ShaderMaterial:
 	material.shader = EXTERIOR_GLASS
 	material.set_shader_parameter("glass_texture", texture)
 	material.set_shader_parameter("cracked", cracked)
+	material.set_shader_parameter("use_glass_reflection", true)
+	material.set_shader_parameter("glass_full_surface", true)
 	material.set_shader_parameter("rain_intensity", _rain_intensity)
 	material.set_shader_parameter("car_speed_mps", _car_speed_mps)
 	material.set_shader_parameter("rain_scroll", _rain_scroll)

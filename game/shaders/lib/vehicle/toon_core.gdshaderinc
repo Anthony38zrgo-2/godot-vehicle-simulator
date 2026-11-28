@@ -1,5 +1,5 @@
 // Shared stylized toon vehicle surface core (used by vehicle_toon, vehicle_toon_cutout, vehicle_louver).
-// Depends on: hash_noise, psx_projection, base_albedo_contract, dirt_overlay, paint_bands
+// Depends on: global_env_uniforms, hash_noise, dither_quantize_fn, psx_projection, base_albedo_contract, dirt_overlay, paint_bands, psx_glass_stylized
 
 #ifdef TOON_ALPHA_CUTOUT
 uniform float alpha_cutoff = 0.5;
@@ -27,8 +27,6 @@ uniform float paint_env_strength : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D paint_env_map : source_color, filter_linear, repeat_disable;
 uniform sampler2D paint_env_mask : hint_default_white, filter_nearest, repeat_disable;
 uniform float paint_env_mask_threshold = 0.30;
-uniform bool use_glass_reflection = false;
-uniform sampler2D glass_reflection_mask : filter_nearest, repeat_disable, hint_default_black;
 group_uniforms;
 
 varying vec3 v_up_view;
@@ -38,6 +36,8 @@ varying float v_painted_edge;
 
 void vertex() {
 	dirt_position = dirt_local_position(VERTEX);
+	v_glass_local_pos = VERTEX;
+	v_glass_local_normal = NORMAL;
 	vec3 pb = paint_bands_vertex_pack(VERTEX, NORMAL);
 	v_body_height = pb.x;
 	v_body_surface_up = pb.y;
@@ -74,15 +74,26 @@ void fragment() {
 		NORMAL = normalize(NORMAL - normalize(v_up_view) * bias);
 	}
 	v_reflection_dither = 0.0;
-	if (use_glass_reflection || (enable_vehicle_reflections && use_banded_body_paint)) {
+	if (enable_vehicle_reflections && use_banded_body_paint) {
 		v_reflection_dither = reflection_ordered_dither(FRAGCOORD.xy, VIEWPORT_SIZE, psx_snap_resolution);
 	}
 	vec4 dirt = dirt_sample();
+	vec4 glass_res = vec4(0.0);
 	if (use_glass_reflection) {
-		vec2 glass_mask = texture(glass_reflection_mask, tex_uv).rg * (1.0 - v_body_paint_coverage);
-		dirt.a *= 1.0 - step(0.1, max(glass_mask.x, glass_mask.y));
+		glass_res = psx_eval_stylized_glass(
+			tex_uv,
+			NORMAL,
+			VIEW,
+			INV_VIEW_MATRIX,
+			FRAGCOORD.xy,
+			VIEWPORT_SIZE,
+			v_body_paint_coverage,
+			paint.rgb
+		);
+		dirt.a *= 1.0 - step(0.15, glass_res.a);
 	}
-	ALBEDO = mix(paint.rgb, dirt.rgb, dirt.a);
+	vec3 surface_albedo = mix(paint.rgb, dirt.rgb, dirt.a);
+	ALBEDO = mix(surface_albedo, vec3(0.0), glass_res.a);
 	vec3 total_emission = emission_color * emission_energy;
 	if (enable_vehicle_reflections && paint_env_strength > 0.001) {
 		float coverage = use_banded_body_paint
@@ -98,15 +109,7 @@ void fragment() {
 			total_emission += streak * sheen * smoothstep(-0.30, 0.16, v_body_surface_up);
 		}
 	}
-	if (use_glass_reflection) {
-		vec2 glass = texture(glass_reflection_mask, tex_uv).rg * (1.0 - v_body_paint_coverage);
-		vec3 reflected = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
-		float sky = smoothstep(-0.12, 0.55, reflected.y);
-		float grazing = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-		float windshield = reflection_bands_3(glass.x * (0.35 + 0.65 * sky) * (0.62 + 0.38 * grazing), v_reflection_dither);
-		float side_window = reflection_bands_3(glass.y * (0.32 + 0.68 * sky), v_reflection_dither);
-		total_emission += vec3(0.016, 0.065, 0.095) * windshield + vec3(0.014, 0.050, 0.077) * side_window;
-	}
+	total_emission = mix(total_emission, glass_res.rgb, glass_res.a);
 #ifdef VEHICLE_LOUVER_SLATS
 	total_emission = louver_emission(VERTEX);
 #endif

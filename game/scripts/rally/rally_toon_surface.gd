@@ -13,6 +13,7 @@ extends Node3D
 @export var glass_reflection_material := ""
 @export var glass_reflection_materials: PackedStringArray
 @export var glass_reflection_mask: Texture2D
+@export var glass_full_surface := false
 @export var louver_material := ""
 @export_group("PSX Vehicle Distortion")
 @export var psx_snap_resolution := Vector2(320.0, 240.0)
@@ -178,7 +179,62 @@ func _collect_wheel_meshes() -> Array[Node]:
 	return meshes
 
 
+func _compute_chassis_glass_bounds(meshes: Array[Node]) -> Dictionary:
+	# First try exact vertex bounds of dedicated glass surfaces (immune to antennas/roof racks).
+	var g_min_y := INF
+	var g_max_y := -INF
+	var g_max_abs_x := 0.0
+	var has_exact_glass := false
+	if glass_full_surface:
+		for visual_node in meshes:
+			var visual := visual_node as MeshInstance3D
+			if visual == null or visual.mesh == null:
+				continue
+			for s in visual.mesh.get_surface_count():
+				var mat := visual.get_active_material(s)
+				if mat == null:
+					continue
+				if mat.resource_name == glass_reflection_material or glass_reflection_materials.has(mat.resource_name):
+					var arrays := visual.mesh.surface_get_arrays(s)
+					if arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+						var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+						for v in verts:
+							g_min_y = minf(g_min_y, v.y)
+							g_max_y = maxf(g_max_y, v.y)
+							g_max_abs_x = maxf(g_max_abs_x, absf(v.x))
+							has_exact_glass = true
+	if has_exact_glass and (g_max_y - g_min_y) > 0.12:
+		return {
+			"y_range": Vector2(g_min_y + 0.02, g_max_y - 0.01),
+			"cabin_half_width": clampf(g_max_abs_x * 0.92, 0.44, 0.80),
+		}
+	var has_bounds := false
+	var min_x := INF
+	var max_x := -INF
+	var max_y := -INF
+	for visual_node in meshes:
+		var visual := visual_node as MeshInstance3D
+		if visual == null or visual.mesh == null:
+			continue
+		var aabb := visual.mesh.get_aabb()
+		if aabb.size.length_squared() < 1e-6:
+			continue
+		has_bounds = true
+		min_x = minf(min_x, aabb.position.x)
+		max_x = maxf(max_x, aabb.end.x)
+		max_y = maxf(max_y, aabb.end.y)
+	if not has_bounds:
+		return {"y_range": Vector2(0.86, 1.26), "cabin_half_width": 0.60}
+	var roof_y := max_y
+	var win_top := roof_y - 0.03
+	var win_bot := maxf(roof_y - 0.38, 0.45)
+	var body_half_w := 0.5 * (max_x - min_x)
+	var cabin_half_w := clampf(body_half_w * 0.72, 0.44, 0.78)
+	return {"y_range": Vector2(win_bot, win_top), "cabin_half_width": cabin_half_w}
+
+
 func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Dictionary) -> void:
+	var glass_bounds := _compute_chassis_glass_bounds(meshes) if not is_wheel else {}
 	for visual_node in meshes:
 		var visual := visual_node as MeshInstance3D
 		if visual == null or visual.mesh == null:
@@ -207,11 +263,18 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 					surface_material.set_shader_parameter("body_paint_end_drop", banded_paint_end_drop)
 					surface_material.set_shader_parameter("paint_env_map", _gt2_env_map())
 					surface_material.set_shader_parameter("paint_env_strength", 0.12)
-				if not is_wheel and not gt2_vehicle_shading and glass_reflection_mask != null \
-						and (source.resource_name == glass_reflection_material \
-						or glass_reflection_materials.has(source.resource_name)):
+				var is_glass_target := (
+					source.resource_name == glass_reflection_material
+					or glass_reflection_materials.has(source.resource_name)
+				)
+				if not is_wheel and not gt2_vehicle_shading and is_glass_target \
+						and (glass_full_surface or glass_reflection_mask != null):
 					surface_material.set_shader_parameter("use_glass_reflection", true)
-					surface_material.set_shader_parameter("glass_reflection_mask", glass_reflection_mask)
+					surface_material.set_shader_parameter("glass_full_surface", glass_full_surface)
+					surface_material.set_shader_parameter("glass_window_y_range", glass_bounds.get("y_range", Vector2(0.86, 1.26)))
+					surface_material.set_shader_parameter("glass_cabin_half_width", float(glass_bounds.get("cabin_half_width", 0.60)))
+					if glass_reflection_mask != null:
+						surface_material.set_shader_parameter("glass_reflection_mask", glass_reflection_mask)
 				if not is_wheel and not gt2_vehicle_shading and not louver_material.is_empty() \
 						and source.resource_name == louver_material:
 					surface_material.shader = LOUVER

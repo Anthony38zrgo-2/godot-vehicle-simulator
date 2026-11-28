@@ -40,6 +40,7 @@ banded_paint_height_range = Vector2(0.28, 1.00)
 banded_paint_end_drop = Vector2(0.045, 0.030)
 glass_reflection_material = "Saab96_Cristales"
 glass_reflection_mask = ExtResource("glass_mask")
+glass_full_surface = true
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("vfx")

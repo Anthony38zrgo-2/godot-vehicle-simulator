@@ -41,6 +41,7 @@ banded_paint_height_range = Vector2(0.40, 1.24)
 banded_paint_end_drop = Vector2(0.045, 0.025)
 glass_reflection_material = "Glass"
 glass_reflection_mask = ExtResource("glass_mask")
+glass_full_surface = true
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("8_vfx")
