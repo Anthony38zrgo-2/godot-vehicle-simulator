@@ -1951,8 +1951,8 @@ pub fn loose_gravel_and_mud_coverage(
 ///   strictly confined to the outer ~10-14% berms (`|lateral_t| >= 0.85`), leaving the
 ///   driving lane bare.
 /// - Sustained snowfall regime (`mean_mm > 1.8 mm`): berm drifts advance inward toward
-///   the outer wheel tracks and snow accumulates along the central crown ridge between
-///   the wheel tracks (`|lateral_t| < 0.24`), receding first from the tracks during thaw.
+///   the outer wheel tracks (`|lateral_t| >= 0.64`) while the central carriageway and
+///   crown remain snow-free (edge-only snow).
 pub fn local_pattern_coverage(
     mean_mm: f32,
     full_mm: f32,
@@ -1968,7 +1968,7 @@ pub fn local_pattern_coverage(
     let abs_t = lateral_t.abs().clamp(0.0, 1.0);
     let sustained = smoothstep(1.80, full_mm.max(3.5) * 1.25, mean_mm);
     let min_berm_abs_t = lerpf(0.85, 0.64, sustained);
-    if abs_t < min_berm_abs_t && sustained <= 0.001 {
+    if abs_t < min_berm_abs_t {
         return 0.0;
     }
     let side_off = if lateral_t >= 0.0 { [0.0_f32, 0.0] } else { [41.7_f32, 29.3] };
@@ -1976,60 +1976,34 @@ pub fn local_pattern_coverage(
     let patch_raw = spatial_patch_field(shader_station_m, lateral_t, seed_offset);
     let amount = smoothstep(min_visible_mm, full_mm, mean_mm);
 
-    // 1. Outer berm / shoulder snow ribbon (advances inward during sustained snowfall)
+    // Outer berm / shoulder snow ribbon only (advances inward during sustained snowfall)
     let mut berm_cov = 0.0_f32;
-    if abs_t >= min_berm_abs_t {
-        let gate_lo = lerpf(0.58, 0.36, amount);
-        let gate = smoothstep(gate_lo, gate_lo + 0.22, patch_raw);
-        if gate > 0.001 {
-            let edge_jit1 = value_noise2(
-                shader_station_m * 0.32,
-                abs_t * 6.0,
-                [s_off[0] + 7.1, s_off[1] + 13.9],
-            );
-            let edge_jit2 = value_noise2(
-                shader_station_m * 1.15,
-                abs_t * 14.0,
-                [s_off[0] + 23.4, s_off[1] + 41.8],
-            );
-            let scallop = (edge_jit1 - 0.5) * 0.055 + (edge_jit2 - 0.5) * 0.032;
-            let dist_from_edge = 1.0 - abs_t;
-            let max_w = lerpf(0.142, 0.34, sustained);
-            let base_w = lerpf(0.10, 0.26, sustained);
-            let ribbon_width = (base_w * (0.40 + 0.60 * amount) * (0.35 + 0.65 * gate) + scallop * gate)
-                .clamp(0.0, max_w);
-            if ribbon_width > 0.004 {
-                let profile = 1.0 - smoothstep(ribbon_width * 0.24, ribbon_width, dist_from_edge);
-                berm_cov = (profile * smoothstep(0.0, 0.20, gate) * (0.45 + 0.55 * amount)).clamp(0.0, 1.0);
-            }
-        }
-    }
-
-    // 2. Central inter-track snow deposit during sustained snowfall (recedes with thaw)
-    let mut crown_cov = 0.0_f32;
-    if sustained > 0.001 && abs_t < 0.28 {
-        let c_patch = spatial_patch_field(
-            shader_station_m + 37.0,
-            0.0,
-            [seed_offset[0] + 19.3, seed_offset[1] + 23.7],
+    let gate_lo = lerpf(0.58, 0.36, amount);
+    let gate = smoothstep(gate_lo, gate_lo + 0.22, patch_raw);
+    if gate > 0.001 {
+        let edge_jit1 = value_noise2(
+            shader_station_m * 0.32,
+            abs_t * 6.0,
+            [s_off[0] + 7.1, s_off[1] + 13.9],
         );
-        let c_gate = smoothstep(0.34, 0.58, c_patch);
-        if c_gate > 0.001 {
-            let c_jit = value_noise2(
-                shader_station_m * 0.45,
-                lateral_t * 7.0,
-                [seed_offset[0] + 59.1, seed_offset[1] + 17.4],
-            );
-            let crown_w = (0.22 * sustained * (0.55 + 0.45 * c_gate) + (c_jit - 0.5) * 0.05 * sustained)
-                .clamp(0.0, 0.26);
-            if crown_w > 0.005 {
-                let c_prof = 1.0 - smoothstep(crown_w * 0.25, crown_w, abs_t);
-                crown_cov = (c_prof * c_gate * sustained * 0.82).clamp(0.0, 1.0);
-            }
+        let edge_jit2 = value_noise2(
+            shader_station_m * 1.15,
+            abs_t * 14.0,
+            [s_off[0] + 23.4, s_off[1] + 41.8],
+        );
+        let scallop = (edge_jit1 - 0.5) * 0.055 + (edge_jit2 - 0.5) * 0.032;
+        let dist_from_edge = 1.0 - abs_t;
+        let max_w = lerpf(0.142, 0.34, sustained);
+        let base_w = lerpf(0.10, 0.26, sustained);
+        let ribbon_width = (base_w * (0.40 + 0.60 * amount) * (0.35 + 0.65 * gate) + scallop * gate)
+            .clamp(0.0, max_w);
+        if ribbon_width > 0.004 {
+            let profile = 1.0 - smoothstep(ribbon_width * 0.24, ribbon_width, dist_from_edge);
+            berm_cov = (profile * smoothstep(0.0, 0.20, gate) * (0.45 + 0.55 * amount)).clamp(0.0, 1.0);
         }
     }
 
-    berm_cov.max(crown_cov)
+    berm_cov
 }
 
 #[inline]
@@ -6233,7 +6207,7 @@ mod tests {
         assert!(s_low.cloud_cover >= 0.65 && s_low.snow_mm > 0.25 && s_low.ground_c > 0.15 && s_low.water_mm > 0.05 && s_low.snow_coverage == 0.0);
         assert!(s_mid.rain_mm_h > 0.5 && s_mid.snow_mm <= 0.01 && s_mid.snow_coverage <= 0.001 && s_mid.water_mm > 0.1);
         assert_eq!(s_abra_track.snow_coverage, 0.0);
-        assert!(s_abra_center.snow_mm_h > 0.5 && s_abra_center.snow_mm > 0.5 && abra_edge_max > 0.15 && abra_crown_max > 0.05);
+        assert!(s_abra_center.snow_mm_h > 0.5 && s_abra_center.snow_mm > 0.5 && abra_edge_max > 0.15 && abra_crown_max == 0.0);
     }
 
     #[test]
@@ -6422,7 +6396,7 @@ mod tests {
         );
         assert!(s_mid.rain_mm_h > 0.5 && s_mid.snow_mm <= 0.01);
         assert_eq!(s_abra_track.snow_coverage, 0.0);
-        assert!(s_abra.snow_mm_h > 0.5 && abra_edge_max > 0.15 && abra_crown_max > 0.05);
+        assert!(s_abra.snow_mm_h > 0.5 && abra_edge_max > 0.15 && abra_crown_max == 0.0);
 
         // Refreeze check: thermal water freezes into ice_mm (reducing liquid puddle fill), while road ice_coverage stays 0.
         let j_ice = FiveSectorJourney::build(route, climate, 888, "transition", base_s, FiveSectorRegime::ControlledRefreeze);

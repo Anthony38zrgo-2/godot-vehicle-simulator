@@ -83,8 +83,8 @@ func _test_controlled_scenarios_and_determinism() -> void:
 		"Mixed ascent start: cloudy with melting residual snow confined to berms")
 	check(float(mid.get("rain_mm_h", 0.0)) > 0.5 and float(mid.get("snow_mm", 0.0)) <= 0.01 and float(mid.get("snow_coverage", 0.0)) <= 0.001,
 		"Mixed ascent mid: active rain on snow-free asphalt")
-	check(float(abra_track.get("snow_coverage", 0.0)) == 0.0 and float(abra.get("snow_mm_h", 0.0)) > 0.5 and float(abra.get("snow_mm", 0.0)) > 0.5 and abra_edge_max > 0.15 and abra_crown_max > 0.05,
-		"Mixed ascent Abra: wheel tracks swept clear while sustained snow advances on berms and inter-track crown")
+	check(float(abra_track.get("snow_coverage", 0.0)) == 0.0 and float(abra.get("snow_mm_h", 0.0)) > 0.5 and float(abra.get("snow_mm", 0.0)) > 0.5 and abra_edge_max > 0.15 and abra_crown_max == 0.0,
+		"Mixed ascent Abra: central crown and wheel tracks remain snow-free while sustained snow advances on outer berms")
 
 	# 2. Controlled refreeze scenario (liquid meltwater freezes into thermal ice_mm while road ice_coverage stays 0).
 	var ctl_ice := Controller.new()

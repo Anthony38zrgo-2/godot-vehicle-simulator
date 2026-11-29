@@ -58,7 +58,7 @@ float proc_local_pattern_coverage(
 	float abs_t = clamp(abs(lateral_t), 0.0, 1.0);
 	float sustained = smoothstep(1.80, max(full_mm, 3.5) * 1.25, mean_mm);
 	float min_berm_abs_t = mix(0.85, 0.64, sustained);
-	if (abs_t < min_berm_abs_t && sustained <= 0.001) {
+	if (abs_t < min_berm_abs_t) {
 		return 0.0;
 	}
 	vec2 side_off = lateral_t >= 0.0 ? vec2(0.0, 0.0) : vec2(41.7, 29.3);
@@ -67,41 +67,25 @@ float proc_local_pattern_coverage(
 	float amount = smoothstep(min_visible_mm, full_mm, mean_mm);
 
 	float berm_cov = 0.0;
-	if (abs_t >= min_berm_abs_t) {
-		float gate_lo = mix(0.58, 0.36, amount);
-		float gate = smoothstep(gate_lo, gate_lo + 0.22, patch_raw);
-		if (gate > 0.001) {
-			float edge_jit1 = proc_value_noise2(vec2(station_m * 0.32, abs_t * 6.0), s_off + vec2(7.1, 13.9));
-			float edge_jit2 = proc_value_noise2(vec2(station_m * 1.15, abs_t * 14.0), s_off + vec2(23.4, 41.8));
-			float scallop = (edge_jit1 - 0.5) * 0.055 + (edge_jit2 - 0.5) * 0.032;
-			float dist_from_edge = 1.0 - abs_t;
-			float max_w = mix(0.142, 0.34, sustained);
-			float base_w = mix(0.10, 0.26, sustained);
-			float ribbon_width = clamp(
-				base_w * (0.40 + 0.60 * amount) * (0.35 + 0.65 * gate) + scallop * gate,
-				0.0,
-				max_w
-			);
-			if (ribbon_width > 0.004) {
-				float profile = 1.0 - smoothstep(ribbon_width * 0.24, ribbon_width, dist_from_edge);
-				berm_cov = clamp(profile * smoothstep(0.0, 0.20, gate) * (0.45 + 0.55 * amount), 0.0, 1.0);
-			}
+	float gate_lo = mix(0.58, 0.36, amount);
+	float gate = smoothstep(gate_lo, gate_lo + 0.22, patch_raw);
+	if (gate > 0.001) {
+		float edge_jit1 = proc_value_noise2(vec2(station_m * 0.32, abs_t * 6.0), s_off + vec2(7.1, 13.9));
+		float edge_jit2 = proc_value_noise2(vec2(station_m * 1.15, abs_t * 14.0), s_off + vec2(23.4, 41.8));
+		float scallop = (edge_jit1 - 0.5) * 0.055 + (edge_jit2 - 0.5) * 0.032;
+		float dist_from_edge = 1.0 - abs_t;
+		float max_w = mix(0.142, 0.34, sustained);
+		float base_w = mix(0.10, 0.26, sustained);
+		float ribbon_width = clamp(
+			base_w * (0.40 + 0.60 * amount) * (0.35 + 0.65 * gate) + scallop * gate,
+			0.0,
+			max_w
+		);
+		if (ribbon_width > 0.004) {
+			float profile = 1.0 - smoothstep(ribbon_width * 0.24, ribbon_width, dist_from_edge);
+			berm_cov = clamp(profile * smoothstep(0.0, 0.20, gate) * (0.45 + 0.55 * amount), 0.0, 1.0);
 		}
 	}
 
-	float crown_cov = 0.0;
-	if (sustained > 0.001 && abs_t < 0.28) {
-		float c_patch = proc_spatial_patch_field(station_m + 37.0, 0.0, seed_offset + vec2(19.3, 23.7));
-		float c_gate = smoothstep(0.34, 0.58, c_patch);
-		if (c_gate > 0.001) {
-			float c_jit = proc_value_noise2(vec2(station_m * 0.45, lateral_t * 7.0), seed_offset + vec2(59.1, 17.4));
-			float crown_w = clamp(0.22 * sustained * (0.55 + 0.45 * c_gate) + (c_jit - 0.5) * 0.05 * sustained, 0.0, 0.26);
-			if (crown_w > 0.005) {
-				float c_prof = 1.0 - smoothstep(crown_w * 0.25, crown_w, abs_t);
-				crown_cov = clamp(c_prof * c_gate * sustained * 0.82, 0.0, 1.0);
-			}
-		}
-	}
-
-	return max(berm_cov, crown_cov);
+	return berm_cov;
 }
