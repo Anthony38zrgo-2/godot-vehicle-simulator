@@ -10,7 +10,7 @@
     "body_paint_tail_z_range": [0.72, 1.68]
   },
   "reflections": {
-    "enable_vehicle_reflections": true,
+    "enable_vehicle_reflections": false,
     "paint_spec_strength": 0.56,
     "paint_spec_threshold": 0.88,
     "paint_spec_color": [1.0, 0.97, 0.90],

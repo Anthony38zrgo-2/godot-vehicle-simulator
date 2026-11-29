@@ -26,8 +26,8 @@ uniform bool use_height_ramp = false;
 // Textura 1xN en sRGB: permite pintar tanto brillo como tinte (asfalto -> horizonte -> cielo) por banda
 uniform sampler2D height_ramp : source_color, filter_nearest, repeat_disable, hint_default_white;
 uniform float band_light_shift = 0.035;
-uniform float band_view_shift : hint_range(0.0, 0.25) = 0.08;
-uniform float band_dither : hint_range(0.0, 1.0) = 0.5;
+uniform float band_view_shift : hint_range(0.0, 0.25) = 0.0;
+uniform float band_dither : hint_range(0.0, 1.0) = 0.20;
 uniform bool baked_bands_directional_only = true;
 group_uniforms;
 
@@ -78,12 +78,12 @@ void vertex() {
 	v_psx_uv_over_w = psx_pack.xy;
 	v_psx_w = psx_pack.z;
 	v_psx_affine_weight = psx_pack.w;
-	POSITION = psx_snap_clip_range(clip, 0.25, 1.25);
+	POSITION = glass_full_surface ? clip : psx_snap_clip_range(clip, 0.25, 1.25);
 }
 
 void fragment() {
 	vec2 base_uv = UV * uv_scale + uv_offset;
-	vec2 tex_uv = psx_resolve_uv(base_uv);
+	vec2 tex_uv = glass_full_surface ? base_uv : psx_resolve_uv(base_uv);
 	vec4 paint = sample_vehicle_albedo(tex_uv, COLOR);
 
 	// Máscaras en UV perspectiva-correcta para mantener bordes definidos entre pintura y molduras
@@ -92,8 +92,8 @@ void fragment() {
 		: 0.0;
 
 	// Dither disponible siempre que lo necesiten bandas, reflejos o sombras tramadas
-	v_reflection_dither = 0.5;
-	if (use_banded_body_paint || enable_vehicle_reflections || crisp_shadows) {
+	v_reflection_dither = 0.0;
+	if ((v_body_paint_coverage > 0.5 && band_dither > 0.0) || enable_vehicle_reflections || crisp_shadows) {
 		v_reflection_dither = reflection_ordered_dither(FRAGCOORD.xy, VIEWPORT_SIZE, psx_snap_resolution);
 	}
 
@@ -103,7 +103,7 @@ void fragment() {
 	// NORMAL permanece física y limpia (el doblez artístico hacia abajo ahora ocurre solo en light())
 	if (use_glass_reflection) {
 		glass_res = psx_eval_stylized_glass(
-			tex_uv,
+			base_uv,
 			NORMAL,
 			VIEW,
 			INV_VIEW_MATRIX,
@@ -119,6 +119,7 @@ void fragment() {
 	v_glass_mask = glass_res.a;
 
 	vec3 surface_albedo = mix(paint.rgb, dirt.rgb, dirt.a);
+	SPECULAR = enable_vehicle_reflections ? 0.5 : 0.0;
 	ALBEDO = mix(surface_albedo, vec3(0.0), glass_res.a);
 
 	vec3 total_emission = emission_color * emission_energy;
@@ -202,7 +203,7 @@ void light() {
 
 	// Highlights separados del difuso para conservar su color real sobre pinturas oscuras
 	vec3 highlights = vec3(0.0);
-	if (rim_strength > 0.001) {
+	if (enable_vehicle_reflections && rim_strength > 0.001) {
 		float rim_term = smoothstep(0.57, 0.87, 1.0 - max(dot(n, VIEW), 0.0)) * band * rim_strength;
 		highlights += rim_color * rim_term;
 	}
@@ -223,7 +224,7 @@ void light() {
 			&& (!baked_bands_directional_only || LIGHT_IS_DIRECTIONAL)) {
 		float refl_up = dot(reflect(-VIEW, n), up_v);
 		float h = v_body_height + band_light_shift * (facing - 0.52) + refl_up * band_view_shift;
-		float hd = h + (v_reflection_dither - 0.5) * band_dither * 0.022;
+		float hd = h;
 
 		vec3 side_tone;
 		if (use_height_ramp) {
@@ -247,6 +248,11 @@ void light() {
 		float upward = smoothstep(0.73, 0.94, v_body_surface_up);
 		vec3 top_tone = mix(shade_tint * 0.75, vec3(0.95), facing);
 		vec3 band_tone = mix(side_tone, top_tone, upward);
+
+		// Evalúa el color de la banda antes de atenuar la luz.
+		float band_luma = dot(band_tone, vec3(0.2126, 0.7152, 0.0722));
+		float dark_band_weight = 1.0 - smoothstep(0.20, 0.38, band_luma);
+		band_tone = max(vec3(0.0), band_tone + vec3(v_reflection_dither * band_dither * dark_band_weight));
 
 		// Evita que la cara totalmente opuesta al sol brille al 60 %
 		float directional_gate = mix(shadow_floor, 1.0, smoothstep(0.0, 0.25, facing));

@@ -11,7 +11,6 @@ const TIRE_SMOKE := preload(CMR4_TEXTURES + "smoke_01.png")
 const RAIN_SPLAT := preload(CMR2_TEXTURES + "splat.png")
 const RADIATOR_STEAM_ATLAS := preload("res://assets/vfx/free_retro_3d_effects/smoke-atlas-1bit.png")
 const ENGINE_VFX_STOP_SPEED_M_S := 0.05
-const ENGINE_FIRE_ATLAS := preload("res://assets/vfx/free_retro_3d_effects/flame-atlas-1bit.png")
 const RADIATOR_STEAM_FRAMES := 12
 const RADIATOR_STEAM_FPS := 12.0
 const SPLASH_LOOSE := preload(CMR4_TEXTURES + "cr_splsh.png")
@@ -95,7 +94,6 @@ var emitted_impacts: int = 0
 var wetness_lookup_cooldown: float = 0.0
 var particle_materials: Array[ShaderMaterial] = []
 var radiator_steam: Sprite3D
-var engine_fire: Sprite3D
 var moving_steam: GPUParticles3D
 var steam_time: float = 0.0
 var current_steam_strength: float = 0.0
@@ -180,7 +178,6 @@ func _ready() -> void:
 	landing_dust.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	landing_dust.offset = Vector2(0.0, 17.0)
 	radiator_steam = make_engine_vfx_sprite("RadiatorSteam", RADIATOR_STEAM_ATLAS)
-	engine_fire = make_engine_vfx_sprite("EngineFire", ENGINE_FIRE_ATLAS)
 	moving_steam = make_moving_steam()
 	last_position = vehicle.global_position
 	print("RALLY_VFX_READY wheel_particle_capacity=", WHEEL_PARTICLES.CAPACITY, " intensity=", intensity)
@@ -285,8 +282,6 @@ func _physics_process(delta: float) -> void:
 			tire_tracks.break_track(i)
 		if radiator_steam != null:
 			radiator_steam.hide()
-		if engine_fire != null:
-			engine_fire.hide()
 		moving_steam.emitting = false
 		moving_steam.hide()
 		for clang in metal_clang_pool:
@@ -980,9 +975,6 @@ func reset_effects() -> void:
 	if radiator_steam != null:
 		radiator_steam.frame = 0
 		radiator_steam.hide()
-	if engine_fire != null:
-		engine_fire.frame = 0
-		engine_fire.hide()
 	moving_steam.restart()
 	moving_steam.emitting = false
 	moving_steam.hide()
@@ -1090,22 +1082,10 @@ func update_radiator_steam(delta: float) -> void:
 	var local_pos := Vector3(float(local_pos_arr[0]), float(local_pos_arr[1]), float(local_pos_arr[2]))
 
 	var outlet := vehicle.global_transform * local_pos
-	var frame := int(steam_time * RADIATOR_STEAM_FPS) % RADIATOR_STEAM_FRAMES
 	var engine_failed := float(thermal_snap.get("engine_damage", 0.0)) >= 1.0
 	var speed := vehicle.linear_velocity.length()
-	var stopped := speed <= ENGINE_VFX_STOP_SPEED_M_S
-	engine_fire.visible = stopped and engine_failed
-	moving_steam.visible = not stopped
-	if stopped:
-		moving_steam.emitting = false
-	if engine_fire.visible:
-		var axes := engine_vfx_basis(outlet)
-		engine_fire.global_transform = Transform3D(axes, outlet)
-		engine_fire.frame = frame
-		radiator_steam.global_transform = Transform3D(axes.scaled(Vector3.ONE * 1.35), outlet + axes.y * 0.55)
-		radiator_steam.frame = frame
-		radiator_steam.show()
-		return
+	radiator_steam.hide()
+	moving_steam.show()
 
 	if rad_damage < start_dmg and not engine_failed:
 		radiator_steam.hide()
@@ -1134,25 +1114,16 @@ func update_radiator_steam(delta: float) -> void:
 	current_steam_strength = lerpf(current_steam_strength, target_strength, clampf(delta * 4.0, 0.0, 1.0))
 
 	var strength := clampf(current_steam_strength, 0.0, 1.0)
-	if not stopped:
-		radiator_steam.hide()
-		var stream_blend := clampf(speed / 18.0, 0.0, 0.85)
-		var travel_back := -vehicle.linear_velocity.slide(Vector3.UP).normalized()
-		var stream_dir := (Vector3.UP * (1.0 - stream_blend * 0.6) + travel_back * (stream_blend * 1.2)).normalized()
-		moving_steam.global_transform = Transform3D(Basis.IDENTITY, outlet)
-		var process := moving_steam.process_material as ParticleProcessMaterial
-		process.direction = stream_dir
-		process.initial_velocity_min = lerpf(0.8, 2.5, stream_blend)
-		process.initial_velocity_max = lerpf(1.8, 5.0, stream_blend)
-		moving_steam.amount_ratio = strength
-		moving_steam.emitting = strength > 0.03
-		return
-
-	var axes := engine_vfx_basis(outlet)
-	var size := lerpf(0.35, 1.35, strength)
-	radiator_steam.global_transform = Transform3D(axes.scaled(Vector3.ONE * size), outlet)
-	radiator_steam.frame = frame
-	radiator_steam.visible = strength > 0.03
+	var stream_blend := clampf(speed / 18.0, 0.0, 0.85)
+	var travel_back := -vehicle.linear_velocity.slide(Vector3.UP).normalized()
+	var stream_dir := (Vector3.UP * (1.0 - stream_blend * 0.6) + travel_back * (stream_blend * 1.2)).normalized()
+	moving_steam.global_transform = Transform3D(Basis.IDENTITY, outlet)
+	var process := moving_steam.process_material as ParticleProcessMaterial
+	process.direction = stream_dir
+	process.initial_velocity_min = lerpf(0.8, 2.5, stream_blend)
+	process.initial_velocity_max = lerpf(1.8, 5.0, stream_blend)
+	moving_steam.amount_ratio = strength
+	moving_steam.emitting = strength > 0.03
 
 
 func engine_vfx_basis(outlet: Vector3) -> Basis:

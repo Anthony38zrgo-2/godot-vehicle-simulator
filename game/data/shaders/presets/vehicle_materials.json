@@ -23,7 +23,7 @@
       "params": {
         "use_banded_body_paint": true,
         "use_glass_reflection": true,
-        "enable_vehicle_reflections": true,
+        "enable_vehicle_reflections": false,
         "paint_spec_strength": 0.56,
         "paint_spec_threshold": 0.88,
         "paint_env_strength": 0.40,

@@ -29,7 +29,6 @@ uniform float frame_cutoff : hint_range(0.1, 0.9) = 0.55;
 uniform float inner_bevel_width : hint_range(0.0, 0.25) = 0.08;
 // Mantén en 0.0 para evitar grietas contra los pilares A del chasis.
 // Sube hacia 0.85 solo si el borde del cristal está cubierto por un marco geométrico opaco.
-uniform float border_snap_keep : hint_range(0.0, 1.0) = 0.0;
 group_uniforms;
 
 group_uniforms stylized_glass;
@@ -39,11 +38,11 @@ uniform vec3 sky_tint : source_color = vec3(0.55, 0.68, 0.84);
 uniform float interior_parallax : hint_range(0.0, 0.20) = 0.0;
 uniform float fresnel_power : hint_range(1.0, 6.0) = 2.8;
 uniform float fresnel_bands : hint_range(2.0, 8.0) = 4.0;
-uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.40;
-uniform float streak_strength : hint_range(0.0, 1.0) = 0.28;
+uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.20;
+uniform float streak_strength : hint_range(0.0, 1.0) = 0.10;
 uniform float sunstrip_strength : hint_range(0.0, 1.0) = 0.28;
 uniform float glass_roughness : hint_range(0.04, 0.45) = 0.14;
-uniform float glass_specular : hint_range(0.0, 1.0) = 0.65;
+uniform float glass_specular : hint_range(0.0, 1.0) = 0.30;
 // Desactiva si tu viewport ya aplica cuantización de 15 bits en postproceso
 uniform bool enable_15bit_quantize = true;
 group_uniforms;
@@ -64,7 +63,6 @@ group_uniforms;
 #include "res://shaders/lib/vehicle/psx_glass_stylized.gdshaderinc"
 #include "res://shaders/lib/vehicle/glass_droplets.gdshaderinc"
 
-varying float v_border;
 
 // Prefijo glass_ para evitar colisiones con símbolos de dither_quantize_fn.gdshaderinc
 float glass_bayer2(vec2 p) {
@@ -88,17 +86,8 @@ void vertex() {
 	// Reutilizamos los varyings ya declarados en psx_glass_stylized.gdshaderinc
 	v_glass_local_pos = VERTEX;
 	v_glass_local_normal = NORMAL;
-	// COLOR.r = 1.0 en vértices del perímetro (solo tiene efecto si border_snap_keep > 0)
-	v_border = COLOR.r;
 
-	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	vec4 psx_pack = psx_affine_pack(clip, UV, 0.25, 1.25);
-	v_psx_uv_over_w = psx_pack.xy;
-	v_psx_w = psx_pack.z;
-	v_psx_affine_weight = psx_pack.w;
-
-	vec4 snapped = psx_snap_clip_range(clip, 0.25, 1.25);
-	POSITION = mix(snapped, clip, v_border * border_snap_keep);
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 }
 
 void fragment() {
@@ -127,11 +116,6 @@ void fragment() {
 	float inner_seal = (inner_bevel_width > 0.001)
 		? smoothstep(frame_cutoff - inner_bevel_width, frame_cutoff, glass.a) * glass_mask
 		: 0.0;
-
-	// -----------------------------------------------------------------
-	// 2) INTERIOR PSX: el warp afín vive únicamente dentro del cristal
-	// -----------------------------------------------------------------
-	vec2 fx_uv = psx_resolve_uv(UV);
 
 	// -----------------------------------------------------------------
 	// 3) LLUVIA CON LOD POR DISTANCIA Y PROYECCIÓN SIN COSTURAS
@@ -197,7 +181,7 @@ void fragment() {
 	NORMAL = perturbed_n;
 
 	vec4 psx_glass = psx_eval_stylized_glass(
-		fx_uv,
+		UV,
 		perturbed_n,
 		VIEW,
 		INV_VIEW_MATRIX,
@@ -291,5 +275,5 @@ void light() {
 	float dither = glass_bayer4(FRAGCOORD.xy);
 	float spec_q = floor(spec * 3.0 + dither) / 3.0;
 
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_q * 0.65 * is_glossy;
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_q * glass_specular * is_glossy;
 }
