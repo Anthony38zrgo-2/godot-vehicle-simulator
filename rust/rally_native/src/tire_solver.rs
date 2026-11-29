@@ -451,7 +451,7 @@ impl RustTireSolver {
         if eff_loose_cov > 0.001 || eff_mud > 0.001 {
             let fric_scale = 1.0 - 0.11 * dry_loose - 0.38 * eff_mud;
             let stiff_scale = 1.0 - 0.16 * dry_loose - 0.44 * eff_mud;
-            let roll_scale = 1.0 + 0.08 * dry_loose + 1.75 * eff_mud;
+            let roll_scale = 1.0 + 0.08 * dry_loose + 0.875 * eff_mud;
             let lat_assist_scale = 1.0 - 0.12 * dry_loose - 0.62 * eff_mud;
             target_friction *= fric_scale;
             target_stiffness *= stiff_scale;

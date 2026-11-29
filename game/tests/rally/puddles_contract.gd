@@ -140,9 +140,11 @@ func verify() -> void:
 	var rain_tire := Puddles.contact_response(15.0, 30.0, true, 2500.0, 0.2, 1.0, 80.0, 0.28)
 	assert(float(rain_tire.support) > float(dry_tire.support), "Wet tire must have higher aquaplaning support")
 	assert(float(dry_tire.support_longitudinal) > float(dry_tire.support_lateral), "Lateral grip must drop faster than longitudinal")
-	assert(float(dry_tire.drag_n) >= 1000.0 and float(dry_tire.drag_n) <= 2032.0, "Drag must deliver strong palpable retarding force with +25% reaction force")
+	assert(float(dry_tire.drag_n) >= 750.0 and float(dry_tire.drag_n) <= 1524.0, "Drag must deliver calibrated retarding force (-25% from original scale)")
 	assert(float(dry_tire.wheel_torque_nm) > 100.0, "Puddle must exert braking torque on wheel rotation")
 	assert(float(dry_tire.steering_pull_nm) > 20.0, "Asymmetrical puddle must produce steering pull moment")
+	var dry_packed := Puddles.contact_response_packed(15.0, 30.0, false, 2500.0, 0.2, 1.0, 80.0, 0.28)
+	assert(dry_packed.size() == 9 and absf(dry_packed[3] - float(dry_tire.drag_n)) < 0.05 and absf(dry_packed[7] - float(dry_tire.steering_pull_nm)) < 0.05, "Rust vs GDScript contact_response parity")
 	assert(float(Puddles.contact_response(0.0, 30.0, false, 2500, 0.2, 1).support) == 1.0)
 	assert(float(Puddles.contact_response(0.0, 30.0, false, 2500, 0.2, 1).drag_n) == 0.0)
 

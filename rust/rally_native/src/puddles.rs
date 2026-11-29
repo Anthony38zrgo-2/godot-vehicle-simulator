@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 const BUCKET_CELL_M: f32 = 16.0;
 const WATER_GRIP_DEPTH_SATURATION_MM: f32 = 12.0;
-const WATER_DRAG_MAX_LOAD_FRACTION: f32 = 0.8125;
+const WATER_DRAG_MAX_LOAD_FRACTION: f32 = 0.609375;
 
 #[inline]
 fn lerpf(a: f32, b: f32, t: f32) -> f32 {
@@ -425,7 +425,7 @@ fn contact_response_impl(
     let support_lat = 1.0 - risk * lerpf(0.752, 0.60, wet_factor);
     let support = support_long.min(support_lat);
 
-    let continuous_drag = (150.0 * abs_speed + 2750.0 * abs_speed * abs_speed)
+    let continuous_drag = (112.5 * abs_speed + 2062.5 * abs_speed * abs_speed)
         * width
         * depth_mm
         * 0.001
@@ -433,14 +433,14 @@ fn contact_response_impl(
 
     let mut slam_drag = 0.0f32;
     if delta_depth_s > 0.0 {
-        slam_drag = 22.5 * width * delta_depth_s.min(200.0) * abs_speed * drag_scale;
-        slam_drag = slam_drag.min(load_n * 0.3125);
+        slam_drag = 16.875 * width * delta_depth_s.min(200.0) * abs_speed * drag_scale;
+        slam_drag = slam_drag.min(load_n * 0.234375);
     }
 
     let max_drag = load_n * WATER_DRAG_MAX_LOAD_FRACTION;
     let total_drag = (continuous_drag + slam_drag).min(max_drag);
     let wheel_torque_nm = total_drag * 0.75 * wheel_radius;
-    let steering_pull_nm = total_drag * 0.07;
+    let steering_pull_nm = total_drag * (0.07 / 0.75);
     let vertical_dip_m = (depth_mm * 0.001 * 0.45).clamp(0.0, 0.018);
 
     [

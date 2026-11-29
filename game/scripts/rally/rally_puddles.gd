@@ -1493,9 +1493,9 @@ func sample_4wheels(positions: PackedVector3Array, loaded_mask: int) -> PackedFl
 ##   for grip purposes, so a road puddle and a river ford share the same
 ##   aquaplaning curve once the tyre is submerged.
 ## - WATER_DRAG_MAX_LOAD_FRACTION: cap of the retarding force as a fraction
-##   of the wheel's normal load (+25% maximum retarding reaction force).
+##   of the wheel's normal load (0.609375, -25% from original 0.8125).
 const WATER_GRIP_DEPTH_SATURATION_MM := 12.0
-const WATER_DRAG_MAX_LOAD_FRACTION := 0.8125
+const WATER_DRAG_MAX_LOAD_FRACTION := 0.609375
 static func contact_response(
 	depth_mm: float,
 	speed: float,
@@ -1533,24 +1533,24 @@ static func contact_response(
 	var support_lat := 1.0 - risk * lerpf(0.752, 0.60, wet_factor)
 	var support := minf(support_long, support_lat)
 
-	# Continuous hydrodynamic displacement drag + viscous shearing (+25% force scale)
-	var continuous_drag := (150.0 * abs_speed + 2750.0 * abs_speed * abs_speed) * width * depth_mm * 0.001 * drag_scale
+	# Continuous hydrodynamic displacement drag + viscous shearing (-25% from original scale)
+	var continuous_drag := (112.5 * abs_speed + 2062.5 * abs_speed * abs_speed) * width * depth_mm * 0.001 * drag_scale
 
-	# Entry slam impulse: sharp deceleration spike when tire first plunges into water wedge (+25% force & cap)
+	# Entry slam impulse: deceleration spike when tire first plunges into water wedge (-25% force & cap)
 	var slam_drag := 0.0
 	if delta_depth_s > 0.0:
-		slam_drag = 22.5 * width * minf(delta_depth_s, 200.0) * abs_speed * drag_scale
-		slam_drag = minf(slam_drag, load_n * 0.3125)
+		slam_drag = 16.875 * width * minf(delta_depth_s, 200.0) * abs_speed * drag_scale
+		slam_drag = minf(slam_drag, load_n * 0.234375)
 
-	# Cap total drag at 81.25% of wheel normal load (+25% maximum retarding reaction force)
+	# Cap total drag at 60.9375% of wheel normal load (-25% maximum retarding reaction force)
 	var max_drag := load_n * WATER_DRAG_MAX_LOAD_FRACTION
 	var total_drag := minf(continuous_drag + slam_drag, max_drag)
 
 	# Rotational braking torque on tire tread
 	var wheel_torque_nm := total_drag * 0.75 * wheel_radius
 
-	# Steering pull torque (scrub radius moment on steered wheels)
-	var steering_pull_nm := total_drag * 0.07
+	# Steering pull torque (scrub radius moment on steered wheels; compensated to keep original pull magnitude)
+	var steering_pull_nm := total_drag * (0.07 / 0.75)
 
 	# Vertical depression into the physical pothole / rut
 	var vertical_dip_m := clampf(depth_mm * 0.001 * 0.45, 0.0, 0.018)

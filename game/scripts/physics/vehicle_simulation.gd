@@ -2317,14 +2317,14 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 
 
 static func mud_plowing_force_n(mud: float, load_n: float, speed_m_s: float) -> float:
-	# Lateral mud berms exert strong plastic sinkage/suction resistance from low speeds
-	# plus speed-dependent clay displacement so stepping into the mud noticeably brakes the car.
+	# Lateral mud berms exert plastic sinkage/suction resistance from low speeds
+	# plus speed-dependent clay displacement without overly penalizing brief excursions.
 	var abs_speed := absf(speed_m_s)
 	if mud <= 0.0 or load_n <= 0.0 or abs_speed <= 0.001:
 		return 0.0
 	var low_speed := smoothstep(0.0, 2.2, abs_speed)
 	var speed_ratio := clampf(abs_speed / 16.0, 0.0, 1.35)
-	var coeff := minf(0.26 * low_speed + 0.16 * speed_ratio + 0.24 * speed_ratio * speed_ratio, 0.74)
+	var coeff := minf(0.13 * low_speed + 0.08 * speed_ratio + 0.12 * speed_ratio * speed_ratio, 0.37)
 	return clampf(mud, 0.0, 1.0) * load_n * coeff
 
 
