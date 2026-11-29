@@ -872,10 +872,10 @@
             "rolling_resistance": 1.0
           }
         },
-        "lateral_peak_slip_angle_rad": 0.12,
-        "longitudinal_peak_slip_ratio": 0.12,
+        "lateral_peak_slip_angle_rad": 0.1,
+        "longitudinal_peak_slip_ratio": 0.1,
         "lateral_slide_mu_ratio": 1.0,
-        "longitudinal_slide_mu_ratio": 0.97,
+        "longitudinal_slide_mu_ratio": 1.0,
         "falloff_sharpness": 1.0,
         "peak_load_sensitivity": 0.04,
         "budget_blend_width": 0.18
@@ -911,10 +911,10 @@
             "rolling_resistance": 1.0
           }
         },
-        "lateral_peak_slip_angle_rad": 0.12,
-        "longitudinal_peak_slip_ratio": 0.12,
+        "lateral_peak_slip_angle_rad": 0.1,
+        "longitudinal_peak_slip_ratio": 0.1,
         "lateral_slide_mu_ratio": 1.0,
-        "longitudinal_slide_mu_ratio": 0.97,
+        "longitudinal_slide_mu_ratio": 1.0,
         "falloff_sharpness": 1.0,
         "peak_load_sensitivity": 0.04,
         "budget_blend_width": 0.18
