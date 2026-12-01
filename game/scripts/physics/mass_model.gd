@@ -35,6 +35,9 @@ const SLOSH_MAX_DISPLACEMENT_M := Vector3(0.11, 0.03, 0.08)
 const SLOSH_STIFFNESS := 28.0
 const SLOSH_DAMPING := 6.5
 
+# Interruptor global para el auto-rebalanceo longitudinal/vertical por targets históricos.
+static var recenter_enabled := false
+
 const WHEEL_NAMES := ["FrontLeft", "FrontRight", "RearLeft", "RearRight"]
 const WHEEL_KEYS := ["front_left", "front_right", "rear_left", "rear_right"]
 
@@ -195,7 +198,7 @@ func configure(domains: Dictionary, asset_manifest: Dictionary) -> Dictionary:
 	audit_pre_recenter_sprung_mass_kg = 0.0
 	audit_recenter_shift = Vector3.ZERO
 	audit_recenter_clamped = false
-	if (header_fdist >= 0.05 and header_fdist <= 0.95) or header_cgz > 0.05:
+	if recenter_enabled and ((header_fdist >= 0.05 and header_fdist <= 0.95) or header_cgz > 0.05):
 		var _sprung_mass := 0.0
 		var _wcom := Vector3.ZERO
 		for _c in chassis_components:

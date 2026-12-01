@@ -100,6 +100,8 @@ var _substep_j_tang_hub: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_lat_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_lon_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cg_h: Array[float] = [0.5, 0.5, 0.5, 0.5]
+var _prev_pt_chassis_omega_local: Vector3 = Vector3.ZERO
+var _prev_pt_chassis_omega_valid: bool = false
 var _tire_thermal_elapsed := 0.0
 # Friction, brake and radial damping work, in joules per wheel.
 var _wheel_thermal_work: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -2001,6 +2003,17 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				suspension_model.step_elastokinematics(dt_tire, substep_lat_n, substep_lon_n)
 		else:
 			suspension_model.clear_compliance_state()
+		if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
+			# Cierre de 3.ª ley de Newton para el par de cardán: par interno
+			# entre chasis y eje motriz vía impulsos generalizados en J_tang_hub
+			# (par externo neto sobre el vehículo = 0).
+			var ds_left := 2 if powertrain_model.front_torque_split < 0.5 else 0
+			var ds_right := ds_left + 1
+			var ds_track := absf(wheel_positions_local[ds_right].x - wheel_positions_local[ds_left].x)
+			if ds_track > 0.2:
+				var ds_couple_imp := (powertrain_model.driveshaft_roll_torque_nm / ds_track) * h
+				J_tang_hub[ds_left] += ds_couple_imp
+				J_tang_hub[ds_right] -= ds_couple_imp
 		unsprung_rig.step_substep_tangential_and_end(
 			h,
 			F_patch * h,
@@ -2012,15 +2025,15 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		)
 		var brake_work: Array = [0.0, 0.0, 0.0, 0.0]
 		if pt_substeps > 1 or pt_stride <= 1:
-			var inv_pt_sub := 1.0 / float(pt_substeps)
-			var pt_spin_damping: Array[float] = [
-				spin_damping[0] * inv_pt_sub,
-				spin_damping[1] * inv_pt_sub,
-				spin_damping[2] * inv_pt_sub,
-				spin_damping[3] * inv_pt_sub,
-			]
-			var chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
+			var curr_chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
+			var start_chassis_omega_local := (
+				_prev_pt_chassis_omega_local
+				if _prev_pt_chassis_omega_valid
+				else curr_chassis_omega_local
+			)
 			for _pt_i in pt_substeps:
+				var frac := float(_pt_i + 1) / float(pt_substeps)
+				var interp_chassis_omega := start_chassis_omega_local.lerp(curr_chassis_omega_local, frac)
 				_prepare_powertrain(h_pt, inputs)
 				var rotation := powertrain_model.solve_rotation(
 					h_pt,
@@ -2028,8 +2041,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					mass_model.wheel_spin_inertia,
 					tire_reactions,
 					brake_torques,
-					pt_spin_damping,
-					chassis_omega_local,
+					spin_damping,
+					interp_chassis_omega,
 				)
 				var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
 				if engine_overrev_dmg > 0.0:
@@ -2038,6 +2051,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				var step_bw: Array = rotation.brake_work_j
 				for i in 4:
 					brake_work[i] = float(brake_work[i]) + float(step_bw[i])
+			_prev_pt_chassis_omega_local = curr_chassis_omega_local
+			_prev_pt_chassis_omega_valid = true
 		else:
 			for i in 4:
 				_powertrain_tire_acc[i] += tire_reactions[i]
@@ -2059,10 +2074,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					_powertrain_brake_acc[3] * inv_pt_samples,
 				]
 				var pt_spin_damping: Array[float] = [
-					_powertrain_spin_damp_acc[0],
-					_powertrain_spin_damp_acc[1],
-					_powertrain_spin_damp_acc[2],
-					_powertrain_spin_damp_acc[3],
+					_powertrain_spin_damp_acc[0] * inv_pt_samples,
+					_powertrain_spin_damp_acc[1] * inv_pt_samples,
+					_powertrain_spin_damp_acc[2] * inv_pt_samples,
+					_powertrain_spin_damp_acc[3] * inv_pt_samples,
 				]
 				_powertrain_tire_acc.fill(0.0)
 				_powertrain_brake_acc.fill(0.0)
@@ -2079,6 +2094,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					pt_spin_damping,
 					chassis_omega_local,
 				)
+				_prev_pt_chassis_omega_local = chassis_omega_local
+				_prev_pt_chassis_omega_valid = true
 				var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
 				if engine_overrev_dmg > 0.0:
 					thermal_model.apply_damage(0.0, engine_overrev_dmg)
@@ -2714,6 +2731,8 @@ func reset_dynamics() -> void:
 	powertrain_model.input_shaft_omega_rad_s = 0.0
 	powertrain_model.reset_compliance()
 	powertrain_model.clutch_slip_power_w = 0.0
+	_prev_pt_chassis_omega_local = Vector3.ZERO
+	_prev_pt_chassis_omega_valid = false
 
 
 func _vector_from_document(value: Variant, fallback: Vector3) -> Vector3:

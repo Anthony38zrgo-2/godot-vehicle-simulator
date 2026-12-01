@@ -7,6 +7,8 @@ use godot::prelude::*;
 const DIFFERENTIAL_DRIVE_EPS: f64 = 0.000001;
 const DEG_TO_RAD: f64 = PI / 180.0;
 const RAD_TO_DEG: f64 = 180.0 / PI;
+const CHASSIS_ALPHA_FILTER_TAU_S: f64 = 0.006;
+const LSD_LOCK_RELAXATION_RAD: f64 = 1.0;
 
 #[inline]
 fn lerpf(a: f64, b: f64, t: f64) -> f64 {
@@ -421,11 +423,11 @@ impl RustPowertrainSolver {
     }
 
     #[func]
-    fn solve_rotation(&self, inp53: PackedFloat64Array, step_flags: i32) -> PackedFloat64Array {
-        let s = inp53.as_slice();
+    fn solve_rotation(&self, inp58: PackedFloat64Array, step_flags: i32) -> PackedFloat64Array {
+        let s = inp58.as_slice();
         let mut out = PackedFloat64Array::new();
-        out.resize(54);
-        if s.len() < 53 {
+        out.resize(58);
+        if s.len() < 58 {
             return out;
         }
 
@@ -458,6 +460,9 @@ impl RustPowertrainSolver {
         let reaction_prev_input_omega = s[46];
         let mut chassis_reaction_torque = [s[47], s[48], s[49]];
         let prev_ch_om = [s[50], s[51], s[52]];
+        let pending_engine_imp = s[53];
+        let mut filtered_ch_alpha = [s[54], s[55], s[56]];
+        let mut driveshaft_roll_torque_nm = s[57];
 
         let connected = (step_flags & (1 << 0)) != 0;
         let synchronizing = (step_flags & (1 << 1)) != 0;
@@ -539,19 +544,23 @@ impl RustPowertrainSolver {
 
         if mount_second_order {
             if mount_ch_initialized {
-                let ch_alpha_x = (ch_om[0] - prev_ch_om[0]) / h;
-                let ch_alpha_z = (ch_om[2] - prev_ch_om[2]) / h;
+                let ch_alpha_blend = 1.0 - (-h / CHASSIS_ALPHA_FILTER_TAU_S).exp();
+                for axis in 0..3 {
+                    let raw_a = (ch_om[axis] - prev_ch_om[axis]) / h;
+                    filtered_ch_alpha[axis] = lerpf(filtered_ch_alpha[axis], raw_a, ch_alpha_blend);
+                }
                 if mount_roll_active {
-                    mount_roll_omega -= ch_alpha_z.clamp(-50.0, 50.0) * h;
+                    mount_roll_omega -= filtered_ch_alpha[2].clamp(-50.0, 50.0) * h;
                 }
                 if mount_pitch_active {
-                    mount_pitch_omega -= ch_alpha_x.clamp(-50.0, 50.0) * h;
+                    mount_pitch_omega -= filtered_ch_alpha[0].clamp(-50.0, 50.0) * h;
                 }
+            } else {
+                filtered_ch_alpha = [0.0, 0.0, 0.0];
             }
-            if reaction_initialized {
+            if reaction_initialized && pending_engine_imp.abs() > 0.0 {
                 let max_adv_imp = self.peak_torque_nm.max(100.0) * 2.5 * h;
-                let j_adv =
-                    (ie * (engine_omega - reaction_prev_engine_omega)).clamp(-max_adv_imp, max_adv_imp);
+                let j_adv = pending_engine_imp.clamp(-max_adv_imp, max_adv_imp);
                 if mount_is_transverse {
                     mount_pitch_omega -= self.chassis_reaction_crank_sign * j_adv * mount_pitch_inv;
                 } else {
@@ -1148,7 +1157,9 @@ impl RustPowertrainSolver {
             let left = axle * 2;
             if ac.lock_stiff > 0.0 {
                 let final_diff = spins[left] - spins[left + 1];
-                let mut next_twist = axle_lock_twists[axle] + h * final_diff;
+                let axle_carrier_abs = (0.5 * (spins[left] + spins[left + 1])).abs();
+                let relax_decay = (-axle_carrier_abs * h / LSD_LOCK_RELAXATION_RAD).exp();
+                let mut next_twist = (axle_lock_twists[axle] + h * final_diff) * relax_decay;
                 let cap_nm = axle_capacities[axle];
                 if cap_nm > 0.0 {
                     let max_tw = cap_nm / ac.lock_stiff;
@@ -1246,7 +1257,25 @@ impl RustPowertrainSolver {
                 || shift_phase_seconds >= nominal_sync_time * 1.75
             {
                 if pending_gear_nonzero {
-                    input_shaft_omega = ratio * sync_output + sync_housing;
+                    let sync_err = input_shaft_omega - sync_housing - ratio * sync_output;
+                    let lock_imp = -sync_err / gear_effective_inverse;
+                    input_shaft_omega += lock_imp / shaft_inertia;
+                    if self.driveline_compliance_enabled {
+                        output_shaft_omega -= ratio * lock_imp * output_inverse;
+                    } else {
+                        for i in 0..4 {
+                            spins[i] -= ratio * weights[i] * lock_imp * inverse[i];
+                        }
+                    }
+                    if mount_second_order {
+                        if mount_is_transverse {
+                            mount_pitch_omega -=
+                                self.chassis_reaction_crank_sign * lock_imp * mount_pitch_inv;
+                        } else {
+                            mount_roll_omega -=
+                                self.chassis_reaction_crank_sign * lock_imp * mount_roll_inv;
+                        }
+                    }
                 }
                 sync_completed = true;
             }
@@ -1357,8 +1386,18 @@ impl RustPowertrainSolver {
                 } else {
                     0.0
                 };
+                let ds_roll_steady = if mount_roll_active && ds_kappa_z > 0.0 {
+                    -self.chassis_reaction_crank_sign
+                        * ds_kappa_z
+                        * shaft_torque
+                        * self.chassis_reaction_scale
+                } else {
+                    0.0
+                };
+                driveshaft_roll_torque_nm =
+                    ds_roll_steady.clamp(-self.max_chassis_reaction_nm, self.max_chassis_reaction_nm);
                 let tx_chassis = (tau_mount_x - tx_kappa_x * shaft_torque) * self.chassis_reaction_scale;
-                let tz_chassis = tau_mount_z * self.chassis_reaction_scale;
+                let tz_chassis = tau_mount_z * self.chassis_reaction_scale - ds_roll_steady;
                 chassis_reaction_torque = [
                     tx_chassis.clamp(-self.max_chassis_reaction_nm, self.max_chassis_reaction_nm),
                     0.0,
@@ -1371,6 +1410,7 @@ impl RustPowertrainSolver {
                 mount_pitch_omega = 0.0;
                 engine_roll_deg = 0.0;
                 engine_pitch_deg = 0.0;
+                filtered_ch_alpha = [0.0, 0.0, 0.0];
                 let alpha_e = if reaction_initialized {
                     (engine_omega - reaction_prev_engine_omega) / h
                 } else {
@@ -1382,21 +1422,24 @@ impl RustPowertrainSolver {
                     0.0
                 };
                 let inertial_reaction = -(ie * alpha_e + shaft_inertia * alpha_in);
+                let mut raw_ds_roll = 0.0;
                 let raw_torque = if mount_is_transverse {
                     let tx = (inertial_reaction * self.chassis_reaction_scale)
                         .clamp(-self.max_chassis_reaction_nm, self.max_chassis_reaction_nm);
                     [self.chassis_reaction_crank_sign * tx, 0.0, 0.0]
                 } else {
-                    let mut ds_roll = 0.0;
                     if self.chassis_reaction_driveshaft_roll_fraction > 0.0
                         && connected
                         && current_gear_nonzero
                     {
-                        ds_roll = -clutch_torque_nm
+                        raw_ds_roll = (-self.chassis_reaction_crank_sign
+                            * clutch_torque_nm
                             * current_gear_ratio
-                            * self.chassis_reaction_driveshaft_roll_fraction;
+                            * self.chassis_reaction_driveshaft_roll_fraction
+                            * self.chassis_reaction_scale)
+                            .clamp(-self.max_chassis_reaction_nm, self.max_chassis_reaction_nm);
                     }
-                    let tz = ((inertial_reaction + ds_roll) * self.chassis_reaction_scale)
+                    let tz = (inertial_reaction * self.chassis_reaction_scale)
                         .clamp(-self.max_chassis_reaction_nm, self.max_chassis_reaction_nm);
                     [0.0, 0.0, self.chassis_reaction_crank_sign * tz]
                 };
@@ -1409,6 +1452,8 @@ impl RustPowertrainSolver {
                     chassis_reaction_torque[axis] =
                         lerpf(chassis_reaction_torque[axis], raw_torque[axis], mount_alpha);
                 }
+                driveshaft_roll_torque_nm =
+                    lerpf(driveshaft_roll_torque_nm, raw_ds_roll, mount_alpha);
             }
         } else {
             mount_roll_rad = 0.0;
@@ -1417,7 +1462,9 @@ impl RustPowertrainSolver {
             mount_pitch_omega = 0.0;
             engine_roll_deg = 0.0;
             engine_pitch_deg = 0.0;
+            filtered_ch_alpha = [0.0, 0.0, 0.0];
             chassis_reaction_torque = [0.0, 0.0, 0.0];
+            driveshaft_roll_torque_nm = 0.0;
         }
 
         let o = out.as_mut_slice();
@@ -1467,6 +1514,10 @@ impl RustPowertrainSolver {
         o[51] = engine_omega;
         o[52] = input_shaft_omega;
         o[53] = nominal_sync_time;
+        o[54] = driveshaft_roll_torque_nm;
+        o[55] = filtered_ch_alpha[0];
+        o[56] = filtered_ch_alpha[1];
+        o[57] = filtered_ch_alpha[2];
         out
     }
 }

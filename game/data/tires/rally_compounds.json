@@ -656,7 +656,7 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 28000.0,
+          "carcass_stiffness_n_m": 29000.0,
           "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
@@ -757,7 +757,7 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 28000.0,
+          "carcass_stiffness_n_m": 29000.0,
           "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
@@ -858,7 +858,7 @@
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.98,
+            "friction": 0.97,
             "stiffness": 0.9,
             "rolling_resistance": 2.15,
             "longitudinal_grip_ratio": 1.0,
@@ -872,10 +872,10 @@
             "rolling_resistance": 1.0
           }
         },
-        "lateral_peak_slip_angle_rad": 0.1,
-        "longitudinal_peak_slip_ratio": 0.11,
-        "lateral_slide_mu_ratio": 1.0,
-        "longitudinal_slide_mu_ratio": 1.0,
+        "lateral_peak_slip_angle_rad": 0.144,
+        "longitudinal_peak_slip_ratio": 0.09,
+        "lateral_slide_mu_ratio": 0.95,
+        "longitudinal_slide_mu_ratio": 0.94,
         "falloff_sharpness": 1.0,
         "peak_load_sensitivity": 0.04,
         "budget_blend_width": 0.18
@@ -897,24 +897,24 @@
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.98,
+            "friction": 0.97,
             "stiffness": 0.9,
             "rolling_resistance": 2.15,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.04
           },
           "Road": {
-            "friction": 1.1,
+            "friction": 1.05,
             "stiffness": 3.2,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
           }
         },
-        "lateral_peak_slip_angle_rad": 0.1,
-        "longitudinal_peak_slip_ratio": 0.11,
-        "lateral_slide_mu_ratio": 1.0,
-        "longitudinal_slide_mu_ratio": 1.0,
+        "lateral_peak_slip_angle_rad": 0.09,
+        "longitudinal_peak_slip_ratio": 0.144,
+        "lateral_slide_mu_ratio": 0.94,
+        "longitudinal_slide_mu_ratio": 0.95,
         "falloff_sharpness": 1.0,
         "peak_load_sensitivity": 0.04,
         "budget_blend_width": 0.18

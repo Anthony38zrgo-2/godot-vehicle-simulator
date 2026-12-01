@@ -238,6 +238,8 @@ var driveline_in_backlash: bool = false
 var driveline_backlash_flank: int = 0
 var driveline_backlash_impact_rad_s: float = 0.0
 const MAX_CHASSIS_REACTION_NM := 1200.0
+const CHASSIS_ALPHA_FILTER_TAU_S := 0.006
+const LSD_LOCK_RELAXATION_RAD := 1.0
 var chassis_reaction_enabled: bool = false
 var chassis_reaction_orientation: String = "longitudinal"
 var chassis_reaction_crank_sign: float = 1.0
@@ -259,10 +261,13 @@ var engine_mount_pitch_omega_rad_s: float = 0.0
 var engine_roll_deg: float = 0.0
 var engine_pitch_deg: float = 0.0
 var chassis_reaction_torque_local_nm: Vector3 = Vector3.ZERO
+var driveshaft_roll_torque_nm: float = 0.0
+var _pending_engine_impulse_nms: float = 0.0
 var _reaction_prev_engine_omega: float = 0.0
 var _reaction_prev_input_omega: float = 0.0
 var _reaction_initialized: bool = false
 var _mount_prev_chassis_omega_local: Vector3 = Vector3.ZERO
+var _mount_filtered_chassis_alpha: Vector3 = Vector3.ZERO
 var _mount_chassis_omega_initialized: bool = false
 # Backend nativo en Rust (rally_native::RustPowertrainSolver) con fallback automático a GDScript.
 var use_rust_backend: bool = true
@@ -271,7 +276,7 @@ var _rust_cfg_dirty: bool = true
 var _rust_cfg_sig: float = -1.0
 var _rust_cfg50: PackedFloat64Array = PackedFloat64Array()
 var _rust_axle32: PackedFloat64Array = PackedFloat64Array()
-var _rust_inp53: PackedFloat64Array = PackedFloat64Array()
+var _rust_inp58: PackedFloat64Array = PackedFloat64Array()
 var _rust_brake_work: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _rust_weights: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
@@ -291,8 +296,8 @@ func _ensure_rust_solver() -> RefCounted:
 			_rust_cfg50.resize(50)
 		if _rust_axle32.size() != 32:
 			_rust_axle32.resize(32)
-		if _rust_inp53.size() != 53:
-			_rust_inp53.resize(53)
+		if _rust_inp58.size() != 58:
+			_rust_inp58.resize(58)
 	return _rust_solver
 
 
@@ -1788,10 +1793,13 @@ func reset_compliance() -> void:
 	engine_roll_deg = 0.0
 	engine_pitch_deg = 0.0
 	chassis_reaction_torque_local_nm = Vector3.ZERO
+	driveshaft_roll_torque_nm = 0.0
+	_pending_engine_impulse_nms = 0.0
 	_reaction_prev_engine_omega = 0.0
 	_reaction_prev_input_omega = 0.0
 	_reaction_initialized = false
 	_mount_prev_chassis_omega_local = Vector3.ZERO
+	_mount_filtered_chassis_alpha = Vector3.ZERO
 	_mount_chassis_omega_initialized = false
 
 
@@ -1994,18 +2002,18 @@ func advance(
 	_advance_engine_torque(dt, effective_throttle, thermal_derating)
 	var engine_inertia := maxf(engine_inertia_kg_m2, 0.000001)
 	var mechanical_ceiling_rpm := maxf(torque_curve_reference_rpm, maximum_rpm) * 1.30
-	engine_rpm = clampf(
-		engine_rpm + engine_torque_nm / engine_inertia * dt * 60.0 / TAU,
+	var raw_next_rpm := engine_rpm + engine_torque_nm / engine_inertia * dt * 60.0 / TAU
+	var clamped_next_rpm := clampf(
+		raw_next_rpm,
 		idle_rpm * 0.65 if thermal_derating > 0.0 else 0.0,
 		mechanical_ceiling_rpm,
 	)
-	# Sin rampa directa de rueda libre (plan §2): la caída de régimen la
-	# gobiernan el par (rozamiento + aporte de ralentí) y la inercia.
-	# La recuperación de ralentí con embrague abierto usa el mismo objetivo
-	# que el par: freewheel.idle_rpm en rueda libre (hallazgo 2).
-	var idle_recovery_target := _idle_target_rpm()
-	if thermal_derating > 0.0 and engine_rpm < idle_recovery_target and clutch_engagement < 0.05:
-		engine_rpm = move_toward(engine_rpm, idle_recovery_target, 1500.0 * dt)
+	# Impulso físico real aplicado al cigüeñal (excluye saltos de clamp/reset).
+	var phys_imp := engine_torque_nm * dt
+	var actual_imp := engine_inertia * (clamped_next_rpm - engine_rpm) * TAU / 60.0
+	if phys_imp * actual_imp > 0.0:
+		_pending_engine_impulse_nms += signf(phys_imp) * minf(absf(phys_imp), absf(actual_imp))
+	engine_rpm = clamped_next_rpm
 
 	var manual_clutch_pedal := 1.0 - clampf(clutch_engagement_input, 0.0, 1.0)
 	var shift_clutch := 1.0 if shift_phase == "opening" or shift_phase == "synchronizing" else 0.0
@@ -2151,47 +2159,54 @@ func solve_rotation(
 	# en advance con el acelerador del conductor): sin inferir acelerador a
 	# partir del signo del par ni reevaluar aquí (plan §1).
 	var connected := (geared or synchronizing) and not (freewheel_enabled and freewheel_active)
+	var pending_engine_imp := _pending_engine_impulse_nms
+	_pending_engine_impulse_nms = 0.0
 	if _ensure_rust_solver() != null:
 		_sync_rust_config()
-		_rust_inp53[0] = h
+		_rust_inp58[0] = h
 		for i in 4:
-			_rust_inp53[1 + i] = spins[i]
-			_rust_inp53[5 + i] = float(inertias[i])
-			_rust_inp53[9 + i] = float(tire_torques[i])
-			_rust_inp53[13 + i] = float(brakes[i])
-			_rust_inp53[17 + i] = float(spin_damping[i]) if i < spin_damping.size() else 0.0
-		_rust_inp53[21] = chassis_omega_local.x
-		_rust_inp53[22] = chassis_omega_local.y
-		_rust_inp53[23] = chassis_omega_local.z
-		_rust_inp53[24] = engine_rpm
-		_rust_inp53[25] = input_shaft_omega_rad_s
-		_rust_inp53[26] = output_shaft_omega_rad_s
-		_rust_inp53[27] = clutch_engagement
-		_rust_inp53[28] = ratio
-		_rust_inp53[29] = _ratio_for_gear(current_gear) if current_gear != 0 else 0.0
-		_rust_inp53[30] = shift_phase_seconds
-		_rust_inp53[31] = transmission_damage
-		_rust_inp53[32] = clutch_damper_twist_rad
-		_rust_inp53[33] = driveline_twist_rad
-		_rust_inp53[34] = float(driveline_backlash_flank)
-		_rust_inp53[35] = engine_mount_roll_rad
-		_rust_inp53[36] = engine_mount_roll_omega_rad_s
-		_rust_inp53[37] = engine_mount_pitch_rad
-		_rust_inp53[38] = engine_mount_pitch_omega_rad_s
-		_rust_inp53[39] = front_lsd_lock_twist_rad
-		_rust_inp53[40] = rear_lsd_lock_twist_rad
-		_rust_inp53[41] = front_lsd_filtered_torque_nm
-		_rust_inp53[42] = rear_lsd_filtered_torque_nm
-		_rust_inp53[43] = front_lsd_blend
-		_rust_inp53[44] = rear_lsd_blend
-		_rust_inp53[45] = _reaction_prev_engine_omega
-		_rust_inp53[46] = _reaction_prev_input_omega
-		_rust_inp53[47] = chassis_reaction_torque_local_nm.x
-		_rust_inp53[48] = chassis_reaction_torque_local_nm.y
-		_rust_inp53[49] = chassis_reaction_torque_local_nm.z
-		_rust_inp53[50] = _mount_prev_chassis_omega_local.x
-		_rust_inp53[51] = _mount_prev_chassis_omega_local.y
-		_rust_inp53[52] = _mount_prev_chassis_omega_local.z
+			_rust_inp58[1 + i] = spins[i]
+			_rust_inp58[5 + i] = float(inertias[i])
+			_rust_inp58[9 + i] = float(tire_torques[i])
+			_rust_inp58[13 + i] = float(brakes[i])
+			_rust_inp58[17 + i] = float(spin_damping[i]) if i < spin_damping.size() else 0.0
+		_rust_inp58[21] = chassis_omega_local.x
+		_rust_inp58[22] = chassis_omega_local.y
+		_rust_inp58[23] = chassis_omega_local.z
+		_rust_inp58[24] = engine_rpm
+		_rust_inp58[25] = input_shaft_omega_rad_s
+		_rust_inp58[26] = output_shaft_omega_rad_s
+		_rust_inp58[27] = clutch_engagement
+		_rust_inp58[28] = ratio
+		_rust_inp58[29] = _ratio_for_gear(current_gear) if current_gear != 0 else 0.0
+		_rust_inp58[30] = shift_phase_seconds
+		_rust_inp58[31] = transmission_damage
+		_rust_inp58[32] = clutch_damper_twist_rad
+		_rust_inp58[33] = driveline_twist_rad
+		_rust_inp58[34] = float(driveline_backlash_flank)
+		_rust_inp58[35] = engine_mount_roll_rad
+		_rust_inp58[36] = engine_mount_roll_omega_rad_s
+		_rust_inp58[37] = engine_mount_pitch_rad
+		_rust_inp58[38] = engine_mount_pitch_omega_rad_s
+		_rust_inp58[39] = front_lsd_lock_twist_rad
+		_rust_inp58[40] = rear_lsd_lock_twist_rad
+		_rust_inp58[41] = front_lsd_filtered_torque_nm
+		_rust_inp58[42] = rear_lsd_filtered_torque_nm
+		_rust_inp58[43] = front_lsd_blend
+		_rust_inp58[44] = rear_lsd_blend
+		_rust_inp58[45] = _reaction_prev_engine_omega
+		_rust_inp58[46] = _reaction_prev_input_omega
+		_rust_inp58[47] = chassis_reaction_torque_local_nm.x
+		_rust_inp58[48] = chassis_reaction_torque_local_nm.y
+		_rust_inp58[49] = chassis_reaction_torque_local_nm.z
+		_rust_inp58[50] = _mount_prev_chassis_omega_local.x
+		_rust_inp58[51] = _mount_prev_chassis_omega_local.y
+		_rust_inp58[52] = _mount_prev_chassis_omega_local.z
+		_rust_inp58[53] = pending_engine_imp
+		_rust_inp58[54] = _mount_filtered_chassis_alpha.x
+		_rust_inp58[55] = _mount_filtered_chassis_alpha.y
+		_rust_inp58[56] = _mount_filtered_chassis_alpha.z
+		_rust_inp58[57] = driveshaft_roll_torque_nm
 		var step_flags := 0
 		if connected:
 			step_flags |= (1 << 0)
@@ -2207,7 +2222,7 @@ func solve_rotation(
 			step_flags |= (1 << 5)
 		if _mount_chassis_omega_initialized:
 			step_flags |= (1 << 6)
-		var out: PackedFloat64Array = _rust_solver.call("solve_rotation", _rust_inp53, step_flags)
+		var out: PackedFloat64Array = _rust_solver.call("solve_rotation", _rust_inp58, step_flags)
 		for i in 4:
 			spins[i] = out[i]
 			_rust_brake_work[i] = out[4 + i]
@@ -2275,6 +2290,8 @@ func solve_rotation(
 		_reaction_initialized = true
 		_mount_prev_chassis_omega_local = chassis_omega_local
 		_mount_chassis_omega_initialized = true
+		driveshaft_roll_torque_nm = out[54]
+		_mount_filtered_chassis_alpha = Vector3(out[55], out[56], out[57])
 		_rust_weights[0] = front_torque_split * 0.5
 		_rust_weights[1] = front_torque_split * 0.5
 		_rust_weights[2] = (1.0 - front_torque_split) * 0.5
@@ -2293,6 +2310,7 @@ func solve_rotation(
 			"brake_work_j": _rust_brake_work,
 			"shaft_torque_nm": shaft_torque_r,
 			"chassis_reaction_torque_local_nm": chassis_reaction_torque_local_nm,
+			"driveshaft_roll_torque_nm": driveshaft_roll_torque_nm,
 			"engine_roll_deg": engine_roll_deg,
 			"engine_pitch_deg": engine_pitch_deg,
 			"engine_overrev_damage": float(overrev_r["engine_overrev_damage"]),
@@ -2348,17 +2366,21 @@ func solve_rotation(
 	)
 	var tx_kappa_x := chassis_reaction_transaxle_pitch_fraction if mount_pitch_active else 0.0
 	if mount_second_order:
-		# Acoplamiento inercial chasis -> soporte de motor.
+		# Acoplamiento inercial chasis -> soporte de motor (con filtro paso-bajo).
 		if _mount_chassis_omega_initialized:
-			var ch_alpha := (chassis_omega_local - _mount_prev_chassis_omega_local) / h
+			var raw_ch_alpha := (chassis_omega_local - _mount_prev_chassis_omega_local) / h
+			var ch_alpha_blend := 1.0 - exp(-h / CHASSIS_ALPHA_FILTER_TAU_S)
+			_mount_filtered_chassis_alpha = _mount_filtered_chassis_alpha.lerp(raw_ch_alpha, ch_alpha_blend)
 			if mount_roll_active:
-				engine_mount_roll_omega_rad_s -= clampf(ch_alpha.z, -50.0, 50.0) * h
+				engine_mount_roll_omega_rad_s -= clampf(_mount_filtered_chassis_alpha.z, -50.0, 50.0) * h
 			if mount_pitch_active:
-				engine_mount_pitch_omega_rad_s -= clampf(ch_alpha.x, -50.0, 50.0) * h
-		# Reacción de combustión/arrastre del paso advance() sobre el bloque.
-		if _reaction_initialized:
+				engine_mount_pitch_omega_rad_s -= clampf(_mount_filtered_chassis_alpha.x, -50.0, 50.0) * h
+		else:
+			_mount_filtered_chassis_alpha = Vector3.ZERO
+		# Reacción física de combustión/arrastre del paso advance() sobre el bloque.
+		if _reaction_initialized and absf(pending_engine_imp) > 0.0:
 			var max_adv_imp := maxf(peak_torque_nm, 100.0) * 2.5 * h
-			var j_adv := clampf(ie * (engine_omega - _reaction_prev_engine_omega), -max_adv_imp, max_adv_imp)
+			var j_adv := clampf(pending_engine_imp, -max_adv_imp, max_adv_imp)
 			if mount_is_transverse:
 				engine_mount_pitch_omega_rad_s -= chassis_reaction_crank_sign * j_adv * mount_pitch_inv
 			else:
@@ -2885,7 +2907,9 @@ func solve_rotation(
 		var left := axle_left[axle]
 		if axle_lock_stiff[axle] > 0.0:
 			var final_diff := spins[left] - spins[left + 1]
-			var next_twist := axle_lock_twists[axle] + h * final_diff
+			var axle_carrier_abs := absf(0.5 * (spins[left] + spins[left + 1]))
+			var relax_decay := exp(-axle_carrier_abs * h / LSD_LOCK_RELAXATION_RAD)
+			var next_twist := (axle_lock_twists[axle] + h * final_diff) * relax_decay
 			var cap_nm := axle_capacities[axle]
 			if cap_nm > 0.0:
 				var max_tw := cap_nm / axle_lock_stiff[axle]
@@ -2987,7 +3011,20 @@ func solve_rotation(
 			pending_gear == 0 or absf(input_shaft_omega_rad_s - sync_housing - ratio * sync_output) <= dynamic_tol
 			or shift_phase_seconds >= nominal_sync_time * 1.75
 		):
-			input_shaft_omega_rad_s = (ratio * sync_output + sync_housing) if pending_gear != 0 else input_shaft_omega_rad_s
+			if pending_gear != 0:
+				var sync_err := input_shaft_omega_rad_s - sync_housing - ratio * sync_output
+				var lock_imp := -sync_err / gear_effective_inverse
+				input_shaft_omega_rad_s += lock_imp / shaft_inertia
+				if driveline_compliance_enabled:
+					output_shaft_omega_rad_s -= ratio * lock_imp * output_inverse
+				else:
+					for i in 4:
+						spins[i] -= ratio * weights[i] * lock_imp * inverse[i]
+				if mount_second_order:
+					if mount_is_transverse:
+						engine_mount_pitch_omega_rad_s -= chassis_reaction_crank_sign * lock_imp * mount_pitch_inv
+					else:
+						engine_mount_roll_omega_rad_s -= chassis_reaction_crank_sign * lock_imp * mount_roll_inv
 			current_gear = pending_gear
 			shift_phase = "closing"
 			shift_phase_seconds = 0.0
@@ -3062,8 +3099,14 @@ func solve_rotation(
 				engine_pitch_deg = 0.0
 			var tau_mount_z := (-mount_roll_impulse / h) if mount_roll_active else 0.0
 			var tau_mount_x := (-mount_pitch_impulse / h) if mount_pitch_active else 0.0
+			var ds_roll_steady := (
+				-chassis_reaction_crank_sign * ds_kappa_z * shaft_torque * chassis_reaction_scale
+				if (mount_roll_active and ds_kappa_z > 0.0)
+				else 0.0
+			)
+			driveshaft_roll_torque_nm = clampf(ds_roll_steady, -MAX_CHASSIS_REACTION_NM, MAX_CHASSIS_REACTION_NM)
 			var tx_chassis := (tau_mount_x - tx_kappa_x * shaft_torque) * chassis_reaction_scale
-			var tz_chassis := tau_mount_z * chassis_reaction_scale
+			var tz_chassis := tau_mount_z * chassis_reaction_scale - ds_roll_steady
 			chassis_reaction_torque_local_nm = Vector3(
 				clampf(tx_chassis, -MAX_CHASSIS_REACTION_NM, MAX_CHASSIS_REACTION_NM),
 				0.0,
@@ -3076,10 +3119,12 @@ func solve_rotation(
 			engine_mount_pitch_omega_rad_s = 0.0
 			engine_roll_deg = 0.0
 			engine_pitch_deg = 0.0
+			_mount_filtered_chassis_alpha = Vector3.ZERO
 			var alpha_e := (engine_omega - _reaction_prev_engine_omega) / h if _reaction_initialized else 0.0
 			var alpha_in := (input_shaft_omega_rad_s - _reaction_prev_input_omega) / h if _reaction_initialized else 0.0
 			var inertial_reaction := -(ie * alpha_e + shaft_inertia * alpha_in)
 			var raw_torque_local := Vector3.ZERO
+			var raw_ds_roll := 0.0
 			if chassis_reaction_orientation == "transverse":
 				var tx := clampf(
 					inertial_reaction * chassis_reaction_scale,
@@ -3088,11 +3133,14 @@ func solve_rotation(
 				)
 				raw_torque_local = Vector3(chassis_reaction_crank_sign * tx, 0.0, 0.0)
 			else:
-				var ds_roll := 0.0
 				if chassis_reaction_driveshaft_roll_fraction > 0.0 and connected and current_gear != 0:
-					ds_roll = -clutch_torque_nm * _ratio_for_gear(current_gear) * chassis_reaction_driveshaft_roll_fraction
+					raw_ds_roll = clampf(
+						-chassis_reaction_crank_sign * clutch_torque_nm * _ratio_for_gear(current_gear) * chassis_reaction_driveshaft_roll_fraction * chassis_reaction_scale,
+						-MAX_CHASSIS_REACTION_NM,
+						MAX_CHASSIS_REACTION_NM,
+					)
 				var tz := clampf(
-					(inertial_reaction + ds_roll) * chassis_reaction_scale,
+					inertial_reaction * chassis_reaction_scale,
 					-MAX_CHASSIS_REACTION_NM,
 					MAX_CHASSIS_REACTION_NM,
 				)
@@ -3103,6 +3151,7 @@ func solve_rotation(
 				else (1.0 - exp(-h / chassis_reaction_mount_tau_s))
 			)
 			chassis_reaction_torque_local_nm = chassis_reaction_torque_local_nm.lerp(raw_torque_local, mount_alpha)
+			driveshaft_roll_torque_nm = lerpf(driveshaft_roll_torque_nm, raw_ds_roll, mount_alpha)
 	else:
 		engine_mount_roll_rad = 0.0
 		engine_mount_roll_omega_rad_s = 0.0
@@ -3110,7 +3159,9 @@ func solve_rotation(
 		engine_mount_pitch_omega_rad_s = 0.0
 		engine_roll_deg = 0.0
 		engine_pitch_deg = 0.0
+		_mount_filtered_chassis_alpha = Vector3.ZERO
 		chassis_reaction_torque_local_nm = Vector3.ZERO
+		driveshaft_roll_torque_nm = 0.0
 	_reaction_prev_engine_omega = engine_omega
 	_reaction_prev_input_omega = input_shaft_omega_rad_s
 	_reaction_initialized = true
@@ -3132,6 +3183,7 @@ func solve_rotation(
 		"brake_work_j": brake_work,
 		"shaft_torque_nm": shaft_torque,
 		"chassis_reaction_torque_local_nm": chassis_reaction_torque_local_nm,
+		"driveshaft_roll_torque_nm": driveshaft_roll_torque_nm,
 		"engine_roll_deg": engine_roll_deg,
 		"engine_pitch_deg": engine_pitch_deg,
 		"engine_overrev_damage": float(overrev_result["engine_overrev_damage"]),
