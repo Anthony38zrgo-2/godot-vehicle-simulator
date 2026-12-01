@@ -73,7 +73,9 @@ func _run() -> void:
 	_check(panel._count_pending_changes() == 0 and panel._apply_button.disabled, "Opening the panel is a no-op")
 	_check(panel._curve_plots["front"]._current.size() == 101, "Live panel samples the front pure curve")
 	_check(panel._routes["rear"]["fm.falloff_sharpness"]["blocked"], "Panel respects the vehicle override")
-	_check(panel._loaded_values["front"]["rad.damping_ratio"] == TireRadialModel.MIN_DAMPING_RATIO, "Panel shows effective radial floor")
+	var radial := RallyTireCompound.merge_dict(reference.radial_tires.get("radial_model", {}), reference.radial_tires.get("front", {}).get("radial_model", {}))
+	var damping := maxf(float(radial.get("damping_ratio", TireRadialModel.MIN_DAMPING_RATIO)), TireRadialModel.MIN_DAMPING_RATIO)
+	_check(is_equal_approx(panel._loaded_values["front"]["rad.damping_ratio"], damping), "Panel shows effective radial damping")
 	panel._wheel_side = 1
 	panel._reload_from_disk_into_ui()
 	var compound_id := "fm.combined_longitudinal_peak_migration"

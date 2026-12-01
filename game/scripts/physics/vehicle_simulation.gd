@@ -3,9 +3,10 @@ extends RefCounted
 
 const PROFILE_PATH := "res://data/vehicles/ford-escort-rs2000/vehicle.json"
 # preload directo: no depende de la caché global de clases del editor.
-const TIRE_THERMAL_PERIOD := 1.0 / 30.0
-const ENGINE_THERMAL_PERIOD := 1.0 / 20.0
-const FUEL_PERIOD := 1.0 / 10.0
+const TIRE_FREQUENCY_HZ := 120
+const TIRE_THERMAL_PERIOD := 1.0 / 60.0
+const ENGINE_THERMAL_PERIOD := 1.0 / 60.0
+const FUEL_PERIOD := 1.0 / 120.0
 
 const WHEEL_KEYS := ["front_left", "front_right", "rear_left", "rear_right"]
 
@@ -73,8 +74,8 @@ var mass_state: Dictionary = { }
 var maximum_substep_seconds: float = 0.002
 var configured_substeps_per_tick: int = 0
 var configured_substep_hz: int = 120
-var configured_powertrain_hz: int = 240
-var configured_tangential_tire_hz: int = 120
+var configured_powertrain_hz: int = 120
+var configured_tangential_tire_hz: int = TIRE_FREQUENCY_HZ
 var _powertrain_step_samples: int = 0
 var _powertrain_tire_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _powertrain_brake_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -246,13 +247,13 @@ func configure(asset_document: Dictionary, manifest_path: String = PROFILE_PATH)
 	))
 	configured_powertrain_hz = maxi(
 		1,
-		int(coupled.get("powertrain_frequency_hz", 240)),
+		int(coupled.get("powertrain_frequency_hz", 120)),
 	)
 	configured_tangential_tire_hz = maxi(
 		1,
 		int(coupled_suspension.get(
 			"tangential_tire_frequency_hz",
-			coupled.get("tangential_tire_frequency_hz", 120),
+			coupled.get("tangential_tire_frequency_hz", TIRE_FREQUENCY_HZ),
 		)),
 	)
 
@@ -784,7 +785,7 @@ func create_wheel_contact_casts(body: RigidBody3D) -> void:
 ## Paso 0.2: imprime ω*dt y c*dt/m_eff por esquina a dt=1/120.
 ## Si cualquiera supera 2.0, el integrador explícito explota por sí solo.
 func _print_stability_diagnostic(body: RigidBody3D) -> void:
-	var dt := 1.0 / 120.0
+	var dt := 1.0 / float(maxi(configured_substep_hz, Engine.physics_ticks_per_second))
 	var hub_masses: Array = mass_model.unsprung_mass_kg
 	var total_sprung := maxf(float(mass_state.get("mass_kg", 1000.0)), 1.0)
 	var corner_m := maxf(total_sprung * 0.25, 1.0)
@@ -1543,6 +1544,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		float(inputs.get("brake", 0.0)),
 		float(inputs.get("handbrake", 0.0)),
 		fade_factors,
+		dt,
 	)
 	var brake_demand := brake_torques.duplicate()
 	for i in 4:
@@ -1663,6 +1665,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		tire_thermal_states.append(thermal_model.get_tire_thermal_state_snapshot(i))
 
 	var current_fuel_kg := thermal_model.fuel_remaining_litres * mass_model.fuel_density_kg_per_litre
+	var slosh_accel_local := Vector3.ZERO
 	if fuel_slosh_enabled:
 		var world_accel := (state.linear_velocity - _prev_chassis_vel_world) / maxf(dt, 0.0001) if _has_prev_chassis_vel else Vector3.ZERO
 		_prev_chassis_vel_world = state.linear_velocity
@@ -1670,14 +1673,12 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var inv_basis := state.transform.basis.transposed()
 		var local_accel := inv_basis * world_accel
 		var specific_local := inv_basis * (world_accel - state.total_gravity)
-		var slosh_accel_local := Vector3(specific_local.x, local_accel.y, specific_local.z)
-		mass_model.step_fuel_slosh(dt, slosh_accel_local, current_fuel_kg)
+		slosh_accel_local = Vector3(specific_local.x, local_accel.y, specific_local.z)
 
 	var effective_load_impulses := Vector4.ZERO
 	var acc_kin_jacking_imp := Vector4.ZERO
 	var acc_geo_transfer_imp := Vector4.ZERO
 	var acc_rc_heights := Vector4.ZERO
-	_tire_thermal_elapsed += dt
 	var effective_substep_hz := 1.0 / maxf(h, 0.0001)
 	var pt_substeps := maxi(1, roundi(float(configured_powertrain_hz) / effective_substep_hz))
 	var pt_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_powertrain_hz), 1.0))) if float(configured_powertrain_hz) < effective_substep_hz else 1
@@ -1695,6 +1696,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var F_body := Vector3.ZERO
 		var T_body := Vector3.ZERO
 		if fuel_slosh_enabled:
+			mass_model.step_fuel_slosh(h, slosh_accel_local, current_fuel_kg)
 			var slosh_reaction := mass_model.fuel_slosh_forces_world(
 				pred_R,
 				body.center_of_mass,
@@ -2086,6 +2088,21 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			wheel_rotation_angles[i] = fposmod(wheel_rotation_angles[i] + wheel_spins[i] * h, TAU)
 			var radial_power := unsprung_rig.s_diss[i] if float(unsprung_rig.s_Fz[i]) > 0.0 else 0.0
 			_wheel_thermal_work[i] += Vector3(tire_powers[i] * h, float(brake_work[i]), radial_power * h)
+		_tire_thermal_elapsed += h
+		if _tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD:
+			for i in 4:
+				var average_power := _wheel_thermal_work[i] / _tire_thermal_elapsed
+				var normal_load := maxf(float(unsprung_rig.s_Fz[i]), 0.0)
+				thermal_model.advance_tire(
+					i, average_power.x, average_power.y, thermal_speeds[i], _tire_thermal_elapsed,
+					thermal_cambers[i], average_power.z, thermal_slip_speeds[i], thermal_surfaces[i],
+					normal_load, thermal_fy[i], wheel_spins[i], thermal_vx[i],
+					float(tire_model.states[i].get("effective_radius_m", wheel_radii[i])) if normal_load > 0.0 else wheel_radii[i],
+					thermal_water[i], thermal_snow[i], thermal_ground[i], thermal_air[i], false,
+					thermal_irradiance[i],
+				)
+			_wheel_thermal_work.fill(Vector3.ZERO)
+			_tire_thermal_elapsed = 0.0
 	var normal_loads := unsprung_rig.end_tick(state, dt, suspension_model)
 	for i in 4:
 		wheel_loads[i] = effective_load_impulses[i] / dt
@@ -2096,19 +2113,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var horizontal_speed := Vector2(state.linear_velocity.x, state.linear_velocity.z).length()
 		dirt.step(dt, horizontal_speed, wheel_surfaces, last_local_conditions, wheel_loads, tire_model.static_wheel_load_n, wheel_slips)
 		sync_dirt_factors()
-	if _tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD:
-		for i in 4:
-			var average_power := _wheel_thermal_work[i] / _tire_thermal_elapsed
-			thermal_model.advance_tire(
-				i, average_power.x, average_power.y, thermal_speeds[i], _tire_thermal_elapsed,
-				thermal_cambers[i], average_power.z, thermal_slip_speeds[i], thermal_surfaces[i],
-				maxf(float(normal_loads[i]), 0.0), thermal_fy[i], wheel_spins[i], thermal_vx[i],
-				float(tire_model.states[i].get("effective_radius_m", wheel_radii[i])) if normal_loads[i] > 0.0 else wheel_radii[i],
-				thermal_water[i], thermal_snow[i], thermal_ground[i], thermal_air[i], false,
-				thermal_irradiance[i],
-			)
-		_wheel_thermal_work.fill(Vector3.ZERO)
-		_tire_thermal_elapsed = 0.0
 	var velocity := state.linear_velocity
 	var rpm := powertrain_model.engine_rpm
 	var torque := powertrain_model.engine_torque_nm

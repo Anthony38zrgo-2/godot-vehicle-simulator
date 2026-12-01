@@ -33,6 +33,7 @@ var throttle_release_value: float = 0.0
 var brake_release_value: float = 0.0
 var steering_return_speed_pending: bool = false
 var start_handbrake_held: bool = false
+var _steering_joypad := -1
 
 func arm_start_handbrake() -> void:
 	start_handbrake_held = true
@@ -71,9 +72,19 @@ func set_controls_enabled(enabled: bool) -> void:
 	if not enabled and vehicle != null:
 		vehicle.throttle_input = 0.0
 		vehicle.brake_input = 0.0
-		vehicle.steering_input = 0.0
+		_clear_gamepad_steering()
 		vehicle.handbrake_input = 0.0
 		vehicle.clutch_input = 0.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_instance_valid(vehicle) and _steering_joypad >= 0:
+		_clear_gamepad_steering()
+
+
+func _clear_gamepad_steering() -> void:
+	_steering_joypad = -1
+	vehicle.steering_input = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -96,7 +107,6 @@ func _physics_process(delta: float) -> void:
 	throttle_value = apply_pedal_release(throttle_value, false, input_profile, delta)
 	var brake_value := shaped_unsigned_input(action_brakes, input_profile.brake_curve_exponent if input_profile != null else 1.0)
 	brake_value = apply_pedal_release(brake_value, true, input_profile, delta)
-	var steering_value := shaped_steering_input(input_profile)
 	var handbrake_value := action_strength(action_handbrake)
 	handbrake_value = resolve_start_handbrake(action_strength(action_throttle), action_strength(action_brakes), handbrake_value)
 	var clutch_value := clampf(action_strength(action_clutch) + handbrake_value, 0.0, 1.0)
@@ -107,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	var next_gear := resolve_manual_gear_request()
 	vehicle.throttle_input = throttle_value
 	vehicle.brake_input = brake_value
-	vehicle.steering_input = steering_value
+	_apply_steering_input(input_profile, Input.get_connected_joypads())
 	vehicle.handbrake_input = handbrake_value
 	vehicle.clutch_input = clutch_value
 	if next_gear != vehicle.current_gear:
@@ -130,6 +140,78 @@ func shaped_steering_input(input_profile: InputProfile) -> float:
 		return clampf(raw_value, -1.0, 1.0)
 	var deadzoned := InputProfile.remap_axis_deadzone(raw_value, input_profile.steering_axis_deadzone)
 	return InputProfile.apply_signed_curve(deadzoned, input_profile.steering_curve_exponent)
+
+
+func _apply_steering_input(profile: InputProfile, pads: Array[int]) -> void:
+	if profile == null or profile.gamepad_steering_rise_time_s <= 0.0:
+		_steering_joypad = -1
+		vehicle.steering_input = shaped_steering_input(profile)
+		return
+
+	if pads.is_empty() and _steering_joypad < 0:
+		vehicle.steering_input = shaped_steering_input(profile)
+		return
+	var left_bindings := InputMap.action_get_events(action_steer_left) if InputMap.has_action(action_steer_left) else []
+	var right_bindings := InputMap.action_get_events(action_steer_right) if InputMap.has_action(action_steer_right) else []
+
+	var selected_pad := -1
+	var axis := 0.0
+	for pad: int in pads:
+		var left := _steering_axis_strength(left_bindings, action_steer_left, pad)
+		var right := _steering_axis_strength(right_bindings, action_steer_right, pad)
+		var candidate := InputProfile.remap_axis_deadzone(left - right, profile.steering_axis_deadzone)
+		if absf(candidate) > absf(axis):
+			axis = candidate
+			selected_pad = pad
+
+	if selected_pad < 0:
+		var action_input := shaped_steering_input(profile)
+		if not is_zero_approx(action_input) and (_steering_joypad < 0 or pads.has(_steering_joypad)):
+			_steering_joypad = -1
+			vehicle.steering_input = action_input
+			return
+		if _steering_joypad >= 0 and not pads.has(_steering_joypad):
+			_clear_gamepad_steering()
+			return
+		if _steering_joypad >= 0 and not is_zero_approx(vehicle.steering_amount):
+			selected_pad = _steering_joypad
+	_steering_joypad = selected_pad
+	if selected_pad < 0:
+		vehicle.steering_input = shaped_steering_input(profile)
+		return
+	var digital_left := _digital_steering_pressed(left_bindings, pads)
+	var digital_right := _digital_steering_pressed(right_bindings, pads)
+	if digital_left or digital_right:
+		_steering_joypad = -1
+		vehicle.steering_input = float(digital_left) - float(digital_right)
+		return
+	vehicle.set_gamepad_steering_input(
+		InputProfile.apply_signed_curve(axis, profile.steering_curve_exponent),
+		profile.gamepad_steering_rise_time_s,
+		profile.gamepad_steering_return_time_s,
+	)
+
+
+func _steering_axis_strength(bindings: Array, action: String, pad: int) -> float:
+	var strength := 0.0
+	for event: InputEvent in bindings:
+		if event is InputEventJoypadMotion and (event.device <= 0 or event.device == pad):
+			strength = maxf(strength, Input.get_joy_axis(pad, event.axis) * signf(event.axis_value))
+	return InputProfile.remap_axis_deadzone(strength, InputMap.action_get_deadzone(action)) if strength > 0.0 else 0.0
+
+
+func _digital_steering_pressed(bindings: Array, pads: Array[int]) -> bool:
+	for event: InputEvent in bindings:
+		if event is InputEventKey:
+			if event.physical_keycode != 0 and Input.is_physical_key_pressed(event.physical_keycode):
+				return true
+			if event.keycode != 0 and Input.is_key_pressed(event.keycode):
+				return true
+		elif event is InputEventJoypadButton:
+			for pad: int in pads:
+				if (event.device <= 0 or event.device == pad) and Input.is_joy_button_pressed(pad, event.button_index):
+					return true
+	return false
 
 
 func apply_pedal_release(raw_value: float, is_brake_pedal: bool, input_profile: InputProfile, delta_seconds: float) -> float:

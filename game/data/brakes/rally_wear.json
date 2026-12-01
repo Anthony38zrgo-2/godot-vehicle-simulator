@@ -1,5 +1,6 @@
 {
   "wear_per_j": 2e-08,
+  "front_wear_multiplier": 0.60,
   "overheat_start_c": 550.0,
   "overheat_full_c": 800.0,
   "maximum_heat_multiplier": 3.0,

@@ -13,11 +13,11 @@
     "target_cg_z_m": 0.505
   },
   "geometry": {
-    "front_track": 1.204823,
-    "rear_track": 1.170718,
-    "wheelbase": 2.372162,
-    "front_axle_z": -1.186081,
-    "rear_axle_z": 1.186081
+    "front_track": 1.293,
+    "rear_track": 1.313,
+    "wheelbase": 2.4,
+    "front_axle_z": -1.2,
+    "rear_axle_z": 1.2
   },
   "physical_mass_inventory": {
     "base_budget_kilograms": 1008.0,
@@ -738,7 +738,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.29,
-            "z": -1.186081
+            "z": -1.2
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -785,7 +785,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.29,
-            "z": 1.186081
+            "z": 1.2
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [

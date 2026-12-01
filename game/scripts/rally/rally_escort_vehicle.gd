@@ -7,6 +7,7 @@ signal tyre_contact_impact(wheel_index: int, strength: float)
 const PROFILE_PATH := "res://data/vehicles/ford-escort-rs2000/vehicle.json"
 const ASSET_MANIFEST_PATH := "res://assets/rally/ford_escort_rs2000_1971/manifest.json"
 const COLLISION_PATH := "res://assets/rally/ford_escort_rs2000_1971/ford_escort_rs2000_1971_collision.json"
+const DEFAULT_STEERING_SPEED := 5.0
 
 @export var rally_profile_path: String = PROFILE_PATH
 @export var asset_manifest_path: String = ASSET_MANIFEST_PATH
@@ -44,8 +45,8 @@ var driving_assistance_state: Dictionary = {
 }
 var maximum_forward_gear: int = 0
 var maximum_steering_angle: float = 0.0
-var steering_speed: float = 5.0
-var countersteer_speed: float = 5.0
+var steering_speed: float = DEFAULT_STEERING_SPEED
+var countersteer_speed: float = DEFAULT_STEERING_SPEED
 var steering_speed_decay: float = 0.05
 var steering_filter_start_kph: float = 20.0
 var steering_filter_reference_kph: float = 65.0
@@ -55,7 +56,15 @@ var front_steering_ratio: float = 1.0
 var rear_steering_ratio: float = 0.0
 var throttle_input: float = 0.0
 var brake_input: float = 0.0
-var steering_input: float = 0.0
+var steering_input: float = 0.0:
+	set(value):
+		steering_input = value
+		_gamepad_steering_active = false
+var _gamepad_steering_active := false
+var _gamepad_steering_stage := 0.0
+var _gamepad_reversal_direction := 0.0
+var _gamepad_steering_rise_s := 0.0
+var _gamepad_steering_return_s := 0.0
 var handbrake_input: float = 0.0
 var clutch_input: float = 0.0
 var throttle_amount: float = 0.0
@@ -164,7 +173,7 @@ func apply_vehicle_properties() -> void:
 	var steering: Dictionary = simulation.domains.get("steering", {}).get("steering", {})
 	maximum_steering_angle = simulation.maximum_steering_angle_rad
 	steering_exponent = simulation.steering_exponent
-	steering_speed = float(steering.get("steering_speed", 5.0))
+	steering_speed = float(steering.get("steering_speed", DEFAULT_STEERING_SPEED))
 	countersteer_speed = steering_speed
 	steering_speed_decay = float(steering.get("steering_speed_decay", 0.0))
 	steering_filter_start_kph = maxf(float(steering.get("speed_filter_start_kph", 20.0)), 0.0)
@@ -179,6 +188,13 @@ func apply_vehicle_properties() -> void:
 		"brake": float(aids.get("input_smoothing_brake_rate", 0.0)),
 		"steering": float(aids.get("input_smoothing_steering_rate", 0.0)),
 	}
+	var bindings := get_node_or_null("/root/InputBindings")
+	var input_profile: InputProfile = bindings.input_profile if bindings != null else null
+	if input_profile != null and input_profile.is_valid() and input_profile.pedal_smoothing_speed_per_second >= 0.0:
+		var pedal_rate := input_profile.pedal_smoothing_speed_per_second
+		_input_smoothing["enabled"] = pedal_rate > 0.0
+		_input_smoothing["throttle"] = pedal_rate
+		_input_smoothing["brake"] = pedal_rate
 	var fuel := simulation.mass_model.fuel_initial_kg
 	var mass_state: Dictionary = simulation.mass_model.resolve(fuel)
 	_apply_resolved_mass(mass_state)
@@ -464,9 +480,12 @@ func _physics_process(delta: float) -> void:
 	var excess_speed := maxf(planar_speed_kph - steering_filter_start_kph, 0.0)
 	var steering_gain := maxf(steering_filter_minimum_gain, 1.0 / (1.0 + pow(excess_speed / steering_filter_reference_kph, 2.0)))
 	var steering_target := clampf(steering_input, -1.0, 1.0) * steering_gain
-	var returning := absf(steering_target) < absf(steering_amount)
-	var steering_rate := countersteer_speed if returning else steering_speed / (1.0 + steering_speed_decay * planar_speed_kph / 3.6)
-	steering_amount = move_toward(steering_amount, steering_target, maxf(steering_rate, 0.0) * steering_gain * delta)
+	if _gamepad_steering_active:
+		_advance_gamepad_steering(steering_target, delta)
+	else:
+		var returning := absf(steering_target) < absf(steering_amount)
+		var steering_rate := countersteer_speed if returning else steering_speed / (1.0 + steering_speed_decay * planar_speed_kph / 3.6)
+		steering_amount = move_toward(steering_amount, steering_target, maxf(steering_rate, 0.0) * steering_gain * delta)
 	true_steering_amount = steering_amount * maximum_steering_angle
 	var auto_clutch: bool = bool(simulation.domains.get("driving_assistance", {}).get("aids", {}).get("auto_clutch_default_enabled", false))
 	clutch_amount = 1.0 - clampf(clutch_input, 0.0, 1.0)
@@ -475,6 +494,41 @@ func _physics_process(delta: float) -> void:
 	if automatic_transmission and speed < 1.0 and brake_amount > 0.0 and throttle_amount > 0.1 and current_gear == 0:
 		clutch_amount = 0.0
 	is_shifting = simulation.powertrain_model.shift_remaining_seconds > 0.0
+
+
+func set_gamepad_steering_input(value: float, rise_s: float, return_s: float) -> void:
+	if not _gamepad_steering_active:
+		_gamepad_steering_stage = steering_amount
+		_gamepad_reversal_direction = 0.0
+	steering_input = value
+	_gamepad_steering_active = true
+	_gamepad_steering_rise_s = rise_s
+	_gamepad_steering_return_s = return_s
+
+
+func _advance_gamepad_steering(target: float, delta: float) -> void:
+	var direction := signf(target)
+	if target * steering_amount < 0.0:
+		_gamepad_reversal_direction = direction
+	elif direction != _gamepad_reversal_direction or absf(steering_amount) >= absf(target) * 0.5:
+		_gamepad_reversal_direction = 0.0
+	# Carry the fast response through center until useful opposite steering builds.
+	var reversing := _gamepad_reversal_direction != 0.0
+	var returning := reversing or absf(target) < absf(steering_amount)
+	var response_s := _gamepad_steering_return_s if returning else _gamepad_steering_rise_s
+	# Keep the internal state between the output and the new target after a stick change.
+	var stage := clampf(_gamepad_steering_stage, minf(steering_amount, target), maxf(steering_amount, target))
+	# Exact step for two identical first-order filters. (1 + x) exp(-x) = 0.1 at x = 3.88972.
+	# Vehicle tuning can slow the common gamepad response.
+	var vehicle_rate_scale := clampf(steering_speed / DEFAULT_STEERING_SPEED, 0.0, 1.0)
+	var step := 3.88972 * delta * vehicle_rate_scale / response_s
+	var decay := exp(-step)
+	_gamepad_steering_stage = target + (stage - target) * decay
+	var next := target + (steering_amount - target + (stage - target) * step) * decay
+	if absf(target - next) < 0.0001:
+		_gamepad_steering_stage = target
+		next = target
+	steering_amount = next
 
 
 func _shape_input(previous: float, target: float, rate: float, delta: float, enabled: bool) -> float:

@@ -570,7 +570,10 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var heat_severity := clampf((0.5 * (disc_temperature + float(state.brake_disc_c)) - hot_start) / (hot_full - hot_start), 0.0, 1.0)
 	var heat_multiplier := lerpf(1.0, maxf(float(brake_wear_config.get("maximum_heat_multiplier", 3.0)), 1.0), heat_severity)
 	var wear_energy := maxf(braking_power_w, 0.0) * dt
-	brake_wear_fraction[index] = clampf(brake_wear_fraction[index] + wear_energy * maxf(float(brake_wear_config.get("wear_per_j", 2.0e-8)), 0.0) * heat_multiplier * NATURAL_WEAR_MULTIPLIER * BRAKE_WEAR_MULTIPLIER, 0.0, 1.0)
+	var axle_wear_multiplier := maxf(float(brake_wear_config.get("front_wear_multiplier", 1.0)), 0.0) if index < 2 else 1.0
+	var wear_rate := maxf(float(brake_wear_config.get("wear_per_j", 2.0e-8)), 0.0) * axle_wear_multiplier
+	var wear_increment := wear_energy * wear_rate * heat_multiplier * NATURAL_WEAR_MULTIPLIER * BRAKE_WEAR_MULTIPLIER
+	brake_wear_fraction[index] = clampf(brake_wear_fraction[index] + wear_increment, 0.0, 1.0)
 	tire_states[index] = state
 
 # Presión manométrica desde referencia en frío (hallazgo 7, §1):

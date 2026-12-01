@@ -23,8 +23,11 @@ var errors: Array[String] = []
 var action_definitions: Dictionary = {}
 var steering_axis_deadzone := 0.0
 var steering_curve_exponent := 1.0
+var gamepad_steering_rise_time_s := 0.0
+var gamepad_steering_return_time_s := 0.0
 var throttle_curve_exponent := 1.0
 var brake_curve_exponent := 1.0
+var pedal_smoothing_speed_per_second := -1.0
 var throttle_release_speed_per_second := 0.0
 var brake_release_speed_per_second := 0.0
 var steering_return_speed_per_second := 0.0
@@ -204,14 +207,32 @@ func _collect_axis_shaping(raw_shaping: Variant) -> void:
 		errors.append("steering_axis_deadzone %f is outside [%f, %f]" % [steering_axis_deadzone, MINIMUM_DEADZONE, MAXIMUM_DEADZONE])
 		steering_axis_deadzone = 0.0
 	steering_curve_exponent = _read_exponent(shaping, "steering_curve_exponent")
+	gamepad_steering_rise_time_s = 0.0
+	gamepad_steering_return_time_s = 0.0
+	if shaping.has("gamepad_steering_rise_time_s") or shaping.has("gamepad_steering_return_time_s"):
+		gamepad_steering_rise_time_s = _read_gamepad_steering_time(shaping, "gamepad_steering_rise_time_s")
+		gamepad_steering_return_time_s = _read_gamepad_steering_time(shaping, "gamepad_steering_return_time_s")
+		if gamepad_steering_return_time_s > gamepad_steering_rise_time_s:
+			errors.append("gamepad steering return time must not exceed rise time")
 	throttle_curve_exponent = _read_exponent(shaping, "throttle_curve_exponent")
 	brake_curve_exponent = _read_exponent(shaping, "brake_curve_exponent")
+	pedal_smoothing_speed_per_second = -1.0
+	if shaping.has("pedal_smoothing_speed_per_second"):
+		pedal_smoothing_speed_per_second = _read_release_speed(shaping, "pedal_smoothing_speed_per_second")
 	throttle_release_speed_per_second = _read_release_speed(shaping, "throttle_release_speed_per_second")
 	brake_release_speed_per_second = _read_release_speed(shaping, "brake_release_speed_per_second")
 	steering_return_speed_per_second = float(shaping.get("steering_return_speed_per_second", -1.0))
 	if steering_return_speed_per_second < MINIMUM_RETURN_SPEED_PER_SECOND or steering_return_speed_per_second > MAXIMUM_RETURN_SPEED_PER_SECOND:
 		errors.append("steering_return_speed_per_second %f is outside [%f, %f]" % [steering_return_speed_per_second, MINIMUM_RETURN_SPEED_PER_SECOND, MAXIMUM_RETURN_SPEED_PER_SECOND])
 		steering_return_speed_per_second = 0.0
+
+
+func _read_gamepad_steering_time(shaping: Dictionary, field_name: String) -> float:
+	var value: Variant = shaping.get(field_name)
+	if (value is float or value is int) and value >= 0.02 and value <= 1.0:
+		return float(value)
+	errors.append("%s must be a time in seconds between 0.02 and 1.0" % field_name)
+	return 0.0
 
 
 func _read_exponent(shaping: Dictionary, field_name: String) -> float:

@@ -656,13 +656,13 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 30000.0,
-          "pressure_stiffness_n_m_per_kpa": 666.6666666667,
+          "carcass_stiffness_n_m": 28000.0,
+          "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
-          "damping_ratio": 0.17,
+          "damping_ratio": 2.0,
           "damping_contact_ramp_m": 0.005,
-          "rim_stop_start_sidewall_fraction": 0.75,
+          "rim_stop_start_sidewall_fraction": 0.95,
           "rim_stop_stiffness_n_m": 300000.0
         }
       },
@@ -757,13 +757,13 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 30000.0,
-          "pressure_stiffness_n_m_per_kpa": 666.6666666667,
+          "carcass_stiffness_n_m": 28000.0,
+          "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
-          "damping_ratio": 0.17,
+          "damping_ratio": 2.0,
           "damping_contact_ramp_m": 0.005,
-          "rim_stop_start_sidewall_fraction": 0.75,
+          "rim_stop_start_sidewall_fraction": 0.95,
           "rim_stop_stiffness_n_m": 300000.0
         }
       },
@@ -847,14 +847,14 @@
         "combined_longitudinal_peak_migration": 0.28,
         "contact_ramp_tau_s": 0.05,
         "min_relaxation_tau_s": 0.01,
-        "relaxation_recovery_scale": 0.95,
+        "relaxation_recovery_scale": 1.0,
         "slip_loss_tau_s": 0.05,
         "slip_recovery_tau_s": 0.2,
         "surface_transition_tau_s": 0.085,
-        "load_sensitivity_per_newton": 1.5e-05,
+        "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
-        "relaxation_length_scale": 1.25,
-        "contact_patch_load_gain": 0.12,
+        "relaxation_length_scale": 0.7499999999999999,
+        "contact_patch_load_gain": 0.2,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
@@ -867,13 +867,13 @@
           "Road": {
             "friction": 1.05,
             "stiffness": 3.2,
-            "longitudinal_grip_ratio": 1.04,
+            "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
           }
         },
         "lateral_peak_slip_angle_rad": 0.1,
-        "longitudinal_peak_slip_ratio": 0.1,
+        "longitudinal_peak_slip_ratio": 0.11,
         "lateral_slide_mu_ratio": 1.0,
         "longitudinal_slide_mu_ratio": 1.0,
         "falloff_sharpness": 1.0,
@@ -886,14 +886,14 @@
         "combined_longitudinal_peak_migration": 0.28,
         "contact_ramp_tau_s": 0.05,
         "min_relaxation_tau_s": 0.01,
-        "relaxation_recovery_scale": 0.95,
+        "relaxation_recovery_scale": 1.0,
         "slip_loss_tau_s": 0.05,
         "slip_recovery_tau_s": 0.2,
         "surface_transition_tau_s": 0.085,
-        "load_sensitivity_per_newton": 1.5e-05,
+        "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
-        "relaxation_length_scale": 1.25,
-        "contact_patch_load_gain": 0.12,
+        "relaxation_length_scale": 0.7499999999999999,
+        "contact_patch_load_gain": 0.2,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
@@ -904,15 +904,15 @@
             "lateral_grip_assist": 0.04
           },
           "Road": {
-            "friction": 1.05,
+            "friction": 1.1,
             "stiffness": 3.2,
-            "longitudinal_grip_ratio": 1.04,
+            "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
           }
         },
         "lateral_peak_slip_angle_rad": 0.1,
-        "longitudinal_peak_slip_ratio": 0.1,
+        "longitudinal_peak_slip_ratio": 0.11,
         "lateral_slide_mu_ratio": 1.0,
         "longitudinal_slide_mu_ratio": 1.0,
         "falloff_sharpness": 1.0,

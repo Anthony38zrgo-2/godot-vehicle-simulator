@@ -97,9 +97,22 @@ foreach ($assetPath in $assetPaths) {
     $cache = if ($remap) {
         Get-Item -LiteralPath (Join-Path $gameRoot $remap.Matches[0].Groups[1].Value) -ErrorAction SilentlyContinue
     }
-    if (-not $cache -or $cache.LastWriteTimeUtc -lt $asset.LastWriteTimeUtc) { $Import = $true }
+    if (-not $cache) {
+        $Import = $true
+    } elseif (-not $Import -and $cache.LastWriteTimeUtc -lt $asset.LastWriteTimeUtc) {
+        # A checkout can update the source timestamp without changing its contents.
+        $hashPath = [System.IO.Path]::ChangeExtension($cache.FullName, '.md5')
+        $sourceHash = if (Test-Path -LiteralPath $hashPath -PathType Leaf) {
+            Select-String -LiteralPath $hashPath -Pattern '^source_md5="([0-9a-f]{32})"$' | Select-Object -First 1
+        }
+        if (-not $sourceHash -or
+            (Get-FileHash -LiteralPath $asset.FullName -Algorithm MD5).Hash -ne $sourceHash.Matches[0].Groups[1].Value) {
+            $Import = $true
+        }
+    }
 }
 if ($Import) {
+    Write-Host 'Importando recursos de Godot antes de abrir CDI...'
     & $godot --headless --path $gameRoot --import
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

@@ -1335,6 +1335,8 @@ func _sample_curve(model: TireModel, wheel: int) -> PackedVector2Array:
 	var radius := TireModel.effective_radius_m(nominal_radius, deflection, sidewall)
 	var samples := PackedVector2Array()
 	var speed := 20.0
+	var tire_hz := FordRallyVehicleSimulation.TIRE_FREQUENCY_HZ
+	var step_seconds := 1.0 / float(tire_hz)
 	var slip_max := 0.70 if _curve_mode == 0 else 1.0
 	if _curve_mode == 2:
 		slip_max = 0.60
@@ -1350,8 +1352,8 @@ func _sample_curve(model: TireModel, wheel: int) -> PackedVector2Array:
 		model.states[wheel]["surface_initialized"] = false
 		model.states[wheel]["radial_deflection_m"] = deflection
 		var result: Dictionary
-		for step in 120:
-			result = model.evaluate(wheel, load, _curve_surface, speed, lateral_speed, rim_speed / radius, nominal_radius, 0.0, 1.0, pressure, 1.0 / 120.0, temperature, 0.0, 0.0, 20.0)
+		for step in tire_hz:
+			result = model.evaluate(wheel, load, _curve_surface, speed, lateral_speed, rim_speed / radius, nominal_radius, 0.0, 1.0, pressure, step_seconds, temperature, 0.0, 0.0, 20.0)
 		var force := float(result["lateral_force_n"] if _curve_mode == 0 else result["longitudinal_force_n"])
 		var x := rad_to_deg(slip) if _curve_mode == 0 else slip * 100.0
 		samples.append(Vector2(x, -force if _curve_mode == 1 else force))

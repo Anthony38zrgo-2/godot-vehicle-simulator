@@ -33,11 +33,15 @@ func evaluate(
 	brake_input: float,
 	handbrake_input: float,
 	fade_factors: Array[float],
+	delta: float = 1.0 / 120.0,
 ) -> Array[float]:
 	var target_service := pow(clampf(brake_input, 0.0, 1.0), pedal_exponent)
 	var target_handbrake := clampf(handbrake_input, 0.0, 1.0)
 	var service_rate := 0.38 if target_service > smoothed_service_input else 0.65
 	var handbrake_rate := 0.55 if target_handbrake > smoothed_handbrake_input else 0.75
+	# Preserve the calibrated response in seconds when the physics tick rate changes.
+	service_rate = 1.0 - pow(1.0 - service_rate, delta * 120.0)
+	handbrake_rate = 1.0 - pow(1.0 - handbrake_rate, delta * 120.0)
 	smoothed_service_input = lerpf(smoothed_service_input, target_service, service_rate)
 	if smoothed_service_input < 0.001 and target_service <= 0.0:
 		smoothed_service_input = 0.0

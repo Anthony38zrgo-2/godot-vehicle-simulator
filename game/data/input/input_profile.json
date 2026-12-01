@@ -237,11 +237,14 @@
   ],
   "axis_shaping": {
     "steering_axis_deadzone": 0.05,
-    "steering_curve_exponent": 1.8,
+    "steering_curve_exponent": 2.2,
+    "gamepad_steering_rise_time_s": 0.28,
+    "gamepad_steering_return_time_s": 0.14,
     "throttle_curve_exponent": 1.0,
     "brake_curve_exponent": 1.0,
+    "pedal_smoothing_speed_per_second": 6.0,
     "throttle_release_speed_per_second": 3.0,
-    "brake_release_speed_per_second": 6.0,
+    "brake_release_speed_per_second": 3.0,
     "steering_return_speed_per_second": 6.85
   },
   "vibration": {

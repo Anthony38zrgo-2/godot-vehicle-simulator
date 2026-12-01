@@ -29,7 +29,11 @@
       "source_file": "D:\\RallyManiacAssets\\cars\\ford-escort-rs1600-1970\\source\\FordEscort_Jadi.obj",
       "blend": "D:\\RallyManiacAssets\\cdi_fbx_psx\\escort\\revision_rs1600\\escort_rs1600_bandas.blend",
       "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\escort\\revision_rs1600\\install_rs1600.py",
-      "finish": "RGB888 with 4x4 texel dither, height bands, dedicated glazing mask"
+      "finish": "RGB888 with 4x4 texel dither, height bands, dedicated glazing mask",
+      "geometry_fit": {
+        "reference": "https://historicdb.fia.com/sites/default/files/car_attachment/1601033401/homologation_form_number_5566_group_1.pdf#page=5",
+        "method": "FIA 5566 dimensions applied to the active GLB with longitudinal scaling and localized wheel arch widening. Wheels are centered by the runtime manifest."
+      }
     }
   },
   "coordinate_system": {
@@ -41,16 +45,16 @@
     "visual_physics_offset_metres": 0.0
   },
   "geometry": {
-    "wheelbase": 2.372162,
-    "front_axle_z": -1.186081,
-    "rear_axle_z": 1.186081,
-    "front_track": 1.204823,
-    "rear_track": 1.170718
+    "wheelbase": 2.4,
+    "front_axle_z": -1.2,
+    "rear_axle_z": 1.2,
+    "front_track": 1.293,
+    "rear_track": 1.313
   },
   "chassis": {
     "path": "ford_escort_rs2000_1971_chassis.glb",
-    "sha256": "14eea4a023928b602d0b1359a563b01820ae62120ebf83c796de300a69c02113",
-    "size_bytes": 555608,
+    "sha256": "24194b47c989895aebd143f4f32eadc5114c7b29b312ac0fda7eab3aeb41d0eb",
+    "size_bytes": 555604,
     "exported_nodes": [
       "Ford_Escort_RS1600_Carroceria"
     ],
@@ -80,15 +84,15 @@
   },
   "collision": {
     "path": "ford_escort_rs2000_1971_collision.json",
-    "sha256": "0478a4d6e0811149424ff44d43a36afdd219559ecad2aa3eac551b29298a9624"
+    "sha256": "0e892aa570b62320075878b3cc93e221da635624333a5c99cb6c29358e248e4c"
   },
   "wheel_pivots": {
     "front_left": {
       "blender_object": "EscortMk1_Wheel_front_left",
       "center_metres": {
-        "x": -0.599869,
+        "x": -0.6465,
         "y": 0.271337,
-        "z": -1.186106
+        "z": -1.2
       },
       "radius_metres": 0.270958,
       "width_metres": 0.176121
@@ -96,9 +100,9 @@
     "front_right": {
       "blender_object": "EscortMk1_Wheel_front_right",
       "center_metres": {
-        "x": 0.604954,
+        "x": 0.6465,
         "y": 0.27132,
-        "z": -1.186056
+        "z": -1.2
       },
       "radius_metres": 0.270933,
       "width_metres": 0.176213
@@ -106,9 +110,9 @@
     "rear_left": {
       "blender_object": "EscortMk1_Wheel_rear_left",
       "center_metres": {
-        "x": -0.587901,
+        "x": -0.6565,
         "y": 0.274457,
-        "z": 1.186031
+        "z": 1.2
       },
       "radius_metres": 0.270565,
       "width_metres": 0.1848
@@ -116,9 +120,9 @@
     "rear_right": {
       "blender_object": "EscortMk1_Wheel_rear_right",
       "center_metres": {
-        "x": 0.582817,
+        "x": 0.6565,
         "y": 0.274459,
-        "z": 1.186131
+        "z": 1.2
       },
       "radius_metres": 0.270565,
       "width_metres": 0.1848
@@ -126,24 +130,24 @@
   },
   "bounds_world_metres": {
     "min_blender": [
-      -0.771435,
-      -2.10421,
+      -0.842425,
+      -2.128903,
       0.170996
     ],
     "max_blender": [
-      0.852067,
-      1.80816,
+      0.923057,
+      1.829379,
       1.324223
     ],
     "min_godot": [
-      -0.771435,
+      -0.842425,
       0.170996,
-      -1.80816
+      -1.829379
     ],
     "max_godot": [
-      0.852067,
+      0.923057,
       1.324223,
-      2.10421
+      2.128903
     ]
   },
   "capabilities": {
