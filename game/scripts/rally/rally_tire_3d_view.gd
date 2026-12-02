@@ -79,7 +79,8 @@ static func create_wheel_view(
 	dimensions: Vector2,
 	base_rotation: Vector3 = Vector3.ZERO,
 	show_pedestal: bool = false,
-	update_mode: SubViewport.UpdateMode = SubViewport.UPDATE_ONCE
+	update_mode: SubViewport.UpdateMode = SubViewport.UPDATE_ONCE,
+	tint_damage: bool = true
 ) -> SubViewportContainer:
 	var container := create_viewport_container(
 		dimensions,
@@ -93,7 +94,7 @@ static func create_wheel_view(
 	pivot.name = "ModelPivot"
 	pivot.rotation = base_rotation
 	world.add_child(pivot)
-	populate_wheel_pivot(pivot, vehicle, wheel_index, tire_data, show_pedestal)
+	populate_wheel_pivot(pivot, vehicle, wheel_index, tire_data, show_pedestal, tint_damage)
 	return container
 
 
@@ -128,7 +129,8 @@ static func populate_wheel_pivot(
 	vehicle: Node3D,
 	wheel_index: int,
 	tire_data: Dictionary,
-	show_pedestal: bool = false
+	show_pedestal: bool = false,
+	tint_damage: bool = true
 ) -> void:
 	if pivot == null:
 		return
@@ -147,7 +149,7 @@ static func populate_wheel_pivot(
 	var compound_id := str(tire_data.get("compound_id", RallyTireCompound.DEFAULT_ID)) if tire_data is Dictionary else RallyTireCompound.DEFAULT_ID
 	var severity := maxf(float(state.get("wear_fraction", 0.0)), float(state.get("pressure_loss_fraction", 0.0)))
 	var destroyed := float(state.get("carcass_failure", 0.0)) >= 0.99
-	copy_wheel_meshes(wheel_node, wheel_node, pivot, severity, destroyed)
+	copy_wheel_meshes(wheel_node, wheel_node, pivot, severity, destroyed, tint_damage)
 	if show_pedestal and not tire_data.is_empty():
 		var ring_color := compound_ring_color(compound_id, destroyed)
 		_add_compound_pedestal(pivot, ring_color)
@@ -257,7 +259,8 @@ static func copy_wheel_meshes(
 	wheel_root: Node3D,
 	pivot: Node3D,
 	severity: float,
-	destroyed: bool = false
+	destroyed: bool = false,
+	tint_damage: bool = true
 ) -> void:
 	if node is MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
@@ -267,18 +270,19 @@ static func copy_wheel_meshes(
 			copy.transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO) * (
 				wheel_root.global_transform.affine_inverse() * mesh_node.global_transform
 			)
-			if destroyed:
-				var bad_mat := StandardMaterial3D.new()
-				bad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				bad_mat.albedo_color = Color(0.95, 0.16, 0.16, 0.34)
-				copy.material_overlay = bad_mat
-			elif severity > 0.05:
-				var dmg_mat := StandardMaterial3D.new()
-				dmg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				dmg_mat.albedo_color = Color(1.0, 1.0 - clampf(severity, 0.0, 1.0), 0.0, 0.22)
-				copy.material_overlay = dmg_mat
+			if tint_damage:
+				if destroyed:
+					var bad_mat := StandardMaterial3D.new()
+					bad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bad_mat.albedo_color = Color(0.95, 0.16, 0.16, 0.34)
+					copy.material_overlay = bad_mat
+				elif severity > 0.05:
+					var dmg_mat := StandardMaterial3D.new()
+					dmg_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					dmg_mat.albedo_color = Color(1.0, 1.0 - clampf(severity, 0.0, 1.0), 0.0, 0.22)
+					copy.material_overlay = dmg_mat
 	for child in node.get_children():
-		copy_wheel_meshes(child, wheel_root, pivot, severity, destroyed)
+		copy_wheel_meshes(child, wheel_root, pivot, severity, destroyed, tint_damage)
 
 
 static func _duplicate_mesh_node(source: MeshInstance3D) -> MeshInstance3D:

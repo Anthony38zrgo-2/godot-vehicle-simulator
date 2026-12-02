@@ -4,7 +4,10 @@ const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const WHEELS := Tire3DViewScript.WHEELS
-const NAMES := ["DEL. IZQUIERDA", "DEL. DERECHA", "TRAS. IZQUIERDA", "TRAS. DERECHA", "RADIADOR", "MALETERA 1", "MALETERA 2"]
+const NAMES := ["FL", "FR", "RL", "RR", "RADIADOR", "", ""]
+const SLOT_SIZE := Vector2(204, 212)
+const TOOL_SLOT_SIZE := Vector2(224, 210)
+const WHEEL_VIEW_SIZE := Vector2(118, 118)
 var host: CanvasLayer
 var selected := 0
 var held := -1
@@ -33,112 +36,316 @@ func _build() -> void:
 		child.queue_free()
 	buttons.clear()
 	copies.clear()
-	var row := HBoxContainer.new()
-	add_child(row)
+	if host != null and host.has_method("set_workshop_tabs"):
+		host.set_workshop_tabs(category, func(cat: String) -> void: _category(cat))
 	board = Control.new()
-	board.custom_minimum_size = Vector2(760, 380)
+	board.custom_minimum_size = Vector2(960, 480)
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(board)
+	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(board)
 	var backdrop := ColorRect.new()
 	backdrop.color = RallyUITheme.BG_WELL
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board.add_child(backdrop)
-	var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(260, 345), false, copies, SubViewport.UPDATE_ONCE)
-	_place(car, 0.50, 0.51, Vector2(260, 345))
-	_caption("MALETERA", 0.10, 0.045)
-	_caption("DESCARTE", 0.92, 0.045)
-	for x in [0.21, 0.82]:
-		var line := ColorRect.new()
-		line.color = RallyUITheme.BORDER_SUBTLE
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_place(line, x, 0.50, Vector2(1, 360))
-	var tabs := VBoxContainer.new()
-	tabs.custom_minimum_size.x = 150
-	tabs.add_theme_constant_override("separation", 6)
-	row.add_child(tabs)
-	host.button("RUEDAS", func(): _category("wheels"), tabs, true)
-	host.button("RADIADOR", func(): _category("radiator"), tabs, true)
 	if category == "wheels":
-		var coords := [Vector2(.31,.27),Vector2(.69,.27),Vector2(.31,.74),Vector2(.69,.74),Vector2.ZERO,Vector2(.10,.27),Vector2(.10,.74)]
-		for index in [0,1,2,3,5,6]:
-			var tile := _slot(index, NAMES[index], coords[index])
+		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(290, 415), false, copies, SubViewport.UPDATE_ONCE)
+		_place(car, 0.50, 0.51, Vector2(290, 415))
+		_section_heading("MALETERA", 0.11, 0.04, 204.0)
+		for x in [0.22, 0.78]:
+			_add_vertical_divider(x)
+		var coords := [
+			Vector2(0.335, 0.295),
+			Vector2(0.665, 0.295),
+			Vector2(0.335, 0.755),
+			Vector2(0.665, 0.755),
+			Vector2.ZERO,
+			Vector2(0.11, 0.295),
+			Vector2(0.11, 0.755),
+		]
+		for index in [0, 1, 2, 3, 5, 6]:
 			var tire := tire_at(index)
-			if not tire.is_empty():
-				var view := _wheel_view(index)
-				view.name = "WheelView"
-				view.position = Vector2(4, 14)
-				tile.add_child(view)
-				var text := Label.new()
-				text.text = _condition(tire)
-				text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				RallyUITheme.style_label(text, "white", 9, true, false)
-				text.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM_TIGHT)
-				var scrim_sb := RallyUITheme.make_flat_panel(
-					Color(0.03, 0.045, 0.07, 0.90),
-					RallyUITheme.BORDER_SUBTLE,
-					1,
-					RallyUITheme.CORNER_RADIUS,
-					4,
-					3
-				)
-				text.add_theme_stylebox_override("normal", scrim_sb)
-				text.position = Vector2(4, 88)
-				text.size = Vector2(138, 68)
-				text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				tile.add_child(text)
-		var bin := _slot(9, "DESCARTAR\n(solicita confirmación)", Vector2(.92,.50))
-		bin.custom_minimum_size = Vector2(120,130)
+			var tile := _slot(index, "", coords[index], not tire.is_empty() and _tire_has_problem(tire), SLOT_SIZE)
+			_populate_wheel_card(tile, index, NAMES[index], tire)
+		var bin := _slot(9, "DESCARTAR", Vector2(0.89, 0.52), false, Vector2(176, 190))
+		_style_discard_slot(bin)
 	else:
+		_section_heading("MALETERA", 0.14, 0.04, 224.0)
+		_add_vertical_divider(0.28)
+		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(230, 300), false, copies, SubViewport.UPDATE_ONCE)
+		_place(car, 0.64, 0.51, Vector2(230, 300))
 		if tool_available(7):
 			var quick_cost := "30 s" if host.opened_from_results else "+30 s al reanudar"
-			_tool_slot(7, "RÁPIDA · 1 USO\n+20 salud · %s" % quick_cost, Vector2(.10,.27), Color("eadcc0"))
+			_tool_slot(7, "RÁPIDA · 1 USO", "+20 salud · %s" % quick_cost, Vector2(0.14, 0.295), Color("eadcc0"))
 		else:
-			_caption("Rápida: agotada", .10, .27)
+			_caption("Rápida: agotada", 0.14, 0.295)
 		if tool_available(8):
 			var heavy_cost := "60 s" if host.opened_from_results else "+30 s al reanudar"
-			_tool_slot(8, "GRAVE · 1 USO\n+50 salud · %s" % heavy_cost, Vector2(.10,.74), Color("f28b87"))
+			_tool_slot(8, "GRAVE · 1 USO", "+50 salud · %s" % heavy_cost, Vector2(0.14, 0.755), Color("f28b87"))
 		else:
-			_caption("Grave: agotada", .10, .74)
-		var radiator := _slot(4, "RADIADOR\nSalud %d%%" % roundi((1-host.get_radiator_damage())*100), Vector2(.50,.14))
-		radiator.offset_top = -28
-		radiator.offset_bottom = 28
-		radiator.add_theme_color_override("font_color", RallyUITheme.ACCENT_RALLY)
+			_caption("Grave: agotada", 0.14, 0.755)
+		var rad_health := roundi(clampf(1.0 - host.get_radiator_damage(), 0.0, 1.0) * 100.0)
+		var radiator := _slot(4, "", Vector2(0.64, 0.11), false, Vector2(250, 62))
+		_populate_radiator_slot(radiator, rad_health)
 		var tm = host.session.vehicle.simulation.thermal_model
-		_caption("Agua %.0f °C · Aceite %.0f °C\nMotor %.0f °C" % [tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c], .50, .86)
+		_add_thermal_strip(0.64, 0.90, tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.text = "Arrastra o selecciona origen y destino · A tomar/colocar · B cancelar · LB/RB categoría · X aplicar herramienta"
+	info.text = host.notice
+	info.visible = not host.notice.is_empty()
 	info.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM)
-	info.add_theme_font_size_override("font_size", 10)
+	info.add_theme_font_size_override("font_size", 13)
 	add_child(info)
-	if not host.notice.is_empty(): info.text += "\n" + host.notice
 	if not buttons.is_empty(): buttons[0].grab_focus()
 
-func _tool_slot(index: int, title: String, point: Vector2, paint: Color) -> void:
-	var tile := _slot(index, "", point)
-	var view := _tool_view(paint)
-	tile.add_child(view)
-	var text := Label.new()
-	text.text = title
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM_TIGHT)
-	text.add_theme_font_size_override("font_size", 9)
-	text.position = Vector2(0, 122)
-	text.size = Vector2(146, 36)
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(text)
 
-func _wheel_view(index: int, live_update: bool = false) -> SubViewportContainer:
+func _add_vertical_divider(x: float) -> void:
+	var line := ColorRect.new()
+	line.color = _Tokens.get_color("border_subtle")
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(line)
+	line.anchor_left = x
+	line.anchor_right = x
+	line.anchor_top = 0.04
+	line.anchor_bottom = 0.96
+	line.offset_left = -0.5
+	line.offset_right = 0.5
+
+
+func _section_heading(text: String, x: float, y: float, width: float) -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 4)
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	box.add_child(lbl)
+	var underline := ColorRect.new()
+	underline.custom_minimum_size = Vector2(0, 1)
+	underline.color = _Tokens.get_color("border_subtle")
+	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(underline)
+	_place(box, x, y, Vector2(width, 24))
+
+
+func _populate_wheel_card(tile: Button, index: int, slot_label: String, tire: Dictionary) -> void:
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	tile.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 3)
+	margin.add_child(vbox)
+
+	if not slot_label.is_empty():
+		var name_lbl := Label.new()
+		name_lbl.text = slot_label
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		RallyUITheme.style_label(name_lbl, "primary", 15, true, true)
+		vbox.add_child(name_lbl)
+
+	if tire.is_empty():
+		return
+
+	var dmg_tags := _tire_damage_tags(tire)
+	var view_dim := 104.0 if not dmg_tags.is_empty() else (114.0 if not slot_label.is_empty() else 128.0)
+	var view := _wheel_view(index, false, Vector2(view_dim, view_dim))
+	view.name = "WheelView"
+	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(view)
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(0, 1)
+	sep.color = _Tokens.get_color("border_subtle")
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(sep)
+
+	var health_lbl := Label.new()
+	health_lbl.text = "#%d · Salud %d%%" % [int(tire.get("id", 0)), _tire_health_pct(tire)]
+	health_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	health_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	RallyUITheme.style_label(health_lbl, "white", 13, true, false)
+	health_lbl.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
+	vbox.add_child(health_lbl)
+
+	var type_lbl := Label.new()
+	type_lbl.text = _tire_type_label(tire)
+	type_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	type_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	type_lbl.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM_TIGHT)
+	type_lbl.add_theme_font_size_override("font_size", 12)
+	type_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_gold_soft"))
+	vbox.add_child(type_lbl)
+
+	if not dmg_tags.is_empty():
+		var dmg_lbl := Label.new()
+		dmg_lbl.text = " · ".join(dmg_tags)
+		dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dmg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dmg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dmg_lbl.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
+		dmg_lbl.add_theme_font_size_override("font_size", 11)
+		dmg_lbl.add_theme_color_override("font_color", Color("#f87171"))
+		vbox.add_child(dmg_lbl)
+
+
+func _populate_radiator_slot(btn: Button, health_pct: int) -> void:
+	var r := _Tokens.get_radius("default")
+	var accent_col := _Tokens.get_color("status_success")
+	if health_pct < 35:
+		accent_col = _Tokens.get_color("status_danger")
+	elif health_pct < 70:
+		accent_col = _Tokens.get_color("accent_alert")
+	btn.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_card"), 0.94), accent_col, 1, r, 12, 8))
+	btn.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_hover"), 0.98), accent_col, 2, r, 12, 8))
+	btn.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_elevated"), 0.98), _Tokens.get_color("border_focus"), 2, r, 12, 8))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	btn.add_child(margin)
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	margin.add_child(vbox)
+	var title_lbl := Label.new()
+	title_lbl.text = "RADIADOR"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
+	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	vbox.add_child(title_lbl)
+	var val_lbl := Label.new()
+	val_lbl.text = "Salud %d%%" % health_pct
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	val_lbl.add_theme_font_size_override("font_size", 18)
+	val_lbl.add_theme_color_override("font_color", accent_col)
+	vbox.add_child(val_lbl)
+
+
+func _add_thermal_strip(x: float, y: float, water_c: float, oil_c: float, engine_c: float) -> void:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override(
+		"panel",
+		_Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_surface"), 0.90), _Tokens.get_color("border_subtle"), 1, _Tokens.get_radius("default"), 18, 8)
+	)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 18)
+	panel.add_child(row)
+	var items := [
+		{"k": "AGUA", "v": "%.0f °C" % water_c},
+		{"k": "ACEITE", "v": "%.0f °C" % oil_c},
+		{"k": "MOTOR", "v": "%.0f °C" % engine_c},
+	]
+	for idx in items.size():
+		if idx > 0:
+			var sep := ColorRect.new()
+			sep.custom_minimum_size = Vector2(1, 16)
+			sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sep.color = _Tokens.get_color("border_subtle")
+			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(sep)
+		var cell := HBoxContainer.new()
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_theme_constant_override("separation", 7)
+		row.add_child(cell)
+		var k_lbl := Label.new()
+		k_lbl.text = str(items[idx]["k"])
+		k_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		k_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
+		k_lbl.add_theme_font_size_override("font_size", 12)
+		k_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+		cell.add_child(k_lbl)
+		var v_lbl := Label.new()
+		v_lbl.text = str(items[idx]["v"])
+		v_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+		v_lbl.add_theme_font_size_override("font_size", 15)
+		v_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+		cell.add_child(v_lbl)
+	_place(panel, x, y, Vector2(440, 40))
+
+
+func _tool_slot(index: int, title: String, detail: String, point: Vector2, paint: Color) -> void:
+	var tile := _slot(index, "", point, false, TOOL_SLOT_SIZE)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	tile.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 4)
+	margin.add_child(vbox)
+
+	var view := _tool_view(paint)
+	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(view)
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(0, 1)
+	sep.color = _Tokens.get_color("border_subtle")
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(sep)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_lbl.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
+	title_lbl.add_theme_font_size_override("font_size", 13)
+	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+	vbox.add_child(title_lbl)
+
+	var detail_lbl := Label.new()
+	detail_lbl.text = detail
+	detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_lbl.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM_TIGHT)
+	detail_lbl.add_theme_font_size_override("font_size", 11)
+	detail_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	vbox.add_child(detail_lbl)
+
+
+func _wheel_view(index: int, live_update: bool = false, dimensions: Vector2 = WHEEL_VIEW_SIZE) -> SubViewportContainer:
 	var mode := SubViewport.UPDATE_ALWAYS if live_update else SubViewport.UPDATE_ONCE
 	return Tire3DViewScript.create_wheel_view(
 		host.session.vehicle,
 		index,
 		tire_at(index),
-		Vector2(138, 138),
+		dimensions,
 		Vector3.ZERO,
 		false,
-		mode
+		mode,
+		false
 	)
 
 
@@ -146,7 +353,7 @@ func _settle_wheel(index: int) -> void:
 	for button in buttons:
 		if button.index != index:
 			continue
-		var view := button.get_node_or_null("WheelView") as SubViewportContainer
+		var view := button.find_child("WheelView", true, false) as SubViewportContainer
 		if view == null:
 			return
 		Tire3DViewScript.play_settle_animation(self, view, Vector3.ZERO)
@@ -154,8 +361,7 @@ func _settle_wheel(index: int) -> void:
 
 
 func _tool_view(paint: Color) -> SubViewportContainer:
-	var view := _view(Vector2(142, 118), true)
-	view.position = Vector2(2, 2)
+	var view := _view(Vector2(174, 114), true)
 	var world: Node3D = view.get_child(0).get_child(0)
 	var model: Node3D = preload("res://assets/rally/service/toolbox/toolbox.scn").instantiate()
 	var pivot := Node3D.new()
@@ -217,16 +423,16 @@ func _caption(text: String, x: float, y: float) -> void:
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	RallyUITheme.style_label(label, "primary", 10, true, true)
+	RallyUITheme.style_label(label, "primary", 13, true, true)
 	label.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
 	label.add_theme_stylebox_override(
 		"normal",
-		RallyUITheme.make_flat_panel(Color(RallyUITheme.BG_WELL, 0.94), RallyUITheme.BORDER_CARD, 1, RallyUITheme.CORNER_RADIUS, 12, 6)
+		RallyUITheme.make_flat_panel(Color(RallyUITheme.BG_WELL, 0.94), RallyUITheme.BORDER_CARD, 1, RallyUITheme.CORNER_RADIUS, 14, 6)
 	)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(label, x, y, Vector2(280, 42))
+	_place(label, x, y, Vector2(182, 30))
 
-func _slot(index: int, title: String, point: Vector2) -> Button:
+func _slot(index: int, title: String, point: Vector2, has_problem: bool = false, dimensions: Vector2 = SLOT_SIZE) -> Button:
 	var b := ServiceSlot.new()
 	b.workshop = self
 	b.index = index
@@ -234,30 +440,135 @@ func _slot(index: int, title: String, point: Vector2) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.add_theme_font_override("font", _Tokens.get_font("button"))
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	b.add_theme_color_override("font_hover_color", _Tokens.get_color("text_white"))
 	b.add_theme_color_override("font_focus_color", _Tokens.get_color("text_white"))
 	var r := _Tokens.get_radius("default")
-	b.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_card"), 0.92), _Tokens.get_color("border_card"), 1, r, 8, 8))
-	b.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_hover"), 0.96), _Tokens.get_color("border_hover"), 1, r, 8, 8))
-	b.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_elevated"), 0.98), _Tokens.get_color("border_focus"), 2, r, 8, 8))
-	b.add_theme_stylebox_override("pressed", _Tokens.get_flat_stylebox(Color("#2a2010", 0.96), _Tokens.get_color("accent_rally"), 2, r, 8, 8))
+	if has_problem:
+		var danger := _Tokens.get_color("status_danger")
+		b.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color("#1e1013", 0.94), danger, 2, r, 8, 8))
+		b.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color("#2a1418", 0.96), Color("#f87171"), 3, r, 8, 8))
+		b.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color("#2a1418", 0.98), Color("#f87171"), 3, r, 8, 8))
+		b.add_theme_stylebox_override("pressed", _Tokens.get_flat_stylebox(Color("#2a2010", 0.96), _Tokens.get_color("accent_rally"), 2, r, 8, 8))
+	else:
+		b.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_card"), 0.88), _Tokens.get_color("border_subtle"), 1, r, 8, 8))
+		b.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_hover"), 0.96), _Tokens.get_color("border_hover"), 1, r, 8, 8))
+		b.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_elevated"), 0.98), _Tokens.get_color("border_focus"), 2, r, 8, 8))
+		b.add_theme_stylebox_override("pressed", _Tokens.get_flat_stylebox(Color("#2a2010", 0.96), _Tokens.get_color("accent_rally"), 2, r, 8, 8))
 	b.add_theme_stylebox_override("disabled", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_surface"), 0.45), _Tokens.get_color("border_subtle"), 1, r, 8, 8))
-	_place(b,point.x,point.y,Vector2(146,160))
-	if category == "wheels" and index != 9:
-		b.text = ""
-		var name_label := Label.new()
-		name_label.text = title
-		name_label.size = Vector2(146,20)
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		RallyUITheme.style_label(name_label, "muted", 12, false, true)
-		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(name_label)
+	_place(b, point.x, point.y, dimensions)
 	b.focus_entered.connect(func(): selected = index)
 	b.pressed.connect(func(): selected = index; activate())
 	buttons.append(b)
 	return b
+
+func _style_discard_slot(bin: Button) -> void:
+	var r := _Tokens.get_radius("default")
+	var danger := _Tokens.get_color("status_danger")
+	bin.add_theme_font_size_override("font_size", 18)
+	bin.add_theme_color_override("font_color", Color("#fecaca"))
+	bin.add_theme_color_override("font_hover_color", _Tokens.get_color("text_white"))
+	bin.add_theme_color_override("font_focus_color", _Tokens.get_color("text_white"))
+	bin.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color("#240e12", 0.94), danger, 2, r, 10, 10))
+	bin.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color("#3a141a", 0.98), Color("#f87171"), 2, r, 10, 10))
+	bin.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color("#3a141a", 0.98), Color("#f87171"), 3, r, 10, 10))
+	bin.add_theme_stylebox_override("pressed", _Tokens.get_flat_stylebox(Color("#1a090c", 0.98), danger, 2, r, 10, 10))
+
+func _tire_health_pct(tire: Dictionary) -> int:
+	var s: Dictionary = tire.get("state", {})
+	if float(s.get("carcass_failure", 0.0)) >= 0.99:
+		return 0
+	return roundi(clampf(1.0 - float(s.get("wear_fraction", 0.0)), 0.0, 1.0) * 100.0)
+
+func _tire_damage_tags(tire: Dictionary) -> Array[String]:
+	var s: Dictionary = tire.get("state", {})
+	var tags: Array[String] = []
+	if float(s.get("leak_per_second", 0.0)) > 0.0 or float(s.get("pressure_loss_fraction", 0.0)) > 0.85 or float(s.get("carcass_failure", 0.0)) >= 0.99:
+		tags.append("Pinchada")
+	if RallyEscortVehicle.tire_is_unseated(s):
+		tags.append("Destalonada")
+	if float(s.get("rim_deformation", 0.0)) > 0.005:
+		tags.append("Rin dañado")
+	return tags
+
+func _tire_has_problem(tire: Dictionary) -> bool:
+	if not _tire_damage_tags(tire).is_empty():
+		return true
+	return _tire_health_pct(tire) <= 30
+
+func _tire_type_label(tire: Dictionary) -> String:
+	var cid := str(tire.get("compound_id", RallyTireCompound.DEFAULT_ID))
+	var cat := RallyTireCompound.load_catalog()
+	var info := RallyTireCompound.get_compound(cat, cid)
+	var for_gravel := bool(info.get("for_gravel", false))
+	var is_asphalt := bool(info.get("is_asphalt_tire", false))
+	var is_wet := cid.contains("wet")
+	if for_gravel and is_asphalt:
+		return "Mixto · Lluvia" if is_wet else "Mixto"
+	if for_gravel:
+		return "Grava · Lluvia" if is_wet else "Grava"
+	if is_asphalt:
+		return "Asfalto · Lluvia" if is_wet else "Asfalto"
+	if cid.contains("snow"):
+		return "Nieve"
+	return host._compound_label(cid, true)
+
+func _build_tire_info_overlay(tire: Dictionary) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.anchor_left = 0.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_left = 5.0
+	panel.offset_right = -5.0
+	panel.offset_bottom = -5.0
+	panel.add_theme_stylebox_override(
+		"panel",
+		RallyUITheme.make_flat_panel(
+			Color(0.03, 0.045, 0.07, 0.92),
+			RallyUITheme.BORDER_SUBTLE,
+			1,
+			RallyUITheme.CORNER_RADIUS,
+			6,
+			5
+		)
+	)
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	panel.add_child(vbox)
+
+	var health_lbl := Label.new()
+	health_lbl.text = "#%d · Salud %d%%" % [int(tire.get("id", 0)), _tire_health_pct(tire)]
+	health_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	health_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	RallyUITheme.style_label(health_lbl, "white", 13, true, false)
+	health_lbl.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
+	vbox.add_child(health_lbl)
+
+	var type_lbl := Label.new()
+	type_lbl.text = _tire_type_label(tire)
+	type_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	type_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	type_lbl.add_theme_font_override("font", RallyUITheme.FONT_MEDIUM_TIGHT)
+	type_lbl.add_theme_font_size_override("font_size", 12)
+	type_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_gold_soft"))
+	vbox.add_child(type_lbl)
+
+	for tag in _tire_damage_tags(tire):
+		var dmg_lbl := Label.new()
+		dmg_lbl.text = tag
+		dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dmg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dmg_lbl.add_theme_font_override("font", RallyUITheme.FONT_DATA_BOLD_TIGHT)
+		dmg_lbl.add_theme_font_size_override("font_size", 12)
+		dmg_lbl.add_theme_color_override("font_color", Color("#f87171"))
+		vbox.add_child(dmg_lbl)
+
+	return panel
 
 func _view(dimensions: Vector2, wheel: bool) -> SubViewportContainer:
 	return Tire3DViewScript.create_viewport_container(
@@ -269,11 +580,9 @@ func _view(dimensions: Vector2, wheel: bool) -> SubViewportContainer:
 	)
 
 func _condition(tire: Dictionary) -> String:
-	var s: Dictionary = tire.state
-	var lines := "#%d · Desgaste %.0f%%" % [tire.id,float(s.get("wear_fraction",0))*100]
-	lines += "\nPinchada" if float(s.get("leak_per_second",0)) > 0 else "\nSin pinchadura"
-	lines += "\nDestalonada" if RallyEscortVehicle.tire_is_unseated(s) else ""
-	lines += "\nRin dañado" if float(s.get("rim_deformation",0)) > .005 else "\nRin sano"
+	var lines := "#%d · Salud %d%%\n%s" % [int(tire.get("id", 0)), _tire_health_pct(tire), _tire_type_label(tire)]
+	for tag in _tire_damage_tags(tire):
+		lines += "\n" + tag
 	return lines
 
 func tool_available(index: int) -> bool:

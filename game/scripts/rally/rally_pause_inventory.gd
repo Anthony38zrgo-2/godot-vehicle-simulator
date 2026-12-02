@@ -24,8 +24,11 @@ var pause_button: Button
 # Subcomponentes internos de layout
 var header_title: Label
 var header_subtitle: Label
+var header_tabs_sep: ColorRect
+var header_tabs_hbox: HBoxContainer
 var badge_top: Label
 var badge_bottom: Label
+var close_button: Button
 var ambient_temp_label: Label
 var track_temp_label: Label
 var telemetry_panel: PanelContainer
@@ -41,11 +44,12 @@ var _pending_rescue_on_resume: bool = false
 func _process(_delta: float) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var target_size := Vector2(
-		minf(1350.0, maxf(viewport_size.x - 32.0, 640.0)),
-		minf(775.0, maxf(viewport_size.y - 24.0, 480.0))
+		minf(1680.0, maxf(viewport_size.x - 24.0, 640.0)),
+		minf(940.0, maxf(viewport_size.y - 20.0, 480.0))
 	)
-	if modal.custom_minimum_size != target_size:
+	if modal.custom_minimum_size != target_size or modal.size != target_size:
 		modal.custom_minimum_size = target_size
+		modal.size = target_size
 	modal.position = (viewport_size - modal.size) * 0.5
 	pause_button.position = Vector2(viewport_size.x - 150, 12)
 	pause_button.visible = false
@@ -87,7 +91,7 @@ func _ready() -> void:
 	modal = PanelContainer.new()
 	screen.add_child(modal)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	modal.custom_minimum_size = Vector2(1350, 775)
+	modal.custom_minimum_size = Vector2(1680, 940)
 	modal.add_theme_stylebox_override("panel", _Theme.make_flat_panel("bg_shell", "border_card", 1))
 	modal.hide()
 	var pause_sound := AudioStreamPlayer.new()
@@ -103,92 +107,79 @@ func _ready() -> void:
 
 func _build_modal_skeleton() -> void:
 	var c_header := _Tokens.get_color("bg_header")
-	var c_well := _Tokens.get_color("bg_well")
-	var c_border := _Tokens.get_color("border_card")
+	var c_border := _Tokens.get_color("border_subtle")
 	var c_text := _Tokens.get_color("text_primary")
-	var c_muted := _Tokens.get_color("text_muted")
-	var c_accent := _Tokens.get_color("accent_rally")
-	var r := _Tokens.get_radius("default")
-
-	var root_margin := MarginContainer.new()
-	root_margin.add_theme_constant_override("margin_left", 20)
-	root_margin.add_theme_constant_override("margin_right", 20)
-	root_margin.add_theme_constant_override("margin_top", 14)
-	root_margin.add_theme_constant_override("margin_bottom", 14)
-	modal.add_child(root_margin)
 
 	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 10)
-	root_margin.add_child(root_vbox)
+	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_theme_constant_override("separation", 0)
+	modal.add_child(root_vbox)
 
-	# 1. Cabecera
-	var header_panel := PanelContainer.new()
-	header_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_header, c_border, 1, r, 14, 8))
-	root_vbox.add_child(header_panel)
+	# 1. Cabecera integrada (sin doble marco)
+	var header_margin := MarginContainer.new()
+	header_margin.add_theme_constant_override("margin_left", 22)
+	header_margin.add_theme_constant_override("margin_right", 18)
+	header_margin.add_theme_constant_override("margin_top", 12)
+	header_margin.add_theme_constant_override("margin_bottom", 12)
+	root_vbox.add_child(header_margin)
 
 	var header_hbox := HBoxContainer.new()
-	header_hbox.add_theme_constant_override("separation", 14)
-	header_panel.add_child(header_hbox)
-
-	var title_vbox := VBoxContainer.new()
-	title_vbox.add_theme_constant_override("separation", 2)
-	header_hbox.add_child(title_vbox)
+	header_hbox.add_theme_constant_override("separation", 18)
+	header_margin.add_child(header_hbox)
 
 	header_title = Label.new()
-	header_title.text = "PAUSA · COMPETICIÓN · RALLY"
+	header_title.text = "Pausa"
+	header_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_title.add_theme_font_override("font", _Tokens.get_font("title"))
-	header_title.add_theme_font_size_override("font_size", 22)
+	header_title.add_theme_font_size_override("font_size", 32)
 	header_title.add_theme_color_override("font_color", c_text)
-	title_vbox.add_child(header_title)
+	header_hbox.add_child(header_title)
 
-	header_subtitle = Label.new()
-	header_subtitle.add_theme_font_override("font", _Tokens.get_font("medium"))
-	header_subtitle.add_theme_font_size_override("font_size", 10)
-	header_subtitle.add_theme_color_override("font_color", c_muted)
-	title_vbox.add_child(header_subtitle)
+	header_tabs_sep = ColorRect.new()
+	header_tabs_sep.custom_minimum_size = Vector2(1, 24)
+	header_tabs_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_tabs_sep.color = c_border
+	header_tabs_sep.visible = false
+	header_hbox.add_child(header_tabs_sep)
+
+	header_tabs_hbox = HBoxContainer.new()
+	header_tabs_hbox.add_theme_constant_override("separation", 8)
+	header_tabs_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_tabs_hbox.visible = false
+	header_hbox.add_child(header_tabs_hbox)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_hbox.add_child(spacer)
 
 	var temp_hbox := HBoxContainer.new()
-	temp_hbox.add_theme_constant_override("separation", 14)
+	temp_hbox.add_theme_constant_override("separation", 16)
 	temp_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_hbox.add_child(temp_hbox)
 
 	ambient_temp_label = _add_header_temp_item(temp_hbox, "AMB")
 	var temp_sep := ColorRect.new()
-	temp_sep.custom_minimum_size = Vector2(1, 16)
+	temp_sep.custom_minimum_size = Vector2(1, 18)
 	temp_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	temp_sep.color = _Tokens.get_color("border_subtle")
+	temp_sep.color = c_border
 	temp_hbox.add_child(temp_sep)
 	track_temp_label = _add_header_temp_item(temp_hbox, "PISTA")
 
-	var badge_box := PanelContainer.new()
-	badge_box.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_border, 1, r, 12, 4))
-	header_hbox.add_child(badge_box)
+	close_button = Button.new()
+	close_button.text = "X"
+	close_button.custom_minimum_size = Vector2(40, 40)
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_Theme.apply_tone_button(close_button, "gold", 20, 10, 4)
+	close_button.pressed.connect(toggle)
+	header_hbox.add_child(close_button)
 
-	var badge_vbox := VBoxContainer.new()
-	badge_vbox.add_theme_constant_override("separation", 1)
-	badge_box.add_child(badge_vbox)
+	var header_div := ColorRect.new()
+	header_div.custom_minimum_size = Vector2(0, 1)
+	header_div.color = c_border
+	root_vbox.add_child(header_div)
 
-	badge_top = Label.new()
-	badge_top.text = "ESTADO DE PRUEBA"
-	badge_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	badge_top.add_theme_font_override("font", _Tokens.get_font("subtitle"))
-	badge_top.add_theme_font_size_override("font_size", 11)
-	badge_top.add_theme_color_override("font_color", c_muted)
-	badge_vbox.add_child(badge_top)
-
-	badge_bottom = Label.new()
-	badge_bottom.text = "EN PAUSA"
-	badge_bottom.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	badge_bottom.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-	badge_bottom.add_theme_font_size_override("font_size", 12)
-	badge_bottom.add_theme_color_override("font_color", c_accent)
-	badge_vbox.add_child(badge_bottom)
-
-	# 2. Cuerpo dividido: PauseTelemetrySidebar + Panel derecho de acciones
+	# 2. Cuerpo dividido: PauseTelemetrySidebar + Panel derecho de acciones (sin borde redundante)
 	var body_hbox := HBoxContainer.new()
 	body_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_hbox.add_theme_constant_override("separation", 12)
@@ -202,14 +193,14 @@ func _build_modal_skeleton() -> void:
 	content_panel = PanelContainer.new()
 	content_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content_panel.add_theme_stylebox_override("panel", _Theme.make_panel_from_preset("panel.window"))
+	content_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_header, Color.TRANSPARENT, 0, 0, 0, 0))
 	body_hbox.add_child(content_panel)
 
 	var content_margin := MarginContainer.new()
-	content_margin.add_theme_constant_override("margin_left", 14)
-	content_margin.add_theme_constant_override("margin_right", 14)
-	content_margin.add_theme_constant_override("margin_top", 10)
-	content_margin.add_theme_constant_override("margin_bottom", 10)
+	content_margin.add_theme_constant_override("margin_left", 18)
+	content_margin.add_theme_constant_override("margin_right", 18)
+	content_margin.add_theme_constant_override("margin_top", 12)
+	content_margin.add_theme_constant_override("margin_bottom", 14)
 	content_panel.add_child(content_margin)
 
 	var content_scroll := ScrollContainer.new()
@@ -219,23 +210,40 @@ func _build_modal_skeleton() -> void:
 
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 6)
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
 	content_scroll.add_child(content)
 
-	# 3. Pie de página
-	var footer_panel := PanelContainer.new()
-	footer_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_header, c_border, 1, r, 14, 6))
-	root_vbox.add_child(footer_panel)
 
-	var footer_hbox := HBoxContainer.new()
-	footer_panel.add_child(footer_hbox)
+func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
+	if header_tabs_hbox == null:
+		return
+	for child in header_tabs_hbox.get_children():
+		header_tabs_hbox.remove_child(child)
+		child.queue_free()
+	var specs := [
+		{"id": "wheels", "label": "RUEDAS"},
+		{"id": "radiator", "label": "RADIADOR"},
+	]
+	for spec in specs:
+		var tab_id := str(spec["id"])
+		var btn := Button.new()
+		btn.set_meta("custom_button_sound", true)
+		btn.text = str(spec["label"])
+		btn.custom_minimum_size = Vector2(118, 36)
+		var is_active := (tab_id == active_category)
+		_Theme.apply_tone_button(btn, "accent" if is_active else "muted", 16, 18, 6)
+		btn.pressed.connect(func() -> void: on_select.call(tab_id))
+		header_tabs_hbox.add_child(btn)
+	header_tabs_sep.visible = true
+	header_tabs_hbox.visible = true
 
-	footer_nav_hint = Label.new()
-	footer_nav_hint.text = "[ W/S / FLECHAS ] NAVEGAR  ·  [ ENTER ] SELECCIONAR  ·  [ ESC ] REANUDAR"
-	footer_nav_hint.add_theme_font_override("font", _Tokens.get_font("medium"))
-	footer_nav_hint.add_theme_font_size_override("font_size", 10)
-	footer_nav_hint.add_theme_color_override("font_color", Color(c_muted, 0.8))
-	footer_hbox.add_child(footer_nav_hint)
+
+func _hide_workshop_tabs() -> void:
+	if header_tabs_sep != null:
+		header_tabs_sep.visible = false
+	if header_tabs_hbox != null:
+		header_tabs_hbox.visible = false
 
 
 func _input(event: InputEvent) -> void:
@@ -350,16 +358,16 @@ func button(text: String, callback: Callable, parent: Node = null, custom_sound:
 		node.set_meta("custom_button_sound", true)
 	node.text = text
 	node.pressed.connect(callback)
-	node.custom_minimum_size = Vector2(0, 36)
+	node.custom_minimum_size = Vector2(0, 46)
 
 	if text == "Reanudar" or text.begins_with("Cambiar rueda") or text.begins_with("Reparación de radiador"):
-		_Theme.apply_tone_button(node, "gold", 16, 20, 8)
+		_Theme.apply_tone_button(node, "gold", 20, 24, 10)
 	elif text.begins_with("Abandonar etapa") or text.begins_with("Descartar"):
-		_Theme.apply_tone_button(node, "danger", 15, 16, 8)
+		_Theme.apply_tone_button(node, "danger", 18, 20, 10)
 	elif text.begins_with("Pedir rescate"):
-		_Theme.apply_tone_button(node, "caution", 15, 16, 8)
+		_Theme.apply_tone_button(node, "caution", 18, 20, 10)
 	else:
-		_Theme.apply_tone_button(node, "chrome", 15, 16, 8)
+		_Theme.apply_tone_button(node, "chrome", 18, 20, 10)
 
 	(parent if parent != null else content).add_child(node)
 
@@ -388,10 +396,11 @@ func has_quick_repairs() -> bool:
 
 func show_menu() -> void:
 	current_view = "menu"
+	_hide_workshop_tabs()
 	if telemetry_panel != null:
 		telemetry_panel.visible = true
 	clear()
-	_update_header("PAUSA · COMPETICIÓN · RALLY", "GESTIÓN DEL VEHÍCULO Y OPCIONES EN TRAMO")
+	_update_header("Pausa", "")
 	_update_telemetry_panel()
 
 	label("OPCIONES DISPONIBLES")
@@ -449,10 +458,11 @@ func show_inventory() -> void:
 	current_view = "inventory"
 	telemetry_panel.visible = false
 	clear()
-	_update_header("REPARACIONES · TALLER 3D", "RUEDAS · RADIADOR · MALETERA")
+	_update_header("Pausa", "")
 	session.vehicle.sync_tire_inventory()
 	var workshop := _WorkshopScript.new()
 	workshop.host = self
+	workshop.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(workshop)
 	keep_removed = CheckButton.new()
 	keep_removed.button_pressed = true
@@ -484,6 +494,10 @@ func show_inventory() -> void:
 				button("+ " + _compound_label(cid), func(): load_spare(cid), row)
 	if not opened_from_results:
 		_add_minimal_damage_strip()
+	var nav_div := ColorRect.new()
+	nav_div.custom_minimum_size = Vector2(0, 1)
+	nav_div.color = _Tokens.get_color("border_subtle")
+	content.add_child(nav_div)
 	var nav := HBoxContainer.new()
 	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_theme_constant_override("separation", 10)
@@ -500,19 +514,32 @@ func show_inventory() -> void:
 
 
 func _add_minimal_damage_strip() -> void:
+	var strip_div := ColorRect.new()
+	strip_div.custom_minimum_size = Vector2(0, 1)
+	strip_div.color = _Tokens.get_color("border_subtle")
+	content.add_child(strip_div)
+
 	var strip := HBoxContainer.new()
 	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_theme_constant_override("separation", 20)
+	strip.add_theme_constant_override("separation", 16)
 	content.add_child(strip)
 
-	for item in _collect_hud_damage_metrics():
+	var metrics := _collect_hud_damage_metrics()
+	for idx in metrics.size():
+		if idx > 0:
+			var vsep := ColorRect.new()
+			vsep.custom_minimum_size = Vector2(1, 18)
+			vsep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			vsep.color = _Tokens.get_color("border_subtle")
+			strip.add_child(vsep)
+		var item: Dictionary = metrics[idx]
 		var key := str(item["key"])
 		var ratio := clampf(float(item["ratio"]), 0.0, 1.0)
 		var col: Color = HudPanelsScript.damage_icon_color(ratio)
 
 		var cell := HBoxContainer.new()
-		cell.add_theme_constant_override("separation", 6)
+		cell.add_theme_constant_override("separation", 7)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
 		strip.add_child(cell)
 
@@ -520,7 +547,7 @@ func _add_minimal_damage_strip() -> void:
 		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
 			var icon := TextureRect.new()
 			icon.texture = load(icon_path) as Texture2D
-			icon.custom_minimum_size = Vector2(20, 20)
+			icon.custom_minimum_size = Vector2(22, 22)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.modulate = col
@@ -529,14 +556,14 @@ func _add_minimal_damage_strip() -> void:
 		var name_lbl := Label.new()
 		name_lbl.text = str(item["label"])
 		name_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
-		name_lbl.add_theme_font_size_override("font_size", 11)
+		name_lbl.add_theme_font_size_override("font_size", 13)
 		name_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 		cell.add_child(name_lbl)
 
 		var pct_lbl := Label.new()
 		pct_lbl.text = "%d%%" % roundi(ratio * 100.0)
 		pct_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-		pct_lbl.add_theme_font_size_override("font_size", 13)
+		pct_lbl.add_theme_font_size_override("font_size", 16)
 		pct_lbl.add_theme_color_override("font_color", col)
 		cell.add_child(pct_lbl)
 
@@ -834,21 +861,21 @@ func _update_header(title_text: String, subtitle_text: String) -> void:
 
 func _add_header_temp_item(parent: HBoxContainer, title: String) -> Label:
 	var item := HBoxContainer.new()
-	item.add_theme_constant_override("separation", 6)
+	item.add_theme_constant_override("separation", 8)
 	item.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(item)
 
 	var key_lbl := Label.new()
 	key_lbl.text = title
 	key_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
-	key_lbl.add_theme_font_size_override("font_size", 11)
+	key_lbl.add_theme_font_size_override("font_size", 15)
 	key_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 	item.add_child(key_lbl)
 
 	var val_lbl := Label.new()
 	val_lbl.text = "—"
 	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-	val_lbl.add_theme_font_size_override("font_size", 13)
+	val_lbl.add_theme_font_size_override("font_size", 18)
 	val_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	item.add_child(val_lbl)
 	return val_lbl
