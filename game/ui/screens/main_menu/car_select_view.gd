@@ -25,6 +25,7 @@ var btn_livery_prev: Button
 var btn_livery_next: Button
 
 var preview_car_title: Label
+var preview_engine_label: Label
 var preview_car_category: Label
 var preview_layout_badge: Label
 
@@ -166,6 +167,7 @@ func _ensure_nodes() -> void:
 		title_bar.add_child(balance_sp)
 	balance_sp.custom_minimum_size = Vector2(54, 0)
 	balance_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	balance_sp.hide()
 
 	var title_vbox := title_bar.get_node_or_null("TitleVBox") as VBoxContainer
 	if title_vbox == null:
@@ -181,11 +183,27 @@ func _ensure_nodes() -> void:
 		preview_car_title.name = "PreviewTitle"
 		title_vbox.add_child(preview_car_title)
 	preview_car_title.text = "---"
-	preview_car_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_car_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	preview_car_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_car_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
-	preview_car_title.add_theme_font_size_override("font_size", 28)
-	preview_car_title.add_theme_color_override("font_color", c_text)
+	preview_car_title.add_theme_font_size_override("font_size", 30)
+	preview_car_title.add_theme_color_override("font_color", _Tokens.get_color("text_white"))
+	preview_car_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	preview_car_title.add_theme_constant_override("shadow_offset_y", 2)
+
+	preview_engine_label = title_vbox.get_node_or_null("PreviewEngine") as Label
+	if preview_engine_label == null:
+		preview_engine_label = Label.new()
+		preview_engine_label.name = "PreviewEngine"
+		title_vbox.add_child(preview_engine_label)
+	preview_engine_label.text = ""
+	preview_engine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	preview_engine_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_engine_label.add_theme_font_override("font", _Tokens.get_font("logo"))
+	preview_engine_label.add_theme_font_size_override("font_size", 46)
+	preview_engine_label.add_theme_color_override("font_color", c_accent)
+	preview_engine_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	preview_engine_label.add_theme_constant_override("shadow_offset_y", 3)
 
 	preview_car_category = title_vbox.get_node_or_null("PreviewCategory") as Label
 	if preview_car_category == null:
@@ -220,6 +238,7 @@ func _ensure_nodes() -> void:
 	preview_layout_badge.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	preview_layout_badge.add_theme_font_size_override("font_size", 16)
 	preview_layout_badge.add_theme_color_override("font_color", c_gold_soft)
+	badge_box.hide()
 
 	var showroom_sp := right_vbox.get_node_or_null("ShowroomSpacer") as Control
 	if showroom_sp == null:
@@ -262,6 +281,7 @@ func _ensure_nodes() -> void:
 	livery_tag.add_theme_font_override("font", _Tokens.get_font("medium"))
 	livery_tag.add_theme_font_size_override("font_size", 9)
 	livery_tag.add_theme_color_override("font_color", c_muted)
+	livery_tag.hide()
 	livery_header.add_child(livery_tag)
 
 	livery_name_label = Label.new()
@@ -270,6 +290,7 @@ func _ensure_nodes() -> void:
 	livery_name_label.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	livery_name_label.add_theme_font_size_override("font_size", 15)
 	livery_name_label.add_theme_color_override("font_color", c_text)
+	livery_name_label.hide()
 	livery_header.add_child(livery_name_label)
 
 	livery_hex_label = Label.new()
@@ -278,6 +299,7 @@ func _ensure_nodes() -> void:
 	livery_hex_label.add_theme_font_override("font", _Tokens.get_font("medium"))
 	livery_hex_label.add_theme_font_size_override("font_size", 10)
 	livery_hex_label.add_theme_color_override("font_color", c_gold_soft)
+	livery_hex_label.hide()
 	livery_header.add_child(livery_hex_label)
 
 	var liv_sp := Control.new()
@@ -336,32 +358,35 @@ func _ensure_nodes() -> void:
 
 	spec_power_val = Label.new()
 	spec_power_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Potencia", spec_power_val, spec_power_sub, 1.25))
+	specs_strip.add_child(_make_spec_item("Potencia", spec_power_val, spec_power_sub, 1.0))
 	specs_strip.add_child(_make_spec_divider())
 
 	spec_gears_val = Label.new()
 	spec_gears_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Marchas", spec_gears_val, spec_gears_sub, 1.05))
+	specs_strip.add_child(_make_spec_item("Marchas", spec_gears_val, spec_gears_sub, 1.0))
 	specs_strip.add_child(_make_spec_divider())
 
+	# Nodos ocultos de Batalla y Trochas (mantenidos por compatibilidad de API)
 	spec_wb_val = Label.new()
 	spec_wb_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Batalla", spec_wb_val, spec_wb_sub, 1.05))
-	specs_strip.add_child(_make_spec_divider())
-
 	spec_track_val = Label.new()
 	spec_track_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Trochas", spec_track_val, spec_track_sub, 1.15))
-	specs_strip.add_child(_make_spec_divider())
+	var hidden_specs := Control.new()
+	hidden_specs.hide()
+	hidden_specs.add_child(spec_wb_val)
+	hidden_specs.add_child(spec_wb_sub)
+	hidden_specs.add_child(spec_track_val)
+	hidden_specs.add_child(spec_track_sub)
+	specs_strip.add_child(hidden_specs)
 
 	spec_mass_val = Label.new()
 	spec_mass_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Peso Mínimo", spec_mass_val, spec_mass_sub, 1.15))
+	specs_strip.add_child(_make_spec_item("Peso Mínimo", spec_mass_val, spec_mass_sub, 1.0))
 	specs_strip.add_child(_make_spec_divider())
 
 	spec_layout_val = Label.new()
 	spec_layout_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Configuración", spec_layout_val, spec_layout_sub, 2.0))
+	specs_strip.add_child(_make_spec_item("Configuración", spec_layout_val, spec_layout_sub, 1.0))
 
 	# Bottom bar
 	var bottom_bar := get_node_or_null("BottomBar") as HBoxContainer
@@ -401,8 +426,8 @@ func _ensure_nodes() -> void:
 
 func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array) -> void:
 	_ensure_nodes()
-	_car_header.visible = cdi_mode
-	_car_sub.visible = not cdi_mode
+	_car_header.visible = false
+	_car_sub.visible = false
 	for child in _cars_vbox.get_children():
 		_cars_vbox.remove_child(child)
 		child.queue_free()
@@ -483,54 +508,58 @@ func update_livery_visuals(selected_livery_id: String, livery_entry: Dictionary)
 func update_specs(display_name: String, specs: Dictionary) -> void:
 	if preview_car_title != null:
 		preview_car_title.text = display_name
+	if preview_engine_label != null:
+		preview_engine_label.text = str(specs.get("engine_type", ""))
 	if preview_car_category != null:
 		preview_car_category.text = "HISTORIC RALLY SPECIFICATION · " + str(specs.get("layout_name", "")).to_upper()
 	if preview_layout_badge != null:
 		preview_layout_badge.text = str(specs.get("layout_code", "FR"))
 	if spec_power_val != null:
-		spec_power_val.text = str(specs.get("power_str", "---"))
-		spec_power_sub.text = str(specs.get("power_sub", ""))
+		var raw_power := str(specs.get("power_str", "---"))
+		var paren_idx := raw_power.find("(")
+		spec_power_val.text = raw_power.substr(0, paren_idx).strip_edges() if paren_idx != -1 else raw_power
+		spec_power_sub.text = ""
 	if spec_gears_val != null:
 		spec_gears_val.text = str(specs.get("gears_str", "---"))
-		spec_gears_sub.text = str(specs.get("gears_sub", ""))
+		spec_gears_sub.text = ""
 	if spec_wb_val != null:
 		spec_wb_val.text = str(specs.get("wb_str", "---"))
-		spec_wb_sub.text = str(specs.get("wb_sub", ""))
+		spec_wb_sub.text = ""
 	if spec_track_val != null:
 		spec_track_val.text = str(specs.get("track_str", "---"))
-		spec_track_sub.text = str(specs.get("track_sub", ""))
+		spec_track_sub.text = ""
 	if spec_mass_val != null:
 		spec_mass_val.text = str(specs.get("mass_str", "---"))
-		spec_mass_sub.text = str(specs.get("mass_sub", ""))
+		spec_mass_sub.text = ""
 	if spec_layout_val != null:
-		spec_layout_val.text = str(specs.get("layout_code", "---")) + " · " + str(specs.get("layout_name", ""))
-		spec_layout_sub.text = str(specs.get("layout_sub", ""))
+		spec_layout_val.text = str(specs.get("layout_code", "---"))
+		spec_layout_sub.text = ""
 
 
 func _make_spec_item(title: String, val_label: Label, sub_label: Label, stretch: float) -> VBoxContainer:
 	var item_vbox := VBoxContainer.new()
 	item_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_vbox.size_flags_stretch_ratio = stretch
-	item_vbox.add_theme_constant_override("separation", 1)
+	item_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	item_vbox.add_theme_constant_override("separation", 3)
 
 	var c_muted := _Tokens.get_color("text_muted")
 	var lbl_title := Label.new()
 	lbl_title.text = title.to_upper()
+	lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_title.add_theme_font_override("font", _Tokens.get_font("medium"))
-	lbl_title.add_theme_font_size_override("font_size", 9)
+	lbl_title.add_theme_font_size_override("font_size", 10)
 	lbl_title.add_theme_color_override("font_color", c_muted)
 	item_vbox.add_child(lbl_title)
 
+	val_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	val_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	val_label.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-	val_label.add_theme_font_size_override("font_size", 12)
+	val_label.add_theme_font_size_override("font_size", 15)
 	val_label.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	item_vbox.add_child(val_label)
 
-	sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub_label.add_theme_font_override("font", _Tokens.get_font("regular"))
-	sub_label.add_theme_font_size_override("font_size", 8)
-	sub_label.add_theme_color_override("font_color", Color(c_muted, 0.70))
+	sub_label.hide()
 	item_vbox.add_child(sub_label)
 	return item_vbox
 

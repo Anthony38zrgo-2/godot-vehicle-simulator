@@ -47,20 +47,13 @@ func _ensure_nodes() -> void:
 	var brakes_panel := _make_group(Rect2(36, 464, 600, 210), "FRENOS", c_card, c_subtle, r)
 	add_child(brakes_panel)
 	var b_body := brakes_panel.get_meta("body") as VBoxContainer
-	_add_slider(b_body, "brakes.front_brake_bias", "Reparto de frenada")
-	var note_box := PanelContainer.new()
-	note_box.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_subtle, 1, r, 10, 8))
-	b_body.add_child(note_box)
-	var nv := VBoxContainer.new()
-	nv.add_theme_constant_override("separation", 3)
-	note_box.add_child(nv)
+	_add_slider(b_body, "brakes.front_brake_bias", "Reparto de frenada (F/R)")
+	_add_segmented_row(b_body, "garage.front_brake_duct", "Conducto freno del.", ["Cerrado", "Medio", "Abierto", "100%"], [0.0, 1.0, 2.0, 3.0])
+	_add_segmented_row(b_body, "garage.rear_brake_duct", "Conducto freno tras.", ["Cerrado", "Medio", "Abierto", "100%"], [0.0, 1.0, 2.0, 3.0])
+
 	_brake_balance_lbl = Label.new()
-	_Theme.apply_label(_brake_balance_lbl, "accent", 11, false, true)
-	nv.add_child(_brake_balance_lbl)
-	var bh := Label.new()
-	bh.text = "Adelantarlo evita bloqueos atrás; retrasarlo ayuda a cruzar el coche al entrar."
-	_Theme.apply_label(bh, "muted", 10, false, false)
-	nv.add_child(bh)
+	_brake_balance_lbl.hide()
+	b_body.add_child(_brake_balance_lbl)
 
 	# Top-right: Geometry (652, 156, 592, 296)
 	var geom_panel := _make_group(Rect2(652, 156, 592, 296), "GEOMETRÍA (POR EJE)", c_card, c_subtle, r)
@@ -83,6 +76,7 @@ func _ensure_nodes() -> void:
 	bal_body.add_child(_turn_chart)
 	_balance_note = Label.new()
 	_Theme.apply_label(_balance_note, "accent", 10, false, true)
+	_balance_note.hide()
 	bal_body.add_child(_balance_note)
 
 
@@ -96,7 +90,8 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 	var c_dim := _Tokens.get_color("text_muted")
 
 	for path: String in _seg_buttons:
-		var cur := float(draft_values.get(path, 3.0))
+		var fallback_val := 1.0 if path.ends_with("_brake_duct") else 3.0
+		var cur := float(draft_values.get(path, fallback_val))
 		var entries: Array = _seg_buttons[path]
 		for entry in entries:
 			var btn: Button = entry["btn"]

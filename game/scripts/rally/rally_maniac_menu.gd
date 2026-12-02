@@ -75,7 +75,8 @@ var is_loading: bool = false
 var showroom_container: SubViewportContainer
 var vignette_rect: ColorRect
 
-# Componentes de fondo de fotos para el menú principal
+# Componentes de fondo de foto única para el menú principal
+const MAIN_MENU_BG_PATH := "res://assets/photos/rally_inca_main_menu.jpg"
 const PHOTOS_DIR := "res://assets/photos"
 var photo_container: Control
 var photo_rect: TextureRect
@@ -106,9 +107,9 @@ var screen_car_select: VBoxContainer
 var status_banner: PanelContainer
 var status_label: Label
 
+var btn_race: Button
+var btn_options: Button
 var btn_championship: Button
-var btn_rally: Button
-var btn_single_stage: Button
 var btn_exit: Button
 
 # Carrusel de 4 tramos y navegación con flechas
@@ -181,7 +182,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cdi_launch = "--rally-cdi" in OS.get_cmdline_user_args()
 	if _cdi_launch:
-		selected_mode = "rally"
+		selected_mode = "championship"
 		selected_country = "cdi"
 		selected_stage_id = CDI_START_STAGE
 		selected_car_key = CDI_CARS[0]
@@ -190,10 +191,7 @@ func _ready() -> void:
 	_load_all_stage_routes()
 	_build_ui()
 	_ensure_menu_music()
-	if _cdi_launch:
-		show_stage_select()
-	else:
-		show_main_menu()
+	show_main_menu()
 
 
 func _ensure_menu_music() -> void:
@@ -226,7 +224,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif current_screen == "car_select":
 			show_stage_select()
 			get_viewport().set_input_as_handled()
-		elif current_screen == "stage_select" and not _cdi_launch:
+		elif current_screen == "stage_select":
 			show_main_menu()
 			get_viewport().set_input_as_handled()
 	elif current_screen == "car_select" and not is_loading and not event.is_echo():
@@ -316,7 +314,7 @@ func _build_ui() -> void:
 	header_hbox.add_child(title_vbox)
 
 	header_title = Label.new()
-	header_title.text = "Rally Maniac"
+	header_title.text = "Rally Inca"
 	header_title.add_theme_font_override("font", _Tokens.get_font("logo"))
 	header_title.add_theme_font_size_override("font_size", 22)
 	header_title.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
@@ -349,7 +347,7 @@ func _build_ui() -> void:
 	badge_vbox.add_child(badge_top)
 
 	badge_bottom = Label.new()
-	badge_bottom.text = "RALLY MANIAC"
+	badge_bottom.text = "RALLY INCA"
 	badge_bottom.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge_bottom.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	badge_bottom.add_theme_font_size_override("font_size", 16)
@@ -451,9 +449,9 @@ func _build_main_menu_screen() -> void:
 	content_container.add_child(_main_menu_view)
 	screen_main_menu = _main_menu_view as VBoxContainer
 	main_menu_title = _main_menu_view.title_label
+	btn_race = _main_menu_view.btn_race
+	btn_options = _main_menu_view.btn_options
 	btn_championship = _main_menu_view.btn_championship
-	btn_rally = _main_menu_view.btn_rally
-	btn_single_stage = _main_menu_view.btn_single_stage
 	btn_exit = _main_menu_view.btn_exit
 	_main_menu_view.mode_selected.connect(_on_mode_selected)
 	_main_menu_view.exit_requested.connect(func() -> void: get_tree().quit())
@@ -669,17 +667,15 @@ func show_main_menu() -> void:
 	if header_line_ref != null:
 		header_line_ref.hide()
 	badge_top.text = "PANTALLA"
-	badge_bottom.text = "RALLY MANIAC"
+	badge_bottom.text = "RALLY INCA"
 
 	_start_photo_slideshow()
 	call_deferred("_focus_mode_button")
 
 
 func _focus_mode_button() -> void:
-	if selected_mode == "rally" and btn_rally != null:
-		btn_rally.grab_focus()
-	elif selected_mode == "single_stage" and btn_single_stage != null:
-		btn_single_stage.grab_focus()
+	if btn_race != null:
+		btn_race.grab_focus()
 	elif btn_championship != null:
 		btn_championship.grab_focus()
 
@@ -1148,6 +1144,7 @@ func _load_all_vehicle_specs() -> void:
 			layout_name = "Tracción integral permanente"
 
 		vehicle_specs_cache[str(car_key)] = {
+			"engine_type": str(v_data.get("EngineType", "I4")),
 			"power_str": "%d CV (%d kW)" % [cv, kw],
 			"power_sub": "@ %d RPM" % int(round(peak_rpm_val if peak_rpm_val > 0 else max_rpm)),
 			"gears_str": "%d marchas" % gears,
@@ -1282,19 +1279,9 @@ func _setup_photo_background() -> void:
 
 
 func _discover_photo_paths() -> Array[String]:
-	var paths: Array[String] = []
-	var dir := DirAccess.open(PHOTOS_DIR)
-	if dir == null:
-		dir = DirAccess.open(ProjectSettings.globalize_path(PHOTOS_DIR))
-	if dir != null:
-		for f in dir.get_files():
-			if f.ends_with(".import"):
-				continue
-			var lower := f.to_lower()
-			if lower.ends_with(".jpg") or lower.ends_with(".jpeg") or lower.ends_with(".png") or lower.ends_with(".webp"):
-				paths.append(PHOTOS_DIR + "/" + f)
-	paths.sort()
-	return paths
+	if ResourceLoader.exists(MAIN_MENU_BG_PATH) or FileAccess.file_exists(MAIN_MENU_BG_PATH):
+		return [MAIN_MENU_BG_PATH]
+	return []
 
 
 func _get_photo_texture(path: String) -> Texture2D:
@@ -1339,7 +1326,10 @@ func _start_photo_slideshow() -> void:
 	if photo_rect != null:
 		photo_rect.modulate.a = 1.0
 	if photo_timer != null:
-		photo_timer.start(4.0)
+		if photo_paths.size() > 1:
+			photo_timer.start(4.0)
+		else:
+			photo_timer.stop()
 
 
 func _stop_photo_slideshow(show_showroom: bool = true) -> void:

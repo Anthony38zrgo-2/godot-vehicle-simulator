@@ -121,6 +121,7 @@ func _build_ui_tree() -> void:
 	_pill1_btn.text = "1 · COCHE (4)"
 	_pill1_btn.focus_mode = Control.FOCUS_NONE
 	_pill1_btn.pressed.connect(func() -> void: set_step(0))
+	_pill1_btn.hide()
 	_logical_root.add_child(_pill1_btn)
 
 	_pill2_btn = Button.new()
@@ -129,6 +130,7 @@ func _build_ui_tree() -> void:
 	_pill2_btn.text = "2 · RESERVA (6)"
 	_pill2_btn.focus_mode = Control.FOCUS_NONE
 	_pill2_btn.pressed.connect(func() -> void: set_step(1))
+	_pill2_btn.hide()
 	_logical_root.add_child(_pill2_btn)
 
 	var header_line := ColorRect.new()
@@ -152,6 +154,7 @@ func _build_ui_tree() -> void:
 	_footer_hint_lbl.position = Vector2(62, 704)
 	_footer_hint_lbl.size = Vector2(530, 28)
 	_Theme.apply_label(_footer_hint_lbl, "muted", 10, false, false)
+	_footer_hint_lbl.hide()
 	_logical_root.add_child(_footer_hint_lbl)
 
 	_btn_back = Button.new()

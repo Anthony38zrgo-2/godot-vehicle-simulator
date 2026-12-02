@@ -5,7 +5,7 @@ extends Control
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 
-enum Mode { TIRE_CURVE, MULTI_LINE, BALANCE_METER }
+enum Mode { TIRE_CURVE, MULTI_LINE, BALANCE_METER, ALTITUDE_PROFILE }
 
 var mode: Mode = Mode.TIRE_CURVE
 # Exposed fields preserving RallyTireTunerPanel.CurvePlot contract (_current, _baseline).
@@ -22,6 +22,11 @@ var _balance_title: String = ""
 var _balance_left: String = ""
 var _balance_right: String = ""
 var _balance_frac: float = 0.5
+var _alt_points := PackedVector2Array()
+var _alt_min: float = 0.0
+var _alt_max: float = 100.0
+var _alt_sectors: Array[String] = []
+var _alt_color: Color = Color.WHITE
 
 
 func _init() -> void:
@@ -77,6 +82,17 @@ func set_balance_meter(title_text: String, left_label: String, right_label: Stri
 	queue_redraw()
 
 
+func set_altitude_profile(points: PackedVector2Array, min_alt_m: float, max_alt_m: float, sector_labels: Array[String], summary_text: String = "", color: Color = Color(0.90, 0.66, 0.24, 1.0)) -> void:
+	mode = Mode.ALTITUDE_PROFILE
+	_alt_points = points
+	_alt_min = min_alt_m
+	_alt_max = maxf(max_alt_m, min_alt_m + 1.0)
+	_alt_sectors = sector_labels
+	_summary = summary_text
+	_alt_color = color
+	queue_redraw()
+
+
 func _draw() -> void:
 	var font := _Tokens.get_font("data")
 	if font == null:
@@ -90,6 +106,8 @@ func _draw() -> void:
 			_draw_multi_series(font)
 		Mode.BALANCE_METER:
 			_draw_balance(font)
+		Mode.ALTITUDE_PROFILE:
+			_draw_altitude_profile(font)
 
 
 func _draw_tire_curve(font: Font) -> void:
@@ -144,6 +162,50 @@ func _draw_multi_series(font: Font) -> void:
 		_draw_series(pts, rect, x_max, 0.0, y_max, col)
 	draw_string(font, Vector2(rect.end.x - 64.0, rect.end.y + 13.0), "%.0f %s" % [x_max, _x_label], HORIZONTAL_ALIGNMENT_RIGHT, 64.0, 10, muted)
 	draw_string(font, Vector2(4.0, rect.position.y + 8.0), _y_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, muted)
+
+
+func _draw_altitude_profile(font: Font) -> void:
+	var muted := _Tokens.get_color("text_muted")
+	var white := _Tokens.get_color("text_white")
+	var subtle := _Tokens.get_color("border_subtle")
+	var rect := Rect2(Vector2(62.0, 28.0), Vector2(maxf(size.x - 76.0, 1.0), maxf(size.y - 52.0, 20.0)))
+	if not _summary.is_empty():
+		draw_string(font, Vector2(10.0, 16.0), _summary, HORIZONTAL_ALIGNMENT_LEFT, size.x - 20.0, 11, white)
+	draw_string(font, Vector2(6.0, rect.position.y - 2.0), "msnm", HORIZONTAL_ALIGNMENT_LEFT, 52.0, 9, Color(muted, 0.85))
+	if _alt_points.size() < 2:
+		return
+
+	var y_span := maxf(_alt_max - _alt_min, 1.0)
+	# Eje Y: altitudes reales en msnm (mínimo, medio, máximo)
+	for frac in [0.0, 0.5, 1.0]:
+		var y := rect.end.y - float(frac) * rect.size.y
+		draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), Color(subtle, 0.85), 1.0)
+		var alt_val := roundi(lerpf(_alt_min, _alt_max, float(frac)))
+		draw_string(font, Vector2(4.0, y + 4.0), "%d" % alt_val, HORIZONTAL_ALIGNMENT_RIGHT, 52.0, 10, muted)
+
+	# Eje X: 4 sectores (o los sectores disponibles) con divisores verticales y etiquetas centradas
+	var sector_count := maxi(_alt_sectors.size(), 4)
+	var sector_w := rect.size.x / float(sector_count)
+	for si in sector_count:
+		var sx := rect.position.x + float(si) * sector_w
+		if si > 0:
+			draw_line(Vector2(sx, rect.position.y), Vector2(sx, rect.end.y), Color(subtle, 0.65), 1.0)
+		var lbl := _alt_sectors[si] if si < _alt_sectors.size() else ("S%d" % (si + 1))
+		draw_string(font, Vector2(sx, rect.end.y + 15.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, sector_w, 10, white)
+
+	# Curva de perfil de altitud + relleno suave
+	var mapped := PackedVector2Array()
+	for p in _alt_points:
+		var px := rect.position.x + clampf(p.x, 0.0, 1.0) * rect.size.x
+		var py := rect.end.y - clampf((p.y - _alt_min) / y_span, 0.0, 1.0) * rect.size.y
+		mapped.append(Vector2(px, py))
+	var fill_poly := PackedVector2Array()
+	fill_poly.append(Vector2(mapped[0].x, rect.end.y))
+	for pt in mapped:
+		fill_poly.append(pt)
+	fill_poly.append(Vector2(mapped[-1].x, rect.end.y))
+	draw_colored_polygon(fill_poly, Color(_alt_color, 0.14))
+	draw_polyline(mapped, _alt_color, 2.0, true)
 
 
 func _draw_balance(font: Font) -> void:

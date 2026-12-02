@@ -137,6 +137,7 @@ func _ensure_nodes() -> void:
 	var quick_lbl := Label.new()
 	quick_lbl.text = "APLICACIÓN RÁPIDA AL COCHE COMPLETO (4×):"
 	_Theme.apply_label(quick_lbl, "muted", 10, false, false)
+	quick_lbl.hide()
 	sel_vbox.add_child(quick_lbl)
 
 	_preset_row = HBoxContainer.new()
@@ -149,8 +150,12 @@ func _ensure_nodes() -> void:
 	mount_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(mount_panel)
 	var m_title := Label.new()
-	m_title.text = "RUEDAS MONTADAS DE SALIDA"
-	_Theme.apply_label(m_title, "muted", 15, false, true)
+	m_title.text = "Arrastrar los neumáticos para cambiarlos"
+	m_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	m_title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	m_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_Theme.apply_label(m_title, "primary", 15, false, true)
 	m_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mount_panel.add_child(m_title)
 

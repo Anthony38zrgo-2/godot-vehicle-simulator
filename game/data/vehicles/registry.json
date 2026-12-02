@@ -12,7 +12,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/trueno-gt-apex",
       "ValidateSoundHashes": true,
-      "DisplayName": "Lancia Fulvia HF"
+      "DisplayName": "Lancia Fulvia HF",
+      "EngineType": "V4"
     },
     "escort": {
       "Id": "ford_escort_rs2000_1971",
@@ -24,7 +25,8 @@
       "Provenance": "OPEN_FORMULA_PROVENANCE.json",
       "SoundBank": "gt3-bank/mx-5",
       "ValidateSoundHashes": false,
-      "DisplayName": "Ford Escort RS1800"
+      "DisplayName": "Ford Escort RS1800",
+      "EngineType": "I4"
     },
     "rt-alfa-giulia-gta": {
       "Id": "rt-alfa-giulia-gta",
@@ -36,7 +38,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/civic-type-r",
       "ValidateSoundHashes": true,
-      "DisplayName": "Alfa Romeo Giulia Sprint GTA"
+      "DisplayName": "Alfa Romeo Giulia Sprint GTA",
+      "EngineType": "I4"
     },
     "rt-alpine-a110": {
       "Id": "rt-alpine-a110",
@@ -48,7 +51,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/vitz-rs",
       "ValidateSoundHashes": true,
-      "DisplayName": "Alpine Renault A110 1600"
+      "DisplayName": "Alpine Renault A110 1600",
+      "EngineType": "I4"
     },
     "rt-fiat-abarth-1000": {
       "Id": "rt-fiat-abarth-1000",
@@ -60,7 +64,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/civic-sir-ii",
       "ValidateSoundHashes": true,
-      "DisplayName": "Fiat 600 Abarth"
+      "DisplayName": "Fiat 600 Abarth",
+      "EngineType": "I4"
     },
     "rt-lancia-stratos": {
       "Id": "rt-lancia-stratos",
@@ -72,7 +77,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/stratos-rally-car",
       "ValidateSoundHashes": true,
-      "DisplayName": "Lancia Stratos HF"
+      "DisplayName": "Lancia Stratos HF",
+      "EngineType": "V6"
     },
     "rt-lotus-cortina": {
       "Id": "rt-lotus-cortina",
@@ -84,7 +90,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/motor-sport-elise",
       "ValidateSoundHashes": true,
-      "DisplayName": "Ford Lotus Cortina Mk1"
+      "DisplayName": "Ford Lotus Cortina Mk1",
+      "EngineType": "I4"
     },
     "rt-mini-cooper-s": {
       "Id": "rt-mini-cooper-s",
@@ -96,7 +103,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/mini-cooper",
       "ValidateSoundHashes": true,
-      "DisplayName": "Mini Cooper S"
+      "DisplayName": "Mini Cooper S",
+      "EngineType": "I4"
     },
     "rt-opel-kadett": {
       "Id": "rt-opel-kadett",
@@ -108,7 +116,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/mx-5-18-rs",
       "ValidateSoundHashes": true,
-      "DisplayName": "Opel Kadett Rallye"
+      "DisplayName": "Opel Kadett Rallye",
+      "EngineType": "I4"
     },
     "rt-saab-96-v4": {
       "Id": "rt-saab-96-v4",
@@ -120,7 +129,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/peugeot-206-s16",
       "ValidateSoundHashes": true,
-      "DisplayName": "Saab 96 V4"
+      "DisplayName": "Saab 96 V4",
+      "EngineType": "V4"
     },
     "rt-volvo-amazon": {
       "Id": "rt-volvo-amazon",
@@ -132,7 +142,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/new-beetle-20",
       "ValidateSoundHashes": true,
-      "DisplayName": "Volvo Amazon 123GT"
+      "DisplayName": "Volvo Amazon 123GT",
+      "EngineType": "I4"
     },
     "rt-porsche-356b-2000gs": {
       "Id": "rt-porsche-356b-2000gs",
@@ -144,7 +155,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "engine/rt-porsche-356b-2000gs",
       "ValidateSoundHashes": true,
-      "DisplayName": "Porsche 356 A 1600 GS Carrera GT"
+      "DisplayName": "Porsche 356 A 1600 GS Carrera GT",
+      "EngineType": "F4"
     },
     "f10070": {
       "Id": "ford_f100_1970",
@@ -156,7 +168,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/v8-f100-1970",
       "ValidateSoundHashes": true,
-      "DisplayName": "Ford F-250 Sport Custom 1970 (Rally, SWB)"
+      "DisplayName": "Ford F-250 Sport Custom 1970 (Rally, SWB)",
+      "EngineType": "V8"
     },
     "mustang67": {
       "Id": "ford_mustang_1967_289_2v",
@@ -168,7 +181,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/v8-1967",
       "ValidateSoundHashes": true,
-      "DisplayName": "Ford Mustang 1967 (289-2V)"
+      "DisplayName": "Ford Mustang 1967 (289-2V)",
+      "EngineType": "V8"
     },
     "fiat131": {
       "Id": "fiat_131_abarth",
@@ -180,7 +194,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/fiat-131-abarth",
       "ValidateSoundHashes": true,
-      "DisplayName": "Fiat 131 Abarth Gr.4"
+      "DisplayName": "Fiat 131 Abarth Gr.4",
+      "EngineType": "I4"
     },
     "golfmk1": {
       "Id": "vw_golf_mk1_gti",
@@ -192,7 +207,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/vw-golf-mk1",
       "ValidateSoundHashes": true,
-      "DisplayName": "VW Golf Mk1 GTI Gr.2"
+      "DisplayName": "VW Golf Mk1 GTI Gr.2",
+      "EngineType": "I4"
     },
     "porsche911": {
       "Id": "porsche_911_24s",
@@ -204,7 +220,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "engine/rt-porsche-356b-2000gs",
       "ValidateSoundHashes": true,
-      "DisplayName": "Porsche 911 2.4 S"
+      "DisplayName": "Porsche 911 2.4 S",
+      "EngineType": "F6"
     },
     "gaz24": {
       "Id": "gaz_24_24_volga",
@@ -216,7 +233,8 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/v8-gaz-2424",
       "ValidateSoundHashes": true,
-      "DisplayName": "GAZ-24-24 Volga V8 (5.5L)"
+      "DisplayName": "GAZ-24-24 Volga V8 (5.5L)",
+      "EngineType": "V8"
     }
   }
 }

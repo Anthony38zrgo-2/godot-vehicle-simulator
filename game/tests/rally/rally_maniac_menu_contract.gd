@@ -33,29 +33,32 @@ func test_menu_structure_and_order() -> void:
 	current_scene = menu_scene
 	await process_frame
 
-	check(menu_scene.header_title != null and menu_scene.header_title.text == "Rally Maniac", "El título exacto debe ser 'Rally Maniac'")
+	check(menu_scene.header_title != null and menu_scene.header_title.text == "Rally Inca", "El título exacto debe ser 'Rally Inca'")
+	check(menu_scene.main_menu_title != null and menu_scene.main_menu_title.text == "Rally Inca", "El título principal centrado debe ser 'Rally Inca'")
 	var title_font = menu_scene.header_title.get_theme_font("font")
 	check(title_font != null and (title_font.resource_path.ends_with("bungee_regular.tres") or (title_font is FontVariation and title_font.base_font != null and title_font.base_font.resource_path.ends_with("Bungee-Regular.ttf"))), "El título principal debe usar Bungee Regular")
-	check(menu_scene.btn_championship != null and menu_scene.btn_championship.text == "Campeonato", "Primer botón debe ser Campeonato")
-	check(menu_scene.btn_rally != null and menu_scene.btn_rally.text == "Rally", "Segundo botón debe ser Rally")
-	check(menu_scene.btn_single_stage != null and menu_scene.btn_single_stage.text == "Tramo Único", "Tercer botón debe ser Tramo Único")
-	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Salir", "Cuarto botón debe ser Salir")
+	check(menu_scene.btn_race != null and menu_scene.btn_race.text == "Race", "Primer botón debe ser Race")
+	check(menu_scene.btn_options != null and menu_scene.btn_options.text == "Options" and menu_scene.btn_options.disabled, "Segundo botón debe ser Options (inhabilitado)")
+	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Exit", "Tercer botón debe ser Exit")
 
 	# Verificar orden en el contenedor horizontal de botones (dock inferior)
-	var btn_parent = menu_scene.btn_championship.get_parent()
+	var btn_parent = menu_scene.btn_race.get_parent()
 	check(btn_parent is HBoxContainer, "El dock de botones principal debe ser HBoxContainer horizontal")
-	var children = btn_parent.get_children()
-	check(children.size() >= 4, "Debe haber al menos 4 botones en el contenedor principal")
-	check(children[0] == menu_scene.btn_championship, "Orden 1: Championship")
-	check(children[1] == menu_scene.btn_rally, "Orden 2: Rally")
-	check(children[2] == menu_scene.btn_single_stage, "Orden 3: Single Stage")
-	check(children[3] == menu_scene.btn_exit, "Orden 4: Exit")
-	check(menu_scene.btn_championship.focus_neighbor_right == menu_scene.btn_championship.get_path_to(menu_scene.btn_rally), "Foco horizontal derecho: Campeonato -> Rally")
-	check(menu_scene.btn_championship.focus_neighbor_left == menu_scene.btn_championship.get_path_to(menu_scene.btn_exit), "Foco horizontal izquierdo cíclico: Campeonato -> Salir")
-	check(menu_scene.btn_exit.focus_neighbor_right == menu_scene.btn_exit.get_path_to(menu_scene.btn_championship), "Foco horizontal derecho cíclico: Salir -> Campeonato")
+	var btn_children: Array[Button] = []
+	for child in btn_parent.get_children():
+		if child is Button:
+			btn_children.append(child)
+	check(btn_children.size() == 3, "Debe haber exactamente 3 botones en el contenedor principal")
+	check(btn_children[0] == menu_scene.btn_race, "Orden 1: Race")
+	check(btn_children[1] == menu_scene.btn_options, "Orden 2: Options")
+	check(btn_children[2] == menu_scene.btn_exit, "Orden 3: Exit")
+	check(menu_scene.btn_race.focus_neighbor_right == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal derecho: Race -> Exit")
+	check(menu_scene.btn_race.focus_neighbor_left == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal izquierdo cíclico: Race -> Exit")
+	check(menu_scene.btn_exit.focus_neighbor_right == menu_scene.btn_exit.get_path_to(menu_scene.btn_race), "Foco horizontal derecho cíclico: Exit -> Race")
 	await process_frame
 	check(menu_scene.size.y > 0.0 and btn_parent.global_position.y > menu_scene.size.y * 0.6, "El dock horizontal debe situarse en la zona inferior")
-	check(menu_scene.btn_rally.global_position.x > menu_scene.btn_championship.global_position.x and menu_scene.btn_exit.global_position.x > menu_scene.btn_single_stage.global_position.x, "Los botones deben distribuirse horizontalmente de izquierda a derecha")
+	check(menu_scene.btn_options.global_position.x > menu_scene.btn_race.global_position.x and menu_scene.btn_exit.global_position.x > menu_scene.btn_options.global_position.x, "Los botones deben distribuirse horizontalmente de izquierda a derecha")
+	check(menu_scene.photo_paths.size() == 1 and menu_scene.photo_paths[0].ends_with("rally_inca_main_menu.jpg"), "El menú principal debe usar únicamente la imagen rally_inca_main_menu.jpg")
 
 	menu_scene.queue_free()
 	await process_frame
@@ -69,16 +72,16 @@ func test_navigation_and_focus() -> void:
 	await process_frame
 	await process_frame
 
-	# Foco inicial en Championship
-	check(menu_scene.btn_championship.has_focus(), "Foco inicial visible en Championship")
+	# Foco inicial en Race
+	check(menu_scene.btn_race.has_focus(), "Foco inicial visible en Race")
 
-	# Seleccionar modo Rally
-	menu_scene.btn_rally.emit_signal("pressed")
+	# Seleccionar Race (lleva a championship)
+	menu_scene.btn_race.emit_signal("pressed")
 	await process_frame
 	await process_frame
 
 	check(menu_scene.current_screen == "stage_select", "Pantalla cambia a stage_select")
-	check(menu_scene.selected_mode == "rally", "Modo seleccionado es rally")
+	check(menu_scene.selected_mode == "championship", "Modo seleccionado es championship")
 	check(menu_scene.stage_buttons.size() == 10, "Selector contiene 10 tramos rusos")
 
 	for i in range(10):
@@ -121,13 +124,13 @@ func test_navigation_and_focus() -> void:
 	check(menu_scene.current_screen == "stage_select", "Volver desde coche lleva a stage_select")
 	check(menu_scene.stage_buttons[3].has_focus(), "Foco conservado en Stage 4 tras pulsar Back")
 
-	# Probar Back en selector de tramos -> debe volver al Menú Principal con Rally enfocado
+	# Probar Back en selector de tramos -> debe volver al Menú Principal con Race enfocado
 	menu_scene.btn_stage_back.emit_signal("pressed")
 	await process_frame
 	await process_frame
 
 	check(menu_scene.current_screen == "menu", "Volver desde tramo lleva a menu")
-	check(menu_scene.btn_rally.has_focus(), "Foco conservado en botón Rally tras pulsar Back")
+	check(menu_scene.btn_race.has_focus(), "Foco conservado en botón Race tras pulsar Back")
 
 	menu_scene.queue_free()
 	await process_frame

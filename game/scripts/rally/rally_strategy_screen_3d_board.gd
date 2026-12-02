@@ -463,10 +463,10 @@ class CompoundBrushCard3D extends Control:
 
 		var text_x := (wdim.x + (14.0 if compact else 20.0)) if has_vehicle else (46.0 if compact else 60.0)
 		name_lbl = Label.new()
-		name_lbl.position = Vector2(text_x, roundf(size.y * 0.5 - 20.0) if compact else roundf(size.y * 0.5 - 24.0))
+		name_lbl.position = Vector2(text_x, roundf(size.y * 0.5 - 12.0))
 		name_lbl.size = Vector2(size.x - text_x - 8.0, 24.0)
 		name_lbl.add_theme_font_override("font", FONT_TITLE)
-		name_lbl.add_theme_font_size_override("font_size", 14 if compact else 17)
+		name_lbl.add_theme_font_size_override("font_size", 15 if compact else 18)
 		name_lbl.text = board._compound_short_label(compound_id)
 		name_lbl.add_theme_color_override("font_color", Tire3DViewScript.compound_ring_color(compound_id))
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -477,7 +477,8 @@ class CompoundBrushCard3D extends Control:
 		hint_lbl.size = Vector2(size.x - text_x - 8.0, 26.0)
 		hint_lbl.add_theme_font_override("font", FONT_BODY)
 		hint_lbl.add_theme_font_size_override("font_size", 9 if compact else 10)
-		hint_lbl.text = "Arrastra al stock o maletero" if compact else "Arrastra a una rueda o al coche"
+		hint_lbl.text = ""
+		hint_lbl.visible = false
 		hint_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(hint_lbl)
@@ -712,16 +713,19 @@ class StrategySlot3D extends Control:
 		var corner_names := ["FL", "FR", "RL", "RR"]
 		if slot_kind == "mounted":
 			title_lbl.text = corner_names[clampi(slot_index, 0, 3)]
-			sub_lbl.text = "Clic cambia · Arrastra"
+			sub_lbl.text = ""
+			sub_lbl.visible = false
 		elif slot_kind == "spare":
 			title_lbl.text = "MALETERO #%d" % (slot_index + 1)
-			sub_lbl.text = "Arrastra a Reserva para aligerar (-18 kg)"
+			sub_lbl.text = ""
+			sub_lbl.visible = false
 			if action_btn != null:
 				action_btn.text = "MOVER A RESERVA (-18 KG)"
 				action_btn.visible = true
 		else:
 			title_lbl.text = "RESERVA #%d" % (slot_index + 1)
-			sub_lbl.text = "Clic cambia · Arrastra al Maletero"
+			sub_lbl.text = ""
+			sub_lbl.visible = false
 
 		title_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 		compound_lbl.text = board._compound_short_label(compound_id)

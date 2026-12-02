@@ -7,10 +7,7 @@ const _Calc := preload("res://scripts/ui/services/service_repair_calculator.gd")
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
 
-const BG_IMAGE_PATHS: Array[String] = [
-	"res://assets/rally/garage/service_repairs_bg.jpg",
-	"res://assets/rally/garage/service_repairs_bg_2.jpg"
-]
+const SERVICE_BG_PATH := "res://assets/rally/garage/service_repairs_inca.jpg"
 
 var PARTS: Dictionary = {}
 var WASH_MINUTES: int = 5
@@ -36,17 +33,12 @@ func _init() -> void:
 
 
 func _load_bg_texture() -> Texture2D:
-	if BG_IMAGE_PATHS.is_empty():
-		return null
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	var path: String = BG_IMAGE_PATHS[rng.randi_range(0, BG_IMAGE_PATHS.size() - 1)]
-	if ResourceLoader.exists(path):
-		var tex := load(path) as Texture2D
+	if ResourceLoader.exists(SERVICE_BG_PATH):
+		var tex := load(SERVICE_BG_PATH) as Texture2D
 		if tex != null:
 			return tex
-	if FileAccess.file_exists(path):
-		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	if FileAccess.file_exists(SERVICE_BG_PATH):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(SERVICE_BG_PATH))
 		if img != null and not img.is_empty():
 			return ImageTexture.create_from_image(img)
 	return null
@@ -76,15 +68,14 @@ func open(car, event_manager, window: Dictionary) -> void:
 	layer = 110
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
-	var c_content := _Tokens.get_color("bg_content")
-	var c_border := _Tokens.get_color("border_card")
+	var c_white := _Tokens.get_color("text_white")
 	var c_text := _Tokens.get_color("text_primary")
 	var c_muted := _Tokens.get_color("text_muted")
 	var c_accent := _Tokens.get_color("accent_rally")
 	var c_info := _Tokens.get_color("status_info")
 	var c_success := _Tokens.get_color("status_success")
-	var r := _Tokens.get_radius("default")
 
+	# 1. Foto de servicio a pantalla completa (despejada a la derecha)
 	var bg_rect := TextureRect.new()
 	bg_rect.name = "BackgroundImage"
 	bg_rect.texture = _load_bg_texture()
@@ -94,48 +85,82 @@ func open(car, event_manager, window: Dictionary) -> void:
 	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg_rect)
 
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.04, 0.06, 0.72)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
+	# 2. Degradado horizontal suave: fondo oscuro limpio a la izquierda, imagen libre a la derecha
+	var scrim := TextureRect.new()
+	scrim.name = "ServiceLeftScrim"
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	scrim.texture = _make_left_scrim_texture()
+	add_child(scrim)
 
-	var modal_card := PanelContainer.new()
-	modal_card.theme = _Theme.get_menu_theme()
-	modal_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_card.offset_left = 60
-	modal_card.offset_right = -60
-	modal_card.offset_top = 32
-	modal_card.offset_bottom = -32
-	modal_card.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(Color(c_content, 0.94), c_border, 1, r, 24, 20))
-	shade.add_child(modal_card)
+	# 3. Columna izquierda minimalista de Área de Servicio (~47% del ancho)
+	var left_container := MarginContainer.new()
+	left_container.name = "ServiceLeftArea"
+	left_container.theme = _Theme.get_menu_theme()
+	left_container.anchor_left = 0.0
+	left_container.anchor_top = 0.0
+	left_container.anchor_right = 0.47
+	left_container.anchor_bottom = 1.0
+	left_container.add_theme_constant_override("margin_left", 38)
+	left_container.add_theme_constant_override("margin_right", 28)
+	left_container.add_theme_constant_override("margin_top", 28)
+	left_container.add_theme_constant_override("margin_bottom", 26)
+	scrim.add_child(left_container)
 
 	var panel := VBoxContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_theme_constant_override("separation", 10)
-	modal_card.add_child(panel)
+	left_container.add_child(panel)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 16)
-	panel.add_child(header)
+	# Cabecera minimalista
 	var title := Label.new()
-	title.text = "ÁREA DE SERVICIO · REPARACIONES"
-	title.add_theme_font_override("font", _Tokens.get_font("title"))
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", c_text)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	var weather_label := Label.new()
-	weather_label.text = _weather_text()
-	weather_label.add_theme_font_override("font", _Tokens.get_font("medium"))
-	weather_label.add_theme_font_size_override("font_size", 11)
-	weather_label.add_theme_color_override("font_color", c_info)
-	header.add_child(weather_label)
+	title.text = "ÁREA DE SERVICIO"
+	title.add_theme_font_override("font", _Tokens.get_font("logo_inline"))
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", c_white)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	panel.add_child(title)
 
-	var hint := Label.new()
-	hint.text = "Marca las piezas a reparar. Pinchazo %d min · Rin %d min · Destalonado irreparable.\nExceso: %d s de penalización por minuto iniciado." % [cost_inflate, cost_rim, penalty_per_minute]
-	hint.add_theme_font_override("font", _Tokens.get_font("regular"))
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", c_muted)
-	panel.add_child(hint)
+	var accent_line := ColorRect.new()
+	accent_line.custom_minimum_size = Vector2(0, 1)
+	accent_line.color = Color(c_accent, 0.55)
+	accent_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(accent_line)
+
+	var weather_str := _weather_text()
+	if not weather_str.is_empty():
+		var weather_label := Label.new()
+		weather_label.text = weather_str
+		weather_label.add_theme_font_override("font", _Tokens.get_font("medium"))
+		weather_label.add_theme_font_size_override("font_size", 11)
+		weather_label.add_theme_color_override("font_color", Color(c_info, 0.9))
+		panel.add_child(weather_label)
+
+	# Bloque compacto de presupuesto de tiempo
+	var time_header := HBoxContainer.new()
+	time_header.add_theme_constant_override("separation", 8)
+	panel.add_child(time_header)
+
+	var time_caption := Label.new()
+	time_caption.text = "TIEMPO DE SERVICIO"
+	time_caption.add_theme_font_override("font", _Tokens.get_font("subtitle"))
+	time_caption.add_theme_font_size_override("font_size", 12)
+	time_caption.add_theme_color_override("font_color", c_muted)
+	time_header.add_child(time_caption)
+
+	var time_spacer := Control.new()
+	time_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	time_header.add_child(time_spacer)
+
+	summary = Label.new()
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	summary.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	summary.add_theme_font_size_override("font_size", 12)
+	time_header.add_child(summary)
 
 	var time_meter := _MeterScript.new()
 	time_meter.title_label.hide()
@@ -144,134 +169,226 @@ func open(car, event_manager, window: Dictionary) -> void:
 	time_bar.max_value = maxf(limit_minutes, 1.0)
 	time_bar.value = 0
 	time_bar.show_percentage = false
-	time_bar.custom_minimum_size = Vector2(0, 12)
+	time_bar.custom_minimum_size = Vector2(0, 8)
 	panel.add_child(time_meter)
 
-	var hsplit := HBoxContainer.new()
-	hsplit.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hsplit.add_theme_constant_override("separation", 20)
-	panel.add_child(hsplit)
+	# Lista única organizada y limpia con scroll vertical
+	var repair_scroll := ScrollContainer.new()
+	repair_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	repair_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(repair_scroll)
 
-	var tire_box := VBoxContainer.new()
-	tire_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tire_box.add_theme_constant_override("separation", 6)
-	var tire_title := Label.new()
-	tire_title.text = "RUEDAS Y NEUMÁTICOS"
-	tire_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
-	tire_title.add_theme_font_size_override("font_size", 16)
-	tire_title.add_theme_color_override("font_color", c_accent)
-	tire_box.add_child(tire_title)
-	var tire_scroll := ScrollContainer.new()
-	tire_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tire_box.add_child(tire_scroll)
-	var tire_list := VBoxContainer.new()
-	tire_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tire_list.add_theme_constant_override("separation", 6)
-	tire_scroll.add_child(tire_list)
-	hsplit.add_child(tire_box)
-	_build_tire_repairs(tire_list)
+	var repair_list := VBoxContainer.new()
+	repair_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	repair_list.add_theme_constant_override("separation", 14)
+	repair_scroll.add_child(repair_list)
 
-	var mech_box := VBoxContainer.new()
-	mech_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mech_box.add_theme_constant_override("separation", 6)
-	var mech_title := Label.new()
-	mech_title.text = "MECÁNICA Y CARROCERÍA"
-	mech_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
-	mech_title.add_theme_font_size_override("font_size", 16)
-	mech_title.add_theme_color_override("font_color", c_accent)
-	mech_box.add_child(mech_title)
-	var mech_scroll := ScrollContainer.new()
-	mech_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mech_box.add_child(mech_scroll)
-	var mech_list := VBoxContainer.new()
-	mech_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mech_list.add_theme_constant_override("separation", 6)
-	mech_scroll.add_child(mech_list)
-	hsplit.add_child(mech_box)
+	# Sección 1: Mecánica y Carrocería
+	var mech_section := VBoxContainer.new()
+	mech_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mech_section.add_theme_constant_override("separation", 4)
 
 	var damage: Dictionary = vehicle.damage_snapshot()
 	for key in PARTS:
 		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "transmission"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
-		_add_row(mech_list, key, str(PARTS[key][0]), amount, float(PARTS[key][1]))
+		_add_row(mech_section, key, str(PARTS[key][0]), amount, float(PARTS[key][1]))
 	for i in 4:
 		var code: String = ["DI", "DD", "TI", "TD"][i]
 		var wear := float(vehicle.simulation.thermal_model.brake_wear_fraction[i])
 		var collision := float(vehicle.simulation.brake_collision_loss[i])
-		_add_row(mech_list, "brake_%d" % i, "Freno " + code, 1.0 - (1.0 - wear) * (1.0 - collision), 15.0)
-		_add_row(mech_list, "alignment_%d" % i, "Alineación / suspensión " + code, float(vehicle.simulation.alignment_collision_damage[i]), 12.0)
+		_add_row(mech_section, "brake_%d" % i, "Freno " + code, 1.0 - (1.0 - wear) * (1.0 - collision), 15.0)
+		_add_row(mech_section, "alignment_%d" % i, "Suspensión " + code, float(vehicle.simulation.alignment_collision_damage[i]), 12.0)
+
 	if vehicle.simulation.dirt.is_dirty():
-		wash_box = _make_repair_checkbox()
-		wash_box.text = "LAVADO  ·  %d min" % WASH_MINUTES
-		mech_list.add_child(wash_box)
+		_add_wash_row(mech_section)
+
+	if mech_section.get_child_count() > 0:
+		repair_list.add_child(_make_section_header("MECÁNICA Y CARROCERÍA", c_accent))
+		repair_list.add_child(mech_section)
+
+	# Sección 2: Neumáticos (dañados interactivos + resumen compacto de sanos)
+	var tire_section := VBoxContainer.new()
+	tire_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tire_section.add_theme_constant_override("separation", 6)
+	var has_tire_info := _build_tire_repairs(tire_section)
+	if has_tire_info:
+		repair_list.add_child(_make_section_header("NEUMÁTICOS", c_accent))
+		repair_list.add_child(tire_section)
+
 	if rows.is_empty() and tire_actions.is_empty() and wash_box == null:
 		var healthy := Label.new()
-		healthy.text = "No hay componentes que necesiten reparación."
+		healthy.text = "Vehículo en perfecto estado — sin reparaciones pendientes."
+		healthy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		healthy.add_theme_font_override("font", _Tokens.get_font("regular"))
-		healthy.add_theme_font_size_override("font_size", 11)
+		healthy.add_theme_font_size_override("font_size", 12)
 		healthy.add_theme_color_override("font_color", c_success)
-		mech_list.add_child(healthy)
+		repair_list.add_child(healthy)
 
-	summary = Label.new()
-	summary.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-	summary.add_theme_font_size_override("font_size", 12)
-	panel.add_child(summary)
+	# Pie minimalista: regla de penalización + botón de confirmación
+	var footer_line := ColorRect.new()
+	footer_line.custom_minimum_size = Vector2(0, 1)
+	footer_line.color = Color(c_text, 0.14)
+	footer_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(footer_line)
+
+	var footer_hint := Label.new()
+	footer_hint.text = "Exceso: +%d s por min · Pinchazo %d min · Rin %d min" % [penalty_per_minute, cost_inflate, cost_rim]
+	footer_hint.add_theme_font_override("font", _Tokens.get_font("regular"))
+	footer_hint.add_theme_font_size_override("font_size", 10)
+	footer_hint.add_theme_color_override("font_color", Color(c_muted, 0.85))
+	panel.add_child(footer_hint)
 
 	commit = Button.new()
-	commit.text = "CONFIRMAR REPARACIONES Y CONTINUAR"
+	commit.text = "CONFIRMAR Y CONTINUAR"
 	_Theme.apply_tone_button(commit, "gold", 16, 20, 10)
 	commit.pressed.connect(_commit)
 	panel.add_child(commit)
 
 	_refresh()
-	if not tire_actions.is_empty():
-		(tire_actions[0].box as CheckBox).grab_focus()
-	elif not rows.is_empty():
+	if not rows.is_empty():
 		(rows[0].box as CheckBox).grab_focus()
+	elif not tire_actions.is_empty():
+		(tire_actions[0].box as CheckBox).grab_focus()
+	elif wash_box != null and not wash_box.disabled:
+		wash_box.grab_focus()
 	else:
 		commit.grab_focus()
 
 
+func _make_left_scrim_texture() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.56, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.02, 0.03, 0.05, 0.93),
+		Color(0.02, 0.03, 0.05, 0.88),
+		Color(0.02, 0.03, 0.05, 0.42),
+		Color(0.02, 0.03, 0.05, 0.10),
+		Color(0.02, 0.03, 0.05, 0.05),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill_from = Vector2(0.0, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 1
+	return tex
+
+
+func _make_section_header(label_text: String, accent_color: Color) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.add_theme_font_override("font", _Tokens.get_font("subtitle"))
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", accent_color)
+	box.add_child(lbl)
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(0, 1)
+	line.color = Color(accent_color, 0.25)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
+	return box
+
+
+func _make_row_divider() -> ColorRect:
+	var div := ColorRect.new()
+	div.custom_minimum_size = Vector2(0, 1)
+	div.color = Color(_Tokens.get_color("text_primary"), 0.08)
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return div
+
+
 func _weather_text() -> String:
 	if manager == null or (manager as RallyEventManager).weather_schedule.is_empty():
-		return "CLIMA: —"
+		return ""
 	var em := manager as RallyEventManager
 	var cur := "—"
 	var nxt := "—"
 	if em.cursor >= 0 and em.cursor < em.weather_schedule.size():
 		var cw := RallyWeatherScheduler.get_stage_dominant_weather(em.weather_schedule[em.cursor])
-		cur = "%s %s %0.0f°C" % [str(cw.get("icon", "")), str(cw.get("name", "")), float(cw.get("temp_c", 18.0))]
+		cur = "%s %0.0f°C" % [str(cw.get("name", "")), float(cw.get("temp_c", 18.0))]
 	if em.cursor + 1 >= 0 and em.cursor + 1 < em.stage_forecasts.size():
 		var nw: Dictionary = (em.stage_forecasts[em.cursor + 1] as Dictionary).get("weather", {})
-		nxt = "%s %s %0.0f°C (~80%%)" % [str(nw.get("icon", "")), str(nw.get("name", "")), float(nw.get("temp_c", 15.0))]
+		nxt = "%s %0.0f°C" % [str(nw.get("name", "")), float(nw.get("temp_c", 15.0))]
 	elif em.cursor + 1 >= 0 and em.cursor + 1 < em.weather_schedule.size():
 		var nw2 := RallyWeatherScheduler.get_stage_dominant_weather(em.weather_schedule[em.cursor + 1])
-		nxt = "%s %s %0.0f°C" % [str(nw2.get("icon", "")), str(nw2.get("name", "")), float(nw2.get("temp_c", 15.0))]
-	return "ACTUAL: %s  |  SIGUIENTE: %s" % [cur, nxt]
+		nxt = "%s %0.0f°C" % [str(nw2.get("name", "")), float(nw2.get("temp_c", 15.0))]
+	return "Clima actual: %s  ·  Siguiente: %s" % [cur, nxt]
 
 
-func _build_tire_repairs(list: VBoxContainer) -> void:
+func _build_tire_repairs(list: VBoxContainer) -> bool:
 	if vehicle == null or vehicle.tire_inventory == null:
-		return
+		return false
 	vehicle.sync_tire_inventory()
 	var inv: RallyTireInventory = vehicle.tire_inventory
-	var wheel_names := ["DELANTERA IZQ (FL)", "DELANTERA DER (FR)", "TRASERA IZQ (RL)", "TRASERA DER (RR)"]
+	var wheel_codes := ["FL", "FR", "RL", "RR"]
+	var healthy_mounted_parts: Array[String] = []
+	var healthy_spares := 0
+	var healthy_stock := 0
+	var damaged_count := 0
+
 	for i in mini(inv.mounted.size(), 4):
-		_add_tire_row(list, wheel_names[i], inv.mounted[i])
+		var tire: Dictionary = inv.mounted[i]
+		if _tire_needs_attention(inv, tire):
+			_add_tire_row(list, "Montada " + wheel_codes[i], tire)
+			damaged_count += 1
+		else:
+			var wear := float((tire.get("state", {}) as Dictionary).get("wear_fraction", 0.0)) * 100.0
+			healthy_mounted_parts.append("%s %0.0f%%" % [wheel_codes[i], wear])
+
 	for i in inv.spares.size():
-		_add_tire_row(list, "MALETERA #%d" % (i + 1), inv.spares[i])
+		var tire: Dictionary = inv.spares[i]
+		if _tire_needs_attention(inv, tire):
+			_add_tire_row(list, "Maletera #%d" % (i + 1), tire)
+			damaged_count += 1
+		else:
+			healthy_spares += 1
+
 	for i in inv.service_stock.size():
-		_add_tire_row(list, "PARQUE #%d" % (i + 1), inv.service_stock[i])
+		var tire: Dictionary = inv.service_stock[i]
+		if _tire_needs_attention(inv, tire):
+			_add_tire_row(list, "Parque #%d" % (i + 1), tire)
+			damaged_count += 1
+		else:
+			healthy_stock += 1
+
+	var summary_lines: Array[String] = []
+	if not healthy_mounted_parts.is_empty():
+		summary_lines.append("Montados OK: " + " · ".join(healthy_mounted_parts))
+	var reserve_parts: Array[String] = []
+	if healthy_spares > 0:
+		reserve_parts.append("%d maletera" % healthy_spares)
+	if healthy_stock > 0:
+		reserve_parts.append("%d parque" % healthy_stock)
+	if not reserve_parts.is_empty():
+		summary_lines.append("Reserva sana: " + " · ".join(reserve_parts))
+
+	if not summary_lines.is_empty():
+		var ok_lbl := Label.new()
+		ok_lbl.text = "\n".join(summary_lines)
+		ok_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ok_lbl.add_theme_font_override("font", _Tokens.get_font("regular"))
+		ok_lbl.add_theme_font_size_override("font_size", 11)
+		ok_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+		list.add_child(ok_lbl)
+
+	return damaged_count > 0 or not summary_lines.is_empty()
+
+
+func _tire_needs_attention(inv: RallyTireInventory, tire: Dictionary) -> bool:
+	return inv.is_carcass_destroyed(tire) or inv.is_punctured(tire) or inv.is_rim_damaged(tire)
 
 
 func _tire_status(inv: RallyTireInventory, tire: Dictionary) -> String:
 	if inv.is_carcass_destroyed(tire):
-		return "DESTALONADO (IRREPARABLE)"
+		return "Destalonado"
 	if inv.is_punctured(tire) and inv.is_rim_damaged(tire):
-		return "PINCHADO + RIN DAÑADO"
+		return "Pinchado + Rin"
 	if inv.is_punctured(tire):
-		return "PINCHADO"
+		return "Pinchado"
 	if inv.is_rim_damaged(tire):
-		return "RIN DAÑADO"
+		return "Rin dañado"
 	return "OK"
 
 
@@ -285,54 +402,117 @@ func _add_tire_row(list: VBoxContainer, slot_label: String, tire: Dictionary) ->
 	var is_dest := inv.is_carcass_destroyed(tire)
 	var is_punc := inv.is_punctured(tire)
 	var is_rim := inv.is_rim_damaged(tire)
-	var row_box := PanelContainer.new()
-	row_box.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(_Tokens.get_color("bg_well"), _Tokens.get_color("border_subtle"), 1, _Tokens.get_radius("default"), 10, 8))
-	list.add_child(row_box)
+
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
-	row_box.add_child(hbox)
-	var info := Label.new()
-	info.text = "🛞 %s (#%d · %s)\nDesgaste: %0.0f%% | %s" % [slot_label, tire_id, cid.to_upper(), wear, status]
-	info.add_theme_font_override("font", _Tokens.get_font("regular"))
-	info.add_theme_font_size_override("font_size", 10)
-	info.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if status != "OK" else _Tokens.get_color("text_primary"))
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(info)
+	hbox.add_theme_constant_override("separation", 10)
+	list.add_child(hbox)
+
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 1)
+	hbox.add_child(text_col)
+
+	var name_lbl := Label.new()
+	name_lbl.text = "%s · #%d (%s)" % [slot_label, tire_id, cid.replace("_", " ").capitalize()]
+	name_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
+	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+	text_col.add_child(name_lbl)
+
+	var meta_lbl := Label.new()
+	meta_lbl.text = "%s · Desgaste %0.0f%%" % [status, wear]
+	meta_lbl.add_theme_font_override("font", _Tokens.get_font("regular"))
+	meta_lbl.add_theme_font_size_override("font_size", 10)
+	meta_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
+	text_col.add_child(meta_lbl)
+
 	if is_dest:
 		var dest_lbl := Label.new()
-		dest_lbl.text = "NO REPARABLE"
+		dest_lbl.text = "IRREPARABLE"
 		dest_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
 		dest_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
-		dest_lbl.add_theme_font_size_override("font_size", 9)
+		dest_lbl.add_theme_font_size_override("font_size", 10)
 		hbox.add_child(dest_lbl)
-		return
-	if is_punc:
-		var cb := _make_repair_checkbox()
-		cb.text = "Inflar (%d min)" % cost_inflate
-		cb.add_theme_font_override("font", _Tokens.get_font("medium"))
-		cb.add_theme_font_size_override("font_size", 10)
-		hbox.add_child(cb)
-		tire_actions.append({"kind": "inflate", "tire_id": tire_id, "minutes": cost_inflate, "box": cb})
-	if is_rim:
-		var cb2 := _make_repair_checkbox()
-		cb2.text = "Rin (%d min)" % cost_rim
-		cb2.add_theme_font_override("font", _Tokens.get_font("medium"))
-		cb2.add_theme_font_size_override("font_size", 10)
-		hbox.add_child(cb2)
-		tire_actions.append({"kind": "rim", "tire_id": tire_id, "minutes": cost_rim, "box": cb2})
+	else:
+		if is_punc:
+			var cb := _make_repair_checkbox()
+			cb.text = "Inflar (%dm)" % cost_inflate
+			cb.add_theme_font_override("font", _Tokens.get_font("medium"))
+			cb.add_theme_font_size_override("font_size", 11)
+			hbox.add_child(cb)
+			tire_actions.append({"kind": "inflate", "tire_id": tire_id, "minutes": cost_inflate, "box": cb})
+		if is_rim:
+			var cb2 := _make_repair_checkbox()
+			cb2.text = "Rin (%dm)" % cost_rim
+			cb2.add_theme_font_override("font", _Tokens.get_font("medium"))
+			cb2.add_theme_font_size_override("font_size", 11)
+			hbox.add_child(cb2)
+			tire_actions.append({"kind": "rim", "tire_id": tire_id, "minutes": cost_rim, "box": cb2})
+
+	list.add_child(_make_row_divider())
 
 
 func _add_row(list: VBoxContainer, key: String, title: String, damage: float, full_minutes: float) -> void:
 	if damage <= 0.0001:
 		return
 	var minutes := maxi(1, ceili(clampf(damage, 0.0, 1.0) * full_minutes))
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 10)
+	list.add_child(hbox)
+
 	var box := _make_repair_checkbox()
-	box.text = "%s  ·  daño %.1f%%  ·  %d min" % [title, damage * 100.0, minutes]
+	box.text = title
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_font_override("font", _Tokens.get_font("medium"))
-	box.add_theme_font_size_override("font_size", 11)
+	box.add_theme_font_size_override("font_size", 12)
 	box.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
-	list.add_child(box)
+	hbox.add_child(box)
+
+	var dmg_lbl := Label.new()
+	dmg_lbl.text = "%.0f%%" % (clampf(damage, 0.0, 1.0) * 100.0)
+	dmg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dmg_lbl.custom_minimum_size = Vector2(44, 0)
+	dmg_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	dmg_lbl.add_theme_font_size_override("font_size", 11)
+	dmg_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if damage >= 0.45 else _Tokens.get_color("accent_rally"))
+	hbox.add_child(dmg_lbl)
+
+	var min_lbl := Label.new()
+	min_lbl.text = "%d min" % minutes
+	min_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	min_lbl.custom_minimum_size = Vector2(54, 0)
+	min_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	min_lbl.add_theme_font_size_override("font_size", 11)
+	min_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	hbox.add_child(min_lbl)
+
+	list.add_child(_make_row_divider())
 	rows.append({"key": key, "minutes": minutes, "box": box})
+
+
+func _add_wash_row(list: VBoxContainer) -> void:
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 10)
+	list.add_child(hbox)
+
+	wash_box = _make_repair_checkbox()
+	wash_box.text = "Lavado de carrocería"
+	wash_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wash_box.add_theme_font_override("font", _Tokens.get_font("medium"))
+	wash_box.add_theme_font_size_override("font_size", 12)
+	wash_box.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+	hbox.add_child(wash_box)
+
+	var min_lbl := Label.new()
+	min_lbl.text = "%d min" % WASH_MINUTES
+	min_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	min_lbl.custom_minimum_size = Vector2(54, 0)
+	min_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	min_lbl.add_theme_font_size_override("font_size", 11)
+	min_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	hbox.add_child(min_lbl)
+
+	list.add_child(_make_row_divider())
 
 
 func _make_repair_checkbox() -> CheckBox:
@@ -376,7 +556,10 @@ func _refresh() -> void:
 		time_bar.value = mini(total, int(limit_minutes))
 		if time_bar.has_method("set_fill_color"):
 			time_bar.set_fill_color(_Tokens.get_color("status_danger") if excess > 0 else _Tokens.get_color("accent_rally"))
-	summary.text = "Disponible: %.0f min  ·  Seleccionado: %d min  ·  Restan: %d min  ·  Exceso: %d min  ·  PENALIZACIÓN: +%d s" % [limit_minutes, total, remaining, excess, penalty_s]
+	if excess > 0:
+		summary.text = "%d / %.0f min · +%d s pen." % [total, limit_minutes, penalty_s]
+	else:
+		summary.text = "%d / %.0f min · Restan %d min" % [total, limit_minutes, remaining]
 	if not save_error.is_empty():
 		summary.text += "\n" + save_error
 	summary.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if excess > 0 or not save_error.is_empty() else _Tokens.get_color("status_success"))

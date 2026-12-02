@@ -10,7 +10,7 @@ script = ExtResource("1_view")
 
 [node name="TitleLabel" type="Label" parent="."]
 layout_mode = 2
-text = "Rally Maniac"
+text = "Rally Inca"
 horizontal_alignment = 1
 
 [node name="AccentLine" type="ColorRect" parent="."]

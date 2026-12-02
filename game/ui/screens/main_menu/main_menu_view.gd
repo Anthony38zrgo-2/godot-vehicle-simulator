@@ -9,10 +9,10 @@ signal mode_selected(mode_id: String)
 signal exit_requested
 
 var title_label: Label
-var btn_championship: Button
-var btn_rally: Button
-var btn_single_stage: Button
+var btn_race: Button
+var btn_options: Button
 var btn_exit: Button
+var btn_championship: Button
 var buttons_box: HBoxContainer
 var _bar_wrapper: Control
 var _bar_margin: MarginContainer
@@ -35,14 +35,18 @@ func _ensure_nodes() -> void:
 		title_label = Label.new()
 		title_label.name = "TitleLabel"
 		add_child(title_label)
-	title_label.text = "Rally Maniac"
+	title_label.text = "Rally Inca"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_override("font", _Tokens.get_font("logo_inline"))
-	title_label.add_theme_font_size_override("font_size", 56)
-	title_label.add_theme_color_override("font_color", _Tokens.get_color("text_white"))
-	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	title_label.add_theme_font_size_override("font_size", 76)
+	title_label.add_theme_color_override("font_color", Color.WHITE)
+	title_label.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.01, 0.92))
+	title_label.add_theme_constant_override("outline_size", 5)
+	title_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
 	title_label.add_theme_constant_override("shadow_offset_x", 0)
-	title_label.add_theme_constant_override("shadow_offset_y", 2)
+	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	title_label.add_theme_constant_override("shadow_outline_size", 7)
+	_apply_gold_gradient_material(title_label)
 
 	var line := get_node_or_null("AccentLine") as ColorRect
 	if line == null:
@@ -80,10 +84,10 @@ func _ensure_nodes() -> void:
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.16, 0.84, 1.0])
 	grad.colors = PackedColorArray([
-		Color(0.03, 0.05, 0.08, 0.0),
-		Color(0.03, 0.05, 0.08, 0.56),
-		Color(0.03, 0.05, 0.08, 0.56),
-		Color(0.03, 0.05, 0.08, 0.0),
+		Color(0.02, 0.03, 0.05, 0.0),
+		Color(0.02, 0.03, 0.05, 0.78),
+		Color(0.02, 0.03, 0.05, 0.78),
+		Color(0.02, 0.03, 0.05, 0.0),
 	])
 	var grad_tex := GradientTexture2D.new()
 	grad_tex.gradient = grad
@@ -109,16 +113,17 @@ func _ensure_nodes() -> void:
 		buttons_box.add_theme_constant_override("separation", 8)
 		_bar_margin.add_child(buttons_box)
 
-	btn_championship = _make_action_btn("Campeonato", func() -> void: mode_selected.emit("championship"))
-	buttons_box.add_child(btn_championship)
+	btn_race = _make_action_btn("Race", func() -> void: mode_selected.emit("championship"))
+	btn_championship = btn_race
+	buttons_box.add_child(btn_race)
 	buttons_box.add_child(_make_sep())
-	btn_rally = _make_action_btn("Rally", func() -> void: mode_selected.emit("rally"))
-	buttons_box.add_child(btn_rally)
+	btn_options = _make_action_btn("Options", func() -> void: pass)
+	btn_options.disabled = true
+	btn_options.focus_mode = Control.FOCUS_NONE
+	btn_options.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	buttons_box.add_child(btn_options)
 	buttons_box.add_child(_make_sep())
-	btn_single_stage = _make_action_btn("Tramo Único", func() -> void: mode_selected.emit("single_stage"))
-	buttons_box.add_child(btn_single_stage)
-	buttons_box.add_child(_make_sep())
-	btn_exit = _make_action_btn("Salir", func() -> void: exit_requested.emit())
+	btn_exit = _make_action_btn("Exit", func() -> void: exit_requested.emit())
 	buttons_box.add_child(btn_exit)
 
 	_bar_margin.resized.connect(func() -> void: _bar_wrapper.custom_minimum_size = _bar_margin.size)
@@ -134,11 +139,11 @@ func _ensure_nodes() -> void:
 
 func wire_focus() -> void:
 	_ensure_nodes()
-	_Focus.wire_horizontal_cycle([btn_championship, btn_rally, btn_single_stage, btn_exit])
+	_Focus.wire_horizontal_cycle([btn_race, btn_exit])
 
 
 func get_default_focus_control() -> Control:
-	return btn_championship
+	return btn_race
 
 
 func _make_sep() -> ColorRect:
@@ -177,9 +182,40 @@ static func apply_minimal_text_style(btn: Button, font_size: int, pad_h: int, pa
 	btn.add_theme_color_override("font_hover_color", accent)
 	btn.add_theme_color_override("font_hover_pressed_color", accent)
 	btn.add_theme_color_override("font_pressed_color", _Tokens.get_color("accent_rally_dark"))
-	btn.add_theme_color_override("font_disabled_color", accent if is_selected else _Tokens.get_color("text_dim"))
-	btn.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	btn.add_theme_color_override("font_disabled_color", accent if is_selected else Color(0.70, 0.74, 0.80, 0.80))
+	btn.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.88))
+	btn.add_theme_constant_override("outline_size", 3)
+	btn.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.96))
 	btn.add_theme_constant_override("shadow_offset_x", 0)
-	btn.add_theme_constant_override("shadow_offset_y", 2)
-	btn.add_theme_constant_override("shadow_outline_size", 5)
+	btn.add_theme_constant_override("shadow_offset_y", 3)
+	btn.add_theme_constant_override("shadow_outline_size", 9)
 	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_selected else Control.CURSOR_POINTING_HAND
+
+
+static func _apply_gold_gradient_material(lbl: Label) -> void:
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform float label_height = 84.0;
+varying float v_y;
+void vertex() {
+	v_y = VERTEX.y;
+}
+void fragment() {
+	vec4 base = COLOR;
+	float t = clamp(v_y / max(label_height, 1.0), 0.0, 1.0);
+	vec3 gold_top = vec3(1.00, 0.94, 0.66);
+	vec3 gold_mid = vec3(0.95, 0.72, 0.18);
+	vec3 gold_bot = vec3(0.68, 0.42, 0.07);
+	vec3 gold = mix(gold_top, gold_mid, smoothstep(0.08, 0.52, t));
+	gold = mix(gold, gold_bot, smoothstep(0.52, 0.92, t));
+	COLOR = vec4(base.rgb * gold, base.a);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("label_height", maxf(lbl.size.y, 84.0))
+	lbl.material = mat
+	lbl.resized.connect(func() -> void:
+		if lbl.size.y > 1.0:
+			mat.set_shader_parameter("label_height", lbl.size.y)
+	)

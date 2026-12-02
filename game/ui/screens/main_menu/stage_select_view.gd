@@ -20,6 +20,7 @@ var stage_previews: Array = []
 var btn_carousel_prev: Button
 var btn_carousel_next: Button
 var carousel_page_label: Label
+var btn_start_rally: Button
 var btn_stage_back: Button
 var carousel_scroll_index: int = 0
 
@@ -27,6 +28,7 @@ var _stage_header: HBoxContainer
 var _stage_count: int = 10
 var _cdi_mode: bool = false
 var _selected_country: String = "russia"
+var _focused_stage_id: String = ""
 var _initialized: bool = false
 
 
@@ -132,7 +134,28 @@ func _ensure_nodes() -> void:
 		bottom_bar = HBoxContainer.new()
 		bottom_bar.name = "BottomBar"
 		add_child(bottom_bar)
+	bottom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom_bar.add_theme_constant_override("separation", 16)
+
+	var spacer := bottom_bar.get_node_or_null("Spacer") as Control
+	if spacer != null:
+		spacer.hide()
+
+	btn_start_rally = bottom_bar.get_node_or_null("StartRallyButton") as Button
+	if btn_start_rally == null:
+		btn_start_rally = Button.new()
+		btn_start_rally.name = "StartRallyButton"
+		bottom_bar.add_child(btn_start_rally)
+	btn_start_rally.text = "Empezar Rally"
+	btn_start_rally.custom_minimum_size = Vector2(210, 42)
+	_Theme.apply_tone_button(btn_start_rally, "gold", 16, 22, 10)
+	btn_start_rally.pressed.connect(func() -> void:
+		var sid := _focused_stage_id
+		if sid.is_empty() and not stage_buttons.is_empty():
+			sid = str(stage_buttons[0].get_meta("stage_id", ""))
+		if not sid.is_empty():
+			stage_selected.emit(sid)
+	)
 
 	btn_stage_back = bottom_bar.get_node_or_null("BackButton") as Button
 	if btn_stage_back == null:
@@ -140,25 +163,18 @@ func _ensure_nodes() -> void:
 		btn_stage_back.name = "BackButton"
 		bottom_bar.add_child(btn_stage_back)
 	btn_stage_back.text = "◀ Volver"
-	btn_stage_back.custom_minimum_size = Vector2(150, 40)
+	btn_stage_back.custom_minimum_size = Vector2(150, 42)
 	_Theme.apply_tone_button(btn_stage_back, "chrome", 16, 18, 10)
 	btn_stage_back.pressed.connect(func() -> void: back_requested.emit())
-
-	var spacer := bottom_bar.get_node_or_null("Spacer") as Control
-	if spacer == null:
-		spacer = Control.new()
-		spacer.name = "Spacer"
-		bottom_bar.add_child(spacer)
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_bar.move_child(btn_start_rally, 0)
+	bottom_bar.move_child(btn_stage_back, 1)
 
 	carousel_page_label = bottom_bar.get_node_or_null("PageLabel") as Label
 	if carousel_page_label == null:
 		carousel_page_label = Label.new()
 		carousel_page_label.name = "PageLabel"
 		bottom_bar.add_child(carousel_page_label)
-	carousel_page_label.add_theme_font_override("font", _Tokens.get_font("medium"))
-	carousel_page_label.add_theme_font_size_override("font_size", 11)
-	carousel_page_label.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
+	carousel_page_label.hide()
 
 
 func populate(config: Dictionary) -> void:
@@ -173,10 +189,11 @@ func populate(config: Dictionary) -> void:
 	var routes_cache: Dictionary = config.get("routes_cache", {})
 	_stage_count = stage_ids.size()
 
-	_stage_header.visible = _cdi_mode
+	_stage_header.visible = false
 	stage_title_label.text = str(config.get("title", ""))
 	country_row.visible = not _cdi_mode
-	btn_stage_back.visible = not _cdi_mode
+	btn_stage_back.visible = true
+	_focused_stage_id = str(stage_ids[0]) if not stage_ids.is_empty() else ""
 
 	# Rebuild country tabs
 	for child in country_row.get_children():
@@ -335,6 +352,7 @@ func populate(config: Dictionary) -> void:
 		btn.mouse_entered.connect(func() -> void: preview_ref.set_highlight(true))
 		btn.mouse_exited.connect(func() -> void: preview_ref.set_highlight(btn.has_focus()))
 		btn.focus_entered.connect(func() -> void:
+			_focused_stage_id = target_sid
 			preview_ref.set_highlight(true)
 			sync_carousel_on_focus(stage_idx)
 		)
@@ -418,10 +436,7 @@ func update_carousel_ui() -> void:
 
 
 func _style_arrow_button(btn: Button) -> void:
-	_Theme.apply_tone_button(btn, "chrome", 18, 6, 8)
-	var accent := _Tokens.get_color("accent_rally")
-	btn.add_theme_color_override("font_hover_color", accent)
-	btn.add_theme_color_override("font_focus_color", accent)
+	_Theme.apply_tone_button(btn, "gold", 18, 6, 8)
 
 
 func _style_stage_card(btn: Button) -> void:

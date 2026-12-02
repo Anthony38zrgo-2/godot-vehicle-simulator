@@ -2190,6 +2190,10 @@ func _on_garage_closed(applied: bool) -> void:
 			_rm_mid.call("on_start_rally")
 		return
 	if not applied:
+		if not practice_mode and event_manager != null:
+			var pending_win: Dictionary = event_manager.get_pending_window()
+			if str(pending_win.get("window_key", "initial")) == "initial":
+				event_manager.windows_attended.erase("strategy:initial")
 		call_deferred("_open_setup_window")
 		return
 	var setup: Dictionary = garage_panel.call("get_confirmed_setup") if garage_panel != null and garage_panel.has_method("get_confirmed_setup") else {}

@@ -32,7 +32,8 @@ func _ensure_nodes() -> void:
 	pal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pal_panel)
 	var pal_title := Label.new()
-	pal_title.text = "COMPUESTOS PERMITIDOS (ARRASTRA A MALETERO O RESERVA)"
+	pal_title.text = "Compuestos"
+	pal_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_Theme.apply_label(pal_title, "muted", 14, false, true)
 	pal_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pal_panel.add_child(pal_title)
@@ -46,7 +47,7 @@ func _ensure_nodes() -> void:
 	rules_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rules_panel.add_child(rules_vbox)
 	var r_title := Label.new()
-	r_title.text = "REGLAMENTO Y PESO EN MALETERO"
+	r_title.text = "PESO EN MALETERO"
 	_Theme.apply_label(r_title, "accent", 14, false, true)
 	rules_vbox.add_child(r_title)
 	for line_txt in [
@@ -72,7 +73,7 @@ func _ensure_nodes() -> void:
 	trunk_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trunk_vbox.add_child(trunk_head)
 	var trunk_title := Label.new()
-	trunk_title.text = "MALETERO DEL COCHE (0, 1 O 2 REPUESTOS)"
+	trunk_title.text = "MALETERO DEL COCHE"
 	trunk_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(trunk_title, "muted", 14, false, true)
 	trunk_head.add_child(trunk_title)
@@ -103,6 +104,7 @@ func _ensure_nodes() -> void:
 	add_child(stock_panel)
 	var s_title := Label.new()
 	s_title.text = "INVENTARIO DE RESERVA"
+	s_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_Theme.apply_label(s_title, "muted", 15, false, true)
 	s_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stock_panel.add_child(s_title)

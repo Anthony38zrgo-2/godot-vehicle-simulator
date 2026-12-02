@@ -86,23 +86,40 @@ func _ensure_nodes() -> void:
 	_pool_backdrop.size = size
 	add_child(_pool_backdrop)
 
-	var left_pool := PanelContainer.new()
-	left_pool.position = Vector2(36, 394)
-	left_pool.size = Vector2(596, 280)
-	left_pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_pool.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_card, c_subtle, 1, r, 14, 6))
-	_pool_backdrop.add_child(left_pool)
-	var lp_v := VBoxContainer.new()
-	lp_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lp_v.add_theme_constant_override("separation", 2)
-	left_pool.add_child(lp_v)
+	# Card 1: MALETERO (36, 394, 596, 108)
+	var trunk_pool := PanelContainer.new()
+	trunk_pool.position = Vector2(36, 394)
+	trunk_pool.size = Vector2(596, 108)
+	trunk_pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trunk_pool.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_card, c_subtle, 1, r, 14, 6))
+	_pool_backdrop.add_child(trunk_pool)
+	var tp_h := HBoxContainer.new()
+	tp_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tp_h.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	trunk_pool.add_child(tp_h)
 	_pool_title = Label.new()
-	_pool_title.text = "MALETERO Y PARQUE 3D (10/10)"
+	_pool_title.text = "MALETERO"
+	_pool_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(_pool_title, "primary", 13, false, true)
-	lp_v.add_child(_pool_title)
+	tp_h.add_child(_pool_title)
 	_pool_status = Label.new()
-	_Theme.apply_label(_pool_status, "muted", 9, false, true)
-	lp_v.add_child(_pool_status)
+	_pool_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_Theme.apply_label(_pool_status, "muted", 10, false, true)
+	tp_h.add_child(_pool_status)
+
+	# Card 2: RESERVA (36, 512, 596, 162)
+	var stock_pool := PanelContainer.new()
+	stock_pool.position = Vector2(36, 512)
+	stock_pool.size = Vector2(596, 162)
+	stock_pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stock_pool.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_card, c_subtle, 1, r, 14, 6))
+	_pool_backdrop.add_child(stock_pool)
+	var sp_title := Label.new()
+	sp_title.text = "RESERVA"
+	sp_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_Theme.apply_label(sp_title, "primary", 13, false, true)
+	sp_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stock_pool.add_child(sp_title)
 
 	var right_pool := PanelContainer.new()
 	right_pool.position = Vector2(648, 156)
@@ -128,6 +145,7 @@ func _ensure_nodes() -> void:
 	_pool_pressure_lbl = Label.new()
 	_pool_pressure_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_Theme.apply_label(_pool_pressure_lbl, "muted", 9, false, true)
+	_pool_pressure_lbl.hide()
 	rp_v.add_child(_pool_pressure_lbl)
 
 	var bay := Panel.new()
@@ -223,8 +241,10 @@ func sync_view(data: Dictionary, field_resolver: Callable, format_cb: Callable) 
 	_pool_backdrop.visible = is_pool
 	_classic_root.visible = not is_pool
 	if is_pool:
-		_pool_title.text = "MALETERO Y PARQUE 3D (%d/10)" % int(data.get("pool_total", 10))
-		_pool_status.text = str(data.get("pool_status_text", ""))
+		_pool_title.text = "MALETERO"
+		var raw_status := str(data.get("pool_status_text", ""))
+		var dot_idx := raw_status.find("·")
+		_pool_status.text = raw_status.substr(0, dot_idx).strip_edges() if dot_idx != -1 else raw_status
 		_pool_status.add_theme_color_override("font_color", data.get("pool_status_color", _Tokens.get_color("text_muted")))
 		_pool_pressure_lbl.text = "PRESIÓN MEDIA %0.0f kPa · DESLIZA SOBRE MONTAJE PARA INTERCAMBIAR" % float(data.get("avg_pressure", 0.0))
 	else:

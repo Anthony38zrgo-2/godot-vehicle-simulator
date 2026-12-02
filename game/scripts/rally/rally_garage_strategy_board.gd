@@ -14,10 +14,10 @@ const MOUNTED_RECTS: Array[Rect2] = [
 	Rect2(1050.0, 432.0, 180.0, 218.0),
 ]
 const SPARE_RECTS: Array[Rect2] = [
-	Rect2(48.0, 434.0, 282.0, 80.0),
-	Rect2(338.0, 434.0, 282.0, 80.0),
+	Rect2(48.0, 424.0, 282.0, 70.0),
+	Rect2(338.0, 424.0, 282.0, 70.0),
 ]
-const STOCK_ZONE_RECT := Rect2(44.0, 520.0, 580.0, 150.0)
+const STOCK_ZONE_RECT := Rect2(44.0, 536.0, 580.0, 134.0)
 const FONT_TITLE: Font = RallyUITheme.FONT_SUBTITLE
 const FONT_BUTTON: Font = RallyUITheme.FONT_BUTTON
 const FONT_BODY: Font = RallyUITheme.FONT_MEDIUM_TIGHT
@@ -169,7 +169,7 @@ func _build_slots(vehicle: Node3D) -> void:
 	for k in 6:
 		var col := k % 3
 		var row := k / 3
-		var rect := Rect2(48.0 + float(col) * 192.0, 524.0 + float(row) * 72.0, 184.0, 68.0)
+		var rect := Rect2(48.0 + float(col) * 192.0, 540.0 + float(row) * 66.0, 184.0, 60.0)
 		var st_slot := GarageTireSlot3D.new()
 		st_slot.setup(self, "stock", k, rect, Vector3(0.26, 0.36, -0.10))
 		add_child(st_slot)
@@ -352,16 +352,16 @@ class GarageTireSlot3D extends Control:
 			life_bar.position = Vector2(12.0, size.y - 16.0)
 			life_bar.size = Vector2(size.x - 24.0, 6.0)
 		elif slot_kind == "spare":
-			title_lbl.position = Vector2(74.0, 5.0)
-			title_lbl.size = Vector2(128.0, 20.0)
-			title_lbl.add_theme_font_size_override("font_size", 14)
+			title_lbl.position = Vector2(74.0, 4.0)
+			title_lbl.size = Vector2(128.0, 18.0)
+			title_lbl.add_theme_font_size_override("font_size", 13)
 
-			compound_lbl.position = Vector2(74.0, 25.0)
+			compound_lbl.position = Vector2(74.0, 14.0)
 			compound_lbl.size = Vector2(138.0, 18.0)
-			compound_lbl.add_theme_font_size_override("font_size", 11)
+			compound_lbl.add_theme_font_size_override("font_size", 12)
 
-			sub_lbl.position = Vector2(74.0, 44.0)
-			sub_lbl.size = Vector2(142.0, 18.0)
+			sub_lbl.position = Vector2(74.0, 34.0)
+			sub_lbl.size = Vector2(142.0, 16.0)
 			sub_lbl.add_theme_font_size_override("font_size", 10)
 
 			status_lbl.position = Vector2(size.x - 84.0, 6.0)
@@ -374,7 +374,7 @@ class GarageTireSlot3D extends Control:
 
 			unload_btn = Button.new()
 			unload_btn.text = "SACAR"
-			unload_btn.position = Vector2(size.x - 62.0, size.y - 32.0)
+			unload_btn.position = Vector2(size.x - 62.0, size.y - 30.0)
 			unload_btn.size = Vector2(54.0, 24.0)
 			unload_btn.focus_mode = Control.FOCUS_NONE
 			RallyUITheme.style_tone_button(unload_btn, "chrome", 12, 8, 3, RallyUITheme.CORNER_RADIUS, FONT_BUTTON)
@@ -385,23 +385,23 @@ class GarageTireSlot3D extends Control:
 			add_child(unload_btn)
 		else:
 			title_lbl.position = Vector2(64.0, 4.0)
-			title_lbl.size = Vector2(56.0, 18.0)
-			title_lbl.add_theme_font_size_override("font_size", 13)
+			title_lbl.size = Vector2(56.0, 16.0)
+			title_lbl.add_theme_font_size_override("font_size", 12)
 
 			status_lbl.position = Vector2(114.0, 5.0)
 			status_lbl.size = Vector2(size.x - 122.0, 16.0)
 			status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			status_lbl.add_theme_font_size_override("font_size", 9)
 
-			compound_lbl.position = Vector2(64.0, 22.0)
+			compound_lbl.position = Vector2(64.0, 12.0)
 			compound_lbl.size = Vector2(size.x - 72.0, 18.0)
 			compound_lbl.add_theme_font_size_override("font_size", 11)
 
-			sub_lbl.position = Vector2(64.0, 40.0)
+			sub_lbl.position = Vector2(64.0, 30.0)
 			sub_lbl.size = Vector2(size.x - 72.0, 16.0)
 			sub_lbl.add_theme_font_size_override("font_size", 9)
 
-			life_bar.position = Vector2(64.0, size.y - 10.0)
+			life_bar.position = Vector2(64.0, size.y - 9.0)
 			life_bar.size = Vector2(size.x - 72.0, 5.0)
 
 	func update_slot(next_tire_id: int, wheel_idx_hint: int) -> void:
@@ -447,13 +447,13 @@ class GarageTireSlot3D extends Control:
 
 		var codes := ["FL", "FR", "RL", "RR"]
 		if slot_kind == "mounted":
-			title_lbl.text = "#%d · %s" % [tire_id, codes[clampi(slot_index, 0, 3)]]
-			var pressure := float(g.call("_wheel_pressure", slot_index))
-			var temp_c := float(g.call("_wheel_temperature", slot_index))
-			sub_lbl.text = "%.0f kPa · %.0f °C\nVIDA %.0f%%" % [pressure, temp_c, life_pct]
+			title_lbl.visible = true
+			title_lbl.text = codes[clampi(slot_index, 0, 3)]
+			sub_lbl.text = "VIDA %.0f%%" % life_pct
 		else:
-			title_lbl.text = "#%d" % tire_id
-			sub_lbl.text = "VIDA %.0f%% · DESG. %.0f%%" % [life_pct, wear * 100.0]
+			title_lbl.text = ""
+			title_lbl.visible = false
+			sub_lbl.text = "VIDA %.0f%%" % life_pct
 
 		var short_lbl := str(g.call("_compound_label", cid, true)) if is_instance_valid(g) else cid.to_upper()
 		compound_lbl.text = short_lbl
@@ -461,7 +461,9 @@ class GarageTireSlot3D extends Control:
 		sub_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 
 		var st_info: Dictionary = g.call("_tire_status_info", inv, td) if inv != null else {"tag": "OK", "color": RallyUITheme.TEXT_MUTED}
-		status_lbl.text = str(st_info.get("tag", "OK"))
+		var st_tag := str(st_info.get("tag", "OK"))
+		status_lbl.text = st_tag
+		status_lbl.visible = (st_tag != "OK")
 		status_lbl.add_theme_color_override("font_color", st_info.get("color", RallyUITheme.TEXT_MUTED))
 
 		life_bar.value = life_pct

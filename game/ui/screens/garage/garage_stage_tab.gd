@@ -159,8 +159,7 @@ func populate(data: Dictionary) -> void:
 		meter.set_fill_color(b["color"] as Color)
 		_terrain_vbox.add_child(meter)
 
-	# Altitude chart
-	var series: Array[Dictionary] = []
+	# Altitude chart (Eje Y: msnm, Eje X: 4 sectores S1..S4)
 	if altitudes.size() >= 2:
 		var pts := PackedVector2Array()
 		var min_h := INF
@@ -172,11 +171,14 @@ func populate(data: Dictionary) -> void:
 		for i in n_pts:
 			var t := float(i) / float(n_pts - 1)
 			var idx := clampi(roundi(t * float(altitudes.size() - 1)), 0, altitudes.size() - 1)
-			pts.append(Vector2(t * total_km, altitudes[idx] - min_h + 1.0))
-		series.append({"points": pts, "color": gold})
-		_altitude_chart.set_multi_series(series, "ALTITUD: %d m — %d m (Δ%d m)" % [roundi(min_h), roundi(max_h), roundi(max_h - min_h)], "km", "m")
+			pts.append(Vector2(t, altitudes[idx]))
+		var sec_labels: Array[String] = []
+		var sec_n := clampi(sectors.size(), 4, 5) if not sectors.is_empty() else 4
+		for si in sec_n:
+			sec_labels.append("S%d" % (si + 1))
+		_altitude_chart.set_altitude_profile(pts, min_h, max_h, sec_labels, "ALTITUD: %d m — %d m" % [roundi(min_h), roundi(max_h)], gold)
 	else:
-		_altitude_chart.set_multi_series([], "SIN PERFIL DE ALTITUD", "km", "m")
+		_altitude_chart.set_altitude_profile(PackedVector2Array(), 0.0, 100.0, ["S1", "S2", "S3", "S4"], "SIN PERFIL DE ALTITUD", gold)
 
 
 func _make_group(rect: Rect2, caption: String, bg: Color, border: Color, radius: int) -> PanelContainer:

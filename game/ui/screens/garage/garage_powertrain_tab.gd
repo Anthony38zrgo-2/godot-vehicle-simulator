@@ -38,12 +38,13 @@ func _ensure_nodes() -> void:
 	var eng_panel := _make_group(Rect2(36, 156, 600, 272), "MOTOR Y DESARROLLO", c_card, c_subtle, r)
 	add_child(eng_panel)
 	var e_body := eng_panel.get_meta("body") as VBoxContainer
-	_add_slider(e_body, "powertrain.final_drive", "Relación final")
-	_add_slider(e_body, "powertrain.max_rpm", "Limitador de RPM")
-	_add_segmented_row(e_body, "garage.cooling", "Refrigeración", ["Mín.", "Serie", "25%", "50%", "75%", "100%"], [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0])
+	e_body.add_theme_constant_override("separation", 12)
+	_add_slider(e_body, "powertrain.final_drive", "Relación final", true)
+	_add_slider(e_body, "powertrain.max_rpm", "Limitador de RPM", true)
+	_add_segmented_row(e_body, "garage.cooling", "Refrigeración", ["Mín.", "Serie", "25%", "50%", "75%", "100%"], [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0], true)
 
 	# Bottom-left: Gear Speeds (36, 440, 600, 234)
-	var gear_panel := _make_group(Rect2(36, 440, 600, 234), "VELOCIDAD POR MARCHA (EN VIVO)", c_card, c_subtle, r)
+	var gear_panel := _make_group(Rect2(36, 440, 600, 234), "VELOCIDAD POR MARCHA", c_card, c_subtle, r)
 	add_child(gear_panel)
 	var g_body := gear_panel.get_meta("body") as VBoxContainer
 	_gear_top_lbl = Label.new()
@@ -59,18 +60,15 @@ func _ensure_nodes() -> void:
 	var diff_panel := _make_group(Rect2(652, 156, 592, 518), "DIFERENCIAL", c_card, c_subtle, r)
 	add_child(diff_panel)
 	var d_body := diff_panel.get_meta("body") as VBoxContainer
-	_add_segmented_row(d_body, "garage.lsd", "Tipo de diferencial", ["Abierto", "Autoblocante"], [0.0, 1.0])
-	_add_segmented_row(d_body, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0])
-	_add_slider(d_body, "powertrain.differential.power_ramp_angle_deg", "Rampa aceleración")
-	_add_slider(d_body, "powertrain.differential.coast_ramp_angle_deg", "Rampa retención")
+	d_body.add_theme_constant_override("separation", 18)
+	_add_segmented_row(d_body, "garage.lsd", "Tipo de diferencial", ["Abierto", "Autoblocante"], [0.0, 1.0], true)
+	_add_segmented_row(d_body, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0], true)
+	_add_slider(d_body, "powertrain.differential.power_ramp_angle_deg", "Rampa aceleración", true)
+	_add_slider(d_body, "powertrain.differential.coast_ramp_angle_deg", "Rampa retención", true)
 
-	var sum_box := PanelContainer.new()
-	sum_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sum_box.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_subtle, 1, r, 12, 10))
-	d_body.add_child(sum_box)
 	_diff_summary_vbox = VBoxContainer.new()
-	_diff_summary_vbox.add_theme_constant_override("separation", 5)
-	sum_box.add_child(_diff_summary_vbox)
+	_diff_summary_vbox.hide()
+	d_body.add_child(_diff_summary_vbox)
 
 
 func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callable, format_cb: Callable, selected_path: String, opening_values: Dictionary = {}) -> void:
@@ -192,9 +190,11 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 		_diff_summary_vbox.add_child(l)
 
 
-func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, labels: Array, values: Array) -> void:
+func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, labels: Array, values: Array, expand_v: bool = false) -> void:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 5)
+	h.add_theme_constant_override("separation", 6)
+	if expand_v:
+		h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(h)
 	var lbl := Label.new()
 	lbl.text = label_txt
@@ -207,7 +207,8 @@ func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, 
 		var b := Button.new()
 		b.text = str(labels[i]).to_upper()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 30)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER if expand_v else Control.SIZE_FILL
+		b.custom_minimum_size = Vector2(0, 42 if expand_v else 30)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", _Tokens.get_font("button"))
 		b.add_theme_font_size_override("font_size", 11)
@@ -222,7 +223,7 @@ func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, 
 	_seg_buttons[path] = btns
 
 
-func _add_slider(parent: VBoxContainer, path: String, label_txt: String) -> void:
+func _add_slider(parent: VBoxContainer, path: String, label_txt: String, expand_v: bool = false) -> void:
 	var row := _SliderRowScript.new()
 	row.set_meta("label", label_txt)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -231,7 +232,15 @@ func _add_slider(parent: VBoxContainer, path: String, label_txt: String) -> void
 		field_selected.emit(target_path)
 		value_changed.emit(target_path, v)
 	)
-	parent.add_child(row)
+	if expand_v:
+		var slot := VBoxContainer.new()
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot.alignment = BoxContainer.ALIGNMENT_CENTER
+		slot.add_child(row)
+		parent.add_child(slot)
+	else:
+		parent.add_child(row)
 	_sliders[path] = row
 
 

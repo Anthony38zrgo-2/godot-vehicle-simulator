@@ -24,6 +24,8 @@ const CHASSIS_PATHS: Array[String] = [
 	"garage.front_arb",
 	"garage.rear_arb",
 	"brakes.front_brake_bias",
+	"garage.front_brake_duct",
+	"garage.rear_brake_duct",
 	"suspension.front.camber",
 	"suspension.rear.camber",
 	"suspension.front.toe",
@@ -244,11 +246,13 @@ func _build_ui_tree() -> void:
 	_car_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_car_title_lbl.clip_text = true
 	_Theme.apply_label(_car_title_lbl, "primary", 20, false, true)
+	_car_title_lbl.hide()
 	header_h.add_child(_car_title_lbl)
 
 	var hsep1 := ColorRect.new()
 	hsep1.custom_minimum_size = Vector2(1, 52)
 	hsep1.color = c_subtle
+	hsep1.hide()
 	header_h.add_child(hsep1)
 
 	_stage_title_lbl = Label.new()
@@ -393,14 +397,14 @@ func _build_ui_tree() -> void:
 	foot_h.add_theme_constant_override("separation", 14)
 	footer_panel.add_child(foot_h)
 
-	reset_button = Button.new()
-	reset_button.name = "ResetButton"
-	reset_button.text = "VOLVER A SERIE"
-	reset_button.custom_minimum_size = Vector2(174, 46)
-	reset_button.focus_mode = Control.FOCUS_NONE
-	_Theme.apply_tone_button(reset_button, "chrome", 14, 14, 8)
-	reset_button.pressed.connect(func() -> void: _run_button("reset"))
-	foot_h.add_child(reset_button)
+	cancel_button = Button.new()
+	cancel_button.name = "CancelButton"
+	cancel_button.text = "VOLVER A SELECCIÓN DE NEUMÁTICOS"
+	cancel_button.custom_minimum_size = Vector2(276, 46)
+	cancel_button.focus_mode = Control.FOCUS_NONE
+	_Theme.apply_tone_button(cancel_button, "chrome", 14, 16, 8)
+	cancel_button.pressed.connect(func() -> void: _run_button("cancel"))
+	foot_h.add_child(cancel_button)
 
 	_notice_lbl = Label.new()
 	_notice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -410,19 +414,19 @@ func _build_ui_tree() -> void:
 	_Theme.apply_label(_notice_lbl, "primary", 10, false, false)
 	foot_h.add_child(_notice_lbl)
 
-	cancel_button = Button.new()
-	cancel_button.name = "CancelButton"
-	cancel_button.text = "CANCELAR"
-	cancel_button.custom_minimum_size = Vector2(150, 46)
-	cancel_button.focus_mode = Control.FOCUS_NONE
-	_Theme.apply_tone_button(cancel_button, "chrome", 14, 14, 8)
-	cancel_button.pressed.connect(func() -> void: _run_button("cancel"))
-	foot_h.add_child(cancel_button)
+	reset_button = Button.new()
+	reset_button.name = "ResetButton"
+	reset_button.text = "VOLVER A SERIE"
+	reset_button.custom_minimum_size = Vector2(168, 46)
+	reset_button.focus_mode = Control.FOCUS_NONE
+	_Theme.apply_tone_button(reset_button, "chrome", 14, 14, 8)
+	reset_button.pressed.connect(func() -> void: _run_button("reset"))
+	foot_h.add_child(reset_button)
 
 	apply_button = Button.new()
 	apply_button.name = "ApplyButton"
-	apply_button.text = "APLICAR"
-	apply_button.custom_minimum_size = Vector2(168, 46)
+	apply_button.text = "CORRER"
+	apply_button.custom_minimum_size = Vector2(156, 46)
 	apply_button.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(apply_button, "gold", 15, 16, 8)
 	apply_button.pressed.connect(func() -> void: _run_button("apply"))
@@ -824,7 +828,10 @@ func _sync_ui() -> void:
 	if _logical_root == null:
 		return
 	_car_title_lbl.text = _get_vehicle_display_name()
-	_stage_title_lbl.text = circuit_name.to_upper()
+	var clean_stage_title := circuit_name.to_upper()
+	if clean_stage_title.begins_with("INICIO · "):
+		clean_stage_title = clean_stage_title.substr("INICIO · ".length())
+	_stage_title_lbl.text = clean_stage_title
 	_profile_btn.text = "PERFIL: %s  %s" % [active_setup_name.to_upper(), "▲" if profile_dropdown_open else "▼"]
 	_save_btn.text = "GUARDAR" if (selected_setup_id >= 0 or active_setup_id >= 0) else "GUARDAR COMO"
 	_tab_bar.select_tab(page, false)
@@ -933,8 +940,7 @@ func _refresh_footer_notice() -> void:
 		_notice_lbl.text = notice.to_upper()
 		_notice_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if notice_is_error else _Tokens.get_color("accent_rally"))
 	else:
-		_notice_lbl.text = _Presenter.field_description(selected_field_path)
-		_notice_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+		_notice_lbl.text = ""
 
 
 func _rebuild_profile_list() -> void:

@@ -643,7 +643,13 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	var thermal_brakes: Dictionary = brakes.get("thermal", {})
 	for key in ["front_duct", "rear_duct"]:
 		if thermal_brakes.has(key):
-			thermal_model.brake_thermal_config[key] = (thermal_brakes[key] as Dictionary).duplicate()
+			var bduct: Dictionary = (thermal_brakes[key] as Dictionary).duplicate()
+			var duct_path := "garage.front_brake_duct" if key == "front_duct" else "garage.rear_brake_duct"
+			if effective_values.has(duct_path):
+				var duct_mode := int(round(float(effective_values[duct_path])))
+				var stock_open := float(bduct.get("opening", 0.20))
+				bduct["opening"] = RallySetupCatalog.brake_duct_opening_for_mode(duct_mode, stock_open)
+			thermal_model.brake_thermal_config[key] = bduct
 	brake_model.front_brake_bias = clampf(float(brakes.get("front_brake_bias", 0.5)), 0.0, 1.0)
 	brake_model.maximum_brake_torque_nm = float(
 		brakes.get("max_brake_torque", brake_model.maximum_brake_torque_nm)

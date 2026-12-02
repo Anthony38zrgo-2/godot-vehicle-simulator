@@ -24,6 +24,8 @@ const FIELDS: Array[Dictionary] = [
 	{"path": "garage.rear_pressure", "min": PRESSURE_MIN, "max": PRESSURE_MAX, "step": 1, "suffix": " kPa", "scale": 1, "digits": 0},
 	{"path": "powertrain.max_rpm", "min": 0, "max": 10000, "step": 50, "suffix": " rpm", "scale": 1, "digits": 0},
 	{"path": "garage.cooling", "min": -1, "max": 4, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.front_brake_duct", "min": 0, "max": 3, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.rear_brake_duct", "min": 0, "max": 3, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.lsd", "min": 0, "max": 1, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.clutches", "min": 2, "max": 8, "step": 2, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.power_ramp_angle_deg", "min": 45, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
@@ -74,6 +76,8 @@ static func defaults(domains: Dictionary) -> Dictionary:
 		"garage.front_arb": 3.0,
 		"garage.rear_arb": 3.0,
 		"garage.cooling": 0.0,
+		"garage.front_brake_duct": 1.0,
+		"garage.rear_brake_duct": 1.0,
 	}
 	var powertrain: Dictionary = domains.get("powertrain", {}).get("powertrain", {})
 	var differential: Dictionary = powertrain.get("differential", {})
@@ -95,6 +99,18 @@ static func defaults(domains: Dictionary) -> Dictionary:
 
 static func axle_pressure(pressures: Dictionary, axle: String) -> float:
 	return clampf((float(pressures.get(axle + "L", 180.0)) + float(pressures.get(axle + "R", 180.0))) * 0.5, PRESSURE_MIN, PRESSURE_MAX)
+
+
+static func brake_duct_opening_for_mode(mode: int, stock_opening: float) -> float:
+	match clampi(mode, 0, 3):
+		0:
+			return MINIMUM_COOLING_OPENING
+		1:
+			return stock_opening
+		2:
+			return clampf(maxf(stock_opening, 0.20) + 0.15, 0.35, 0.60)
+		_:
+			return 1.0
 
 
 static func validate(values: Dictionary, design: Dictionary, stock_suspension: Dictionary) -> Dictionary:
