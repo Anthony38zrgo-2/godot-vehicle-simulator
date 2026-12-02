@@ -179,13 +179,32 @@ func _collect_wheel_meshes() -> Array[Node]:
 	return meshes
 
 
+func _sample_mask_rg(img: Image, uv: Vector2) -> float:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return 0.0
+	var x := clampi(int(clampf(uv.x, 0.0, 1.0) * float(w - 1)), 0, w - 1)
+	var y := clampi(int(clampf(uv.y, 0.0, 1.0) * float(h - 1)), 0, h - 1)
+	var c := img.get_pixel(x, y)
+	return maxf(c.r, c.g)
+
+
 func _compute_chassis_glass_bounds(meshes: Array[Node]) -> Dictionary:
-	# First try exact vertex bounds of dedicated glass surfaces (immune to antennas/roof racks).
+	# Compute exact 3D bounds of glass pixels (dedicated full surfaces OR masked shared-atlas surfaces).
 	var g_min_y := INF
 	var g_max_y := -INF
 	var g_max_abs_x := 0.0
+	var glass_ys := PackedFloat32Array()
 	var has_exact_glass := false
-	if glass_full_surface:
+	var mask_img: Image = null
+	if not glass_full_surface and glass_reflection_mask != null:
+		var src_img := glass_reflection_mask.get_image()
+		if src_img != null:
+			mask_img = src_img.duplicate() as Image
+			if mask_img != null and mask_img.is_compressed():
+				mask_img.decompress()
+	if glass_full_surface or mask_img != null:
 		for visual_node in meshes:
 			var visual := visual_node as MeshInstance3D
 			if visual == null or visual.mesh == null:
@@ -194,15 +213,66 @@ func _compute_chassis_glass_bounds(meshes: Array[Node]) -> Dictionary:
 				var mat := visual.get_active_material(s)
 				if mat == null:
 					continue
-				if mat.resource_name == glass_reflection_material or glass_reflection_materials.has(mat.resource_name):
-					var arrays := visual.mesh.surface_get_arrays(s)
-					if arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array:
-						var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-						for v in verts:
-							g_min_y = minf(g_min_y, v.y)
-							g_max_y = maxf(g_max_y, v.y)
-							g_max_abs_x = maxf(g_max_abs_x, absf(v.x))
-							has_exact_glass = true
+				if mat.resource_name != glass_reflection_material and not glass_reflection_materials.has(mat.resource_name):
+					continue
+				var arrays := visual.mesh.surface_get_arrays(s)
+				if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+					continue
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				if glass_full_surface:
+					for v in verts:
+						g_min_y = minf(g_min_y, v.y)
+						g_max_y = maxf(g_max_y, v.y)
+						g_max_abs_x = maxf(g_max_abs_x, absf(v.x))
+						glass_ys.append(v.y)
+						has_exact_glass = true
+				elif arrays.size() > Mesh.ARRAY_TEX_UV and arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array:
+					var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+					if uvs.size() != verts.size():
+						continue
+					var has_idx: bool = arrays.size() > Mesh.ARRAY_INDEX and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() >= 3
+					var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if has_idx else PackedInt32Array()
+					var tri_count: int = (indices.size() / 3) if has_idx else (verts.size() / 3)
+					for t in tri_count:
+						var i0: int = indices[t * 3] if has_idx else t * 3
+						var i1: int = indices[t * 3 + 1] if has_idx else t * 3 + 1
+						var i2: int = indices[t * 3 + 2] if has_idx else t * 3 + 2
+						var p0 := verts[i0]
+						var p1 := verts[i1]
+						var p2 := verts[i2]
+						var uv0 := uvs[i0]
+						var uv1 := uvs[i1]
+						var uv2 := uvs[i2]
+						# Sample 4 interior barycentric points so shared body+glass quads only contribute actual glass coords.
+						var sample_uvs := [
+							(uv0 + uv1 + uv2) / 3.0,
+							uv0 * 0.6 + uv1 * 0.2 + uv2 * 0.2,
+							uv0 * 0.2 + uv1 * 0.6 + uv2 * 0.2,
+							uv0 * 0.2 + uv1 * 0.2 + uv2 * 0.6,
+						]
+						var sample_pts := [
+							(p0 + p1 + p2) / 3.0,
+							p0 * 0.6 + p1 * 0.2 + p2 * 0.2,
+							p0 * 0.2 + p1 * 0.6 + p2 * 0.2,
+							p0 * 0.2 + p1 * 0.2 + p2 * 0.6,
+						]
+						for k in 4:
+							if _sample_mask_rg(mask_img, sample_uvs[k]) > 0.25:
+								var pt: Vector3 = sample_pts[k]
+								g_min_y = minf(g_min_y, pt.y)
+								g_max_y = maxf(g_max_y, pt.y)
+								g_max_abs_x = maxf(g_max_abs_x, absf(pt.x))
+								glass_ys.append(pt.y)
+								has_exact_glass = true
+	if has_exact_glass and (g_max_y - g_min_y) > 0.52:
+		# Ignore stray low-Y outliers (e.g. taillight lenses accidentally assigned to the glass material).
+		var filtered_min_y := g_max_y
+		var cutoff_y := g_max_y - 0.50
+		for y in glass_ys:
+			if y >= cutoff_y:
+				filtered_min_y = minf(filtered_min_y, y)
+		if (g_max_y - filtered_min_y) > 0.12:
+			g_min_y = filtered_min_y
 	if has_exact_glass and (g_max_y - g_min_y) > 0.12:
 		return {
 			"y_range": Vector2(g_min_y + 0.02, g_max_y - 0.01),
@@ -227,7 +297,7 @@ func _compute_chassis_glass_bounds(meshes: Array[Node]) -> Dictionary:
 		return {"y_range": Vector2(0.86, 1.26), "cabin_half_width": 0.60}
 	var roof_y := max_y
 	var win_top := roof_y - 0.03
-	var win_bot := maxf(roof_y - 0.38, 0.45)
+	var win_bot := maxf(roof_y - 0.46, 0.45)
 	var body_half_w := 0.5 * (max_x - min_x)
 	var cabin_half_w := clampf(body_half_w * 0.72, 0.44, 0.78)
 	return {"y_range": Vector2(win_bot, win_top), "cabin_half_width": cabin_half_w}

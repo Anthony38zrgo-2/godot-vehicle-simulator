@@ -86,9 +86,9 @@ void fragment() {
 	vec2 tex_uv = glass_full_surface ? base_uv : psx_resolve_uv(base_uv);
 	vec4 paint = sample_vehicle_albedo(tex_uv, COLOR);
 
-	// Máscaras en UV perspectiva-correcta para mantener bordes definidos entre pintura y molduras
+	// Máscaras en el mismo tex_uv que el albedo para que vidrio y pintura nunca se deslicen sobre el chasis con el warp afín PSX
 	v_body_paint_coverage = use_banded_body_paint
-		? step(0.5, texture(body_paint_mask, base_uv).r)
+		? step(0.5, texture(body_paint_mask, tex_uv).r)
 		: 0.0;
 
 	// Dither disponible siempre que lo necesiten bandas, reflejos o sombras tramadas
@@ -103,7 +103,7 @@ void fragment() {
 	// NORMAL permanece física y limpia (el doblez artístico hacia abajo ahora ocurre solo en light())
 	if (use_glass_reflection) {
 		glass_res = psx_eval_stylized_glass(
-			base_uv,
+			tex_uv,
 			NORMAL,
 			VIEW,
 			INV_VIEW_MATRIX,
@@ -126,7 +126,7 @@ void fragment() {
 	if (enable_vehicle_reflections && paint_env_strength > 0.001) {
 		float coverage = use_banded_body_paint
 			? v_body_paint_coverage
-			: step(paint_env_mask_threshold, texture(paint_env_mask, base_uv).r);
+			: step(paint_env_mask_threshold, texture(paint_env_mask, tex_uv).r);
 		if (coverage > 0.0) {
 			vec3 n = normalize(NORMAL);
 			// Reflexión en espacio vista (estilo matcap PSX/Dreamcast): no colapsa al girar 360°

@@ -52,6 +52,7 @@ func _ready() -> void:
 		_healthy[part] = clean
 		_damaged[part] = crash
 		_bind_part(part, clean, crash)
+	_apply_exterior_glass_chassis_bounds(get_parent() as Node3D)
 	_update_exterior_glass()
 
 
@@ -120,6 +121,51 @@ func _sync_all_windshield_passes() -> void:
 				binding.get("base_front_glass") as StandardMaterial3D,
 				binding.get("cracked") as StandardMaterial3D,
 			)
+
+
+func _transform_to_ancestor(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xform := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xform = (cur as Node3D).transform * xform
+		cur = cur.get_parent()
+	return xform
+
+
+func _apply_exterior_glass_chassis_bounds(chassis: Node3D) -> void:
+	if chassis == null or _exterior_windows.is_empty():
+		return
+	var g_min_y := INF
+	var g_max_y := -INF
+	var g_max_abs_x := 0.0
+	var has_verts := false
+	for binding in _exterior_windows:
+		var mesh_node := binding.get("mesh") as MeshInstance3D
+		var surface_idx := int(binding.get("surface", -1))
+		if mesh_node == null or mesh_node.mesh == null or surface_idx < 0:
+			continue
+		var to_chassis := _transform_to_ancestor(mesh_node, chassis)
+		binding["to_chassis"] = to_chassis
+		var arrays := mesh_node.mesh.surface_get_arrays(surface_idx)
+		if arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var cv := to_chassis * v
+				g_min_y = minf(g_min_y, cv.y)
+				g_max_y = maxf(g_max_y, cv.y)
+				g_max_abs_x = maxf(g_max_abs_x, absf(cv.x))
+				has_verts = true
+	var y_range := Vector2(g_min_y + 0.02, g_max_y - 0.01) if (has_verts and (g_max_y - g_min_y) > 0.12) else Vector2(0.86, 1.26)
+	var cabin_half_w := clampf(g_max_abs_x * 0.92, 0.44, 0.80) if has_verts else 0.60
+	for binding in _exterior_windows:
+		var to_chassis: Transform3D = binding.get("to_chassis", Transform3D.IDENTITY)
+		for key in ["tinted", "tinted_cracked"]:
+			var mat := binding.get(key) as ShaderMaterial
+			if mat != null:
+				mat.set_shader_parameter("glass_to_chassis", to_chassis)
+				mat.set_shader_parameter("glass_window_y_range", y_range)
+				mat.set_shader_parameter("glass_cabin_half_width", cabin_half_w)
 
 
 func _make_tinted_glass(texture: Texture2D, cracked: bool) -> ShaderMaterial:

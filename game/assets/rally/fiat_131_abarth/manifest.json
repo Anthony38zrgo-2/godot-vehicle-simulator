@@ -52,23 +52,23 @@
   "wheels": {
     "front_left": {
       "path": "fiat_131_abarth_wheel_front_left.glb",
-      "sha256": "e4b1fecd9071d5cffd2954243446ea19d040ab30f27e87902c6f00942a226ecb",
-      "size_bytes": 48592
+      "sha256": "328dbdb4ba324a8a6eb69d0e4a29c830ef0737fb7c27ca25854090acc8e56336",
+      "size_bytes": 147508
     },
     "front_right": {
       "path": "fiat_131_abarth_wheel_front_right.glb",
-      "sha256": "a6878eae41a32dd6ee5c84d89382c0a75f0f31b8cb241b93ea262ca007e87d85",
-      "size_bytes": 48596
+      "sha256": "4367ff42c712870fd8ae9966b038a88c5503372bcf955e9c3bff7086304d5f1b",
+      "size_bytes": 147512
     },
     "rear_left": {
       "path": "fiat_131_abarth_wheel_rear_left.glb",
-      "sha256": "80ea9106b4e20990a567931c0a300c1158bd7da4bffde2f399098781fec9cdb8",
-      "size_bytes": 48592
+      "sha256": "f0c9027a90cb5c03759b011ef3db8aa0fbf6b3917bbb5fab2fde70a18a39eea7",
+      "size_bytes": 147508
     },
     "rear_right": {
       "path": "fiat_131_abarth_wheel_rear_right.glb",
-      "sha256": "6c3067f7396593f184b4466f8ea2efa9c17be2edf7a2bd310f710f0ca3fa05d8",
-      "size_bytes": 48592
+      "sha256": "992db78b0eb274d77e844e52a081501f493b81dfdf688f45ed214b0154431dc8",
+      "size_bytes": 147508
     }
   },
   "collision": {

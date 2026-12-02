@@ -32,17 +32,19 @@ uniform float inner_bevel_width : hint_range(0.0, 0.25) = 0.08;
 group_uniforms;
 
 group_uniforms stylized_glass;
-uniform vec3 interior_color : source_color = vec3(0.015, 0.02, 0.03);
+uniform vec3 interior_color : source_color = vec3(0.008, 0.016, 0.042);
 // Sustituir o sincronizar desde GDScript / global_env_uniforms según hora del día
-uniform vec3 sky_tint : source_color = vec3(0.55, 0.68, 0.84);
+uniform vec3 sky_tint : source_color = vec3(0.28, 0.48, 0.78);
 uniform float interior_parallax : hint_range(0.0, 0.20) = 0.0;
 uniform float fresnel_power : hint_range(1.0, 6.0) = 2.8;
 uniform float fresnel_bands : hint_range(2.0, 8.0) = 4.0;
-uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.20;
-uniform float streak_strength : hint_range(0.0, 1.0) = 0.10;
-uniform float sunstrip_strength : hint_range(0.0, 1.0) = 0.28;
+uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.10;
+uniform float streak_strength : hint_range(0.0, 1.0) = 0.04;
+uniform float sunstrip_strength : hint_range(0.0, 1.0) = 0.12;
 uniform float glass_roughness : hint_range(0.04, 0.45) = 0.14;
-uniform float glass_specular : hint_range(0.0, 1.0) = 0.30;
+uniform float glass_specular : hint_range(0.0, 1.0) = 0.20;
+// Transformación opcional de malla a espacio chasis (corrige GLBs rotados como Opel Kadett)
+uniform mat4 glass_to_chassis = mat4(1.0);
 // Desactiva si tu viewport ya aplica cuantización de 15 bits en postproceso
 uniform bool enable_15bit_quantize = true;
 group_uniforms;
@@ -84,8 +86,8 @@ vec3 to_linear_approx(vec3 c) {
 
 void vertex() {
 	// Reutilizamos los varyings ya declarados en psx_glass_stylized.gdshaderinc
-	v_glass_local_pos = VERTEX;
-	v_glass_local_normal = NORMAL;
+	v_glass_local_pos = (glass_to_chassis * vec4(VERTEX, 1.0)).xyz;
+	v_glass_local_normal = normalize(mat3(glass_to_chassis) * NORMAL);
 
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 }

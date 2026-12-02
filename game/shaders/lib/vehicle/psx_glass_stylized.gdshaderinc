@@ -15,16 +15,16 @@ uniform bool glass_full_surface = false;
 uniform sampler2D glass_reflection_mask : filter_nearest, repeat_disable, hint_default_black;
 uniform vec2 glass_window_y_range = vec2(0.86, 1.26);
 uniform float glass_cabin_half_width = 0.60;
-uniform vec3 glass_base_dark : source_color = vec3(0.012, 0.022, 0.036);
-uniform vec3 glass_mid_tint : source_color = vec3(0.052, 0.105, 0.165);
-uniform vec3 glass_sky_color : source_color = vec3(0.155, 0.275, 0.395);
-uniform vec3 glass_glint_color : source_color = vec3(0.310, 0.470, 0.610);
+uniform vec3 glass_base_dark : source_color = vec3(0.008, 0.018, 0.048);
+uniform vec3 glass_mid_tint : source_color = vec3(0.025, 0.070, 0.165);
+uniform vec3 glass_sky_color : source_color = vec3(0.075, 0.175, 0.335);
+uniform vec3 glass_glint_color : source_color = vec3(0.160, 0.300, 0.480);
 uniform vec3 glass_gasket_color : source_color = vec3(0.014, 0.017, 0.022);
 uniform float glass_flank_width : hint_range(0.15, 0.80) = 0.44;
-uniform float glass_side_band_height : hint_range(0.20, 0.90) = 0.66;
+uniform float glass_side_band_height : hint_range(0.20, 0.90) = 0.86;
 uniform float glass_texel_density : hint_range(16.0, 96.0) = 34.0;
-uniform float glass_step_count : hint_range(3.0, 8.0) = 6.0;
-uniform float glass_dither_strength : hint_range(0.0, 1.0) = 0.08;
+uniform float glass_step_count : hint_range(3.0, 8.0) = 7.0;
+uniform float glass_dither_strength : hint_range(0.0, 1.0) = 0.10;
 uniform float glass_tint_override : hint_range(0.0, 1.0) = 0.94;
 group_uniforms;
 
@@ -85,39 +85,40 @@ vec4 psx_eval_stylized_glass(
 	float y_span = max(glass_window_y_range.y - glass_window_y_range.x, 0.15);
 	float win_h = clamp((q_pos.y - glass_window_y_range.x) / y_span, 0.0, 1.0);
 
+	// Primary downward gradient: 1.0 at roof rail -> 0.0 at beltline / hood.
+	float down_grad = pow(smoothstep(0.02, 0.96, win_h), 1.35);
+
 	bool side_facing = abs(n_local.x) > 0.48;
 	float tone = 0.0;
 
 	if (side_facing) {
-		// Side windows: clean horizontal stepped bands from upper sky reflection down to dark cabin.
-		// Subtle sky-view shift keeps reflections responsive without breaking the horizontal banding.
-		float h_shift = clamp(win_h + r_world.y * 0.12 + grazing * 0.06, 0.0, 1.0);
-		// Slimmer upper reflection band (starts rising higher up so lower glass stays deep dark).
-		float band_start = clamp(1.0 - glass_side_band_height, 0.10, 0.80);
-		float upper_grad = smoothstep(band_start, 0.94, h_shift);
+		// Side windows: subtle downward gradient from upper blue sky tint into deep dark cabin.
+		float h_shift = clamp(win_h + r_world.y * 0.08 + grazing * 0.04, 0.0, 1.0);
+		float band_start = clamp(1.0 - glass_side_band_height, 0.06, 0.80);
+		float upper_grad = smoothstep(band_start, 0.96, h_shift);
 		// Subtle dark seal shadow right at the top roof drip rail.
-		float top_seal_fade = 1.0 - smoothstep(0.94, 1.02, win_h) * 0.22;
-		tone = pow(upper_grad, 1.15) * top_seal_fade * 0.92;
+		float top_seal_fade = 1.0 - smoothstep(0.94, 1.02, win_h) * 0.18;
+		tone = pow(upper_grad, 1.35) * top_seal_fade * 0.72;
 	} else {
-		// Windshield & rear glass: deep dark cabin center with slimmer stepped bands along left/right flanks.
+		// Windshield & rear glass: downward gradient dominates with subtle A/C pillar flank accents.
 		float half_w = max(glass_cabin_half_width, 0.35);
 		float x_norm = clamp(abs(q_pos.x) / half_w, 0.0, 1.0);
 		// Curve-aware flank factor works on both flat (Lada/F100) and wrap-around (Stratos/911) glass.
 		float flank_geo = max(x_norm, smoothstep(0.10, 0.52, abs(n_local.x)));
 		// Slight horizontal reflection sway as the car/camera rotates.
-		float flank_shift = clamp(flank_geo + r_world.x * sign(q_pos.x) * 0.08 + grazing * 0.10, 0.0, 1.0);
+		float flank_shift = clamp(flank_geo + r_world.x * sign(q_pos.x) * 0.06 + grazing * 0.08, 0.0, 1.0);
 		float flank_start = clamp(1.0 - glass_flank_width, 0.25, 0.85);
 		float flank_band = smoothstep(flank_start, 0.98, flank_shift);
-		// Keep bands slightly thinner and concentrated near the A/C pillars with a moody dark center.
-		float vertical_lift = 0.78 + 0.22 * win_h;
-		// Very subtle top-edge sky catch along the upper windshield header.
-		float header_catch = smoothstep(0.84, 1.0, win_h) * 0.18;
-		tone = clamp(pow(flank_band, 1.35) * vertical_lift + header_catch, 0.0, 1.0);
+		tone = clamp(down_grad * 0.52 + pow(flank_band, 1.5) * (0.20 + 0.30 * down_grad), 0.0, 0.82);
 	}
 
-	// Crisp stepped PS1 tonal bands (no harsh screen-space polka dots).
+	// Subtle PS1 stepped tonal bands blended with continuous tone for a smoother downward fade.
+	vec2 psx_xy = frag_xy * max(psx_snap_resolution, vec2(160.0, 120.0)) / max(viewport_size, vec2(1.0));
+	float d_pat = psx_dither_4x4_sample(psx_xy, 1.0);
 	float steps = max(glass_step_count - 1.0, 2.0);
-	float q_tone = floor(clamp(tone, 0.0, 1.0) * steps + 0.5) / steps;
+	float tone_dithered = clamp(tone + (d_pat - 0.5) * (glass_dither_strength / steps), 0.0, 1.0);
+	float q_step = floor(tone_dithered * steps + 0.5) / steps;
+	float q_tone = mix(tone, q_step, 0.65);
 
 	// Map stepped bands through uniform muted dark slate-blue palette.
 	vec3 glass_col;
@@ -133,8 +134,6 @@ vec4 psx_eval_stylized_glass(
 	glass_col = mix(orig_albedo, glass_col, glass_tint_override);
 
 	// Authentic PS1 RGB555 color quantization with ultra-subtle dither.
-	vec2 psx_xy = frag_xy * max(psx_snap_resolution, vec2(160.0, 120.0)) / max(viewport_size, vec2(1.0));
-	float d_pat = psx_dither_4x4_sample(psx_xy, 1.0);
 	glass_col = psx_quantize_rgb_bits_pattern(glass_col, d_pat, 5, glass_dither_strength);
 
 	// Modulate gently by scene daylight/ambient.
