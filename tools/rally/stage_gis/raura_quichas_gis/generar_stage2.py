@@ -281,13 +281,22 @@ def main(stage=None):
             j += 1
         span = distances[j + 1] - distances[j]
         samples.append(source[j].lerp(source[j + 1], (pk - distances[j]) / span))
-    reference_elevations = smooth([p.z for p in samples], 20)
-    elevations = smooth(smooth(reference_elevations, 35), 18)
-    # Fade back to the already established endpoint elevations over 80 m.
-    for end, direction in ((0, 1), (-1, -1)):
-        correction = reference_elevations[end] - elevations[end]
-        for i in range(40):
-            elevations[end + direction * i] += correction * (1 - i / 40) ** 2
+    gravel_profile = stage.get("gravel_profile") if stage else None
+    use_solved_z = (
+        bool(data.get("solved_axis_z"))
+        and len(data["solved_axis_z"]) == len(samples)
+        and bool(gravel_profile and gravel_profile.config.get("grade_solver"))
+    )
+    if use_solved_z:
+        elevations = [float(z) for z in data["solved_axis_z"]]
+    else:
+        reference_elevations = smooth([p.z for p in samples], 20)
+        elevations = smooth(smooth(reference_elevations, 35), 18)
+        # Fade back to the already established endpoint elevations over 80 m.
+        for end, direction in ((0, 1), (-1, -1)):
+            correction = reference_elevations[end] - elevations[end]
+            for i in range(40):
+                elevations[end + direction * i] += correction * (1 - i / 40) ** 2
     # Separate adjacent arms of the switchbacks while retaining the approved
     # endpoints. Smooth the adjustment along the axis to avoid sharp jogs.
     axis = [Vector((x, y, z)) for x, y, z in zip(
@@ -328,11 +337,11 @@ def main(stage=None):
             axis[i].y += dy[i]
     max_grade = 0.22
     max_grade_adjustment = limit_grade(axis, max_grade)
-    rounded = smooth([p.z for p in axis], 10, pin_ends=True)
-    for p, z in zip(axis, rounded):
-        p.z = z
-    limit_grade(axis, max_grade)
-    gravel_profile = stage.get("gravel_profile") if stage else None
+    if not use_solved_z:
+        rounded = smooth([p.z for p in axis], 10, pin_ends=True)
+        for p, z in zip(axis, rounded):
+            p.z = z
+        limit_grade(axis, max_grade)
     if gravel_profile:
         gravel_profile.apply_grade(axis, gate_indices, max_grade)
     origin = axis[0].copy()
@@ -524,7 +533,11 @@ def main(stage=None):
         return obj, faces
 
     if relief_enabled:
-        rows = detail.bank_sections(rows, stations)
+        banked = (
+            gravel_profile.apply_banking(rows, stations, gate_indices, ground_fn=ground)
+            if gravel_profile else None
+        )
+        rows = banked if banked is not None else detail.bank_sections(rows, stations)
     road_sections = []
     for row in rows:
         left, center, right = (Vector(row[i]) for i in (2, 3, 4))
@@ -954,6 +967,14 @@ def main(stage=None):
             side_room_m=30, barrier=barrier_metrics)
         if gravel_profile:
             manifest["source"]["gravel_profile"] = gravel_profile.path.name
+            if gravel_profile.banking_plan is not None:
+                manifest["source"]["banking_v2"] = {
+                    "max_bank_pct": round(max(abs(b) for b in gravel_profile.banking_plan["target_bank"]) * 100.0, 2),
+                    "max_roll_rate_pct_per_m": round(max(gravel_profile.banking_plan["roll_rate"]) * 100.0, 3),
+                    "drainage_warnings": len(gravel_profile.banking_plan["warnings"]),
+                }
+            if gravel_profile.resolved_vertical_features:
+                manifest["source"]["vertical_features"] = gravel_profile.resolved_vertical_features
         if stage.get("asphalt"):
             manifest["source"]["surface_texture_pack"] = "asfalto_estepa"
             manifest["source"]["guardrails"] = guardrail_metrics
@@ -1036,7 +1057,9 @@ def main(stage=None):
         row = [Vector(p) for p in rows[i + 6]]
         if relief_enabled:
             refined = road_sections[road_originals[i + 6]]
-            surface_probes.append([godot(refined[k]) for k in (12, 4, 20)] +
+            mid_col = detail.ROAD_COLUMNS // 2
+            edge_inset = detail.ROAD_COLUMNS // 5
+            surface_probes.append([godot(refined[k]) for k in (mid_col, edge_inset, detail.ROAD_COLUMNS - edge_inset)] +
                                   [godot(row[1].lerp(row[2], 0.5)), godot(row[4].lerp(row[5], 0.5))])
         else:
             surface_probes.append([

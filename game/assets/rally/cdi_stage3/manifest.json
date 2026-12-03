@@ -11,7 +11,7 @@
     ],
     "maximum_design_grade": 0.22,
     "terrain_blend_radius_m": 36.0,
-    "max_grade_adjustment_m": 0.0,
+    "max_grade_adjustment_m": 0.05647468566894531,
     "source_pk_m": [
       0,
       6353.218
@@ -34,67 +34,134 @@
       "open_steep_slope_m": 1722.66
     },
     "gravel_profile": "perfil_asfalto_ss03.json",
+    "banking_v2": {
+      "max_bank_pct": 8.46,
+      "max_roll_rate_pct_per_m": 0.424,
+      "drainage_warnings": 0
+    },
+    "vertical_features": [
+      {
+        "type": "crest",
+        "range_m": [
+          695.0,
+          745.0
+        ],
+        "height_m": 0.6369,
+        "skew": 0.1,
+        "max_delta_grade": 0.065,
+        "note": "Cresta firme en recta rapida inicial"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          2330.0,
+          2370.0
+        ],
+        "height_m": 0.8749,
+        "skew": 0.08,
+        "max_delta_grade": 0.085,
+        "note": "Salto franco en recta de 758 m (350+ m libres en ida y reversa SS06)"
+      },
+      {
+        "type": "compression",
+        "range_m": [
+          3245.0,
+          3300.0
+        ],
+        "height_m": -0.7312,
+        "skew": 0.12,
+        "max_delta_grade": 0.065,
+        "note": "Compresion firme en vaguada de asfalto"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          4120.0,
+          4160.0
+        ],
+        "height_m": 0.8842,
+        "skew": 0.08,
+        "max_delta_grade": 0.085,
+        "note": "Salto franco en recta larga (800+ m libres en ida y reversa SS06)"
+      },
+      {
+        "type": "crest",
+        "range_m": [
+          5680.0,
+          5728.0
+        ],
+        "height_m": 0.6136,
+        "skew": 0.1,
+        "max_delta_grade": 0.065,
+        "note": "Cresta rapida en tramo final de asfalto"
+      }
+    ],
     "guardrails": {
       "runs": [
         {
           "side": "right",
-          "start_m": 2136.69,
-          "length_m": 678.3
+          "start_m": 2137.59,
+          "length_m": 678.41
         },
         {
           "side": "right",
-          "start_m": 2873.02,
-          "length_m": 22.04
+          "start_m": 2962.25,
+          "length_m": 173.82
         },
         {
           "side": "right",
-          "start_m": 2967.2,
-          "length_m": 167.83
+          "start_m": 3217.85,
+          "length_m": 1928.49
         },
         {
           "side": "right",
-          "start_m": 3216.81,
-          "length_m": 1931.84
+          "start_m": 5408.24,
+          "length_m": 206.28
         },
         {
           "side": "right",
-          "start_m": 5398.51,
-          "length_m": 202.24
+          "start_m": 5622.52,
+          "length_m": 84.01
         },
         {
           "side": "right",
-          "start_m": 5624.75,
-          "length_m": 84.03
+          "start_m": 5746.61,
+          "length_m": 58.11
         },
         {
           "side": "right",
-          "start_m": 5744.82,
-          "length_m": 54.08
+          "start_m": 5956.86,
+          "length_m": 20.03
         },
         {
           "side": "right",
-          "start_m": 6259.27,
-          "length_m": 103.32
+          "start_m": 6137.06,
+          "length_m": 22.0
+        },
+        {
+          "side": "right",
+          "start_m": 6267.16,
+          "length_m": 93.35
         }
       ],
-      "length_m": 3243.68
+      "length_m": 3264.5
     },
-    "blend_sha256": "ba078490414d6da7e84ab30f6420421167bcb51c6fa92ebf8d67f20cb08ac2e7"
+    "blend_sha256": "c986e1d0b1a512902272214249f8654a36a2f9fe0abeb983df1daff1a6941217"
   },
   "visual": {
     "path": "cdi_stage3_visual.glb",
-    "sha256": "c9135767d8b99f3264bbd8558429f14b48775081c4d75a6ed87dc585849217ca",
-    "size_bytes": 16709896
+    "sha256": "01c615f42534b39937561e33b2475af9db7478018ce812bc24413535ba9ec54b",
+    "size_bytes": 16709964
   },
   "collision": {
     "path": "cdi_stage3_collision.glb",
-    "sha256": "3acce90a16e17b7dc8203662d0ba5a49c3cdcf3642d7ebe46ff4c1666a6183f4",
-    "size_bytes": 17893176
+    "sha256": "aa151b71c980eb043f76f209522291a02bc1493cc4ed3bd84a0a6f03359f88a5",
+    "size_bytes": 20344744
   },
   "start_pose": {
     "ground_godot": [
       47.0674934387207,
-      0.798376739025116,
+      2.2010300159454346,
       -15.96403980255127
     ],
     "heading_radians": -1.5832863664820582
@@ -111,6 +178,6 @@
     "index": "sectores/index.json",
     "cell_m": 192,
     "sector_count": 64,
-    "detail_triangles": 982835
+    "detail_triangles": 1116849
   }
 }

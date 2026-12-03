@@ -1,10 +1,187 @@
 {
+  "schema_version": 2,
   "seed": 20261129,
   "reference_seed": 20261117,
   "maximum_pits_per_100m": 15,
-  "grade": [
-    {"range_m": [902, 957], "height_m": -0.16, "skew": 0.18},
-    {"range_m": [4175, 4225], "height_m": 0.18}
+  "grade_solver": {
+    "mode": "variable_weight_spline",
+    "base_smoothness": 22000.0,
+    "terrain_feature_preservation": 0.40,
+    "max_grade": 0.22
+  },
+  "banking": {
+    "crown_pct": 2.5,
+    "max_auto_pct": 6.5,
+    "max_abs_pct": 8.5,
+    "curvature_gain": 1.35,
+    "terrain_camber_weight": 0.08,
+    "terrain_camber_cap_pct": 2.5,
+    "max_roll_rate_pct_per_m": 0.45,
+    "smooth_window_m": 14.0,
+    "crown_fillet_m": 0.75,
+    "zones": [
+      {
+        "range_m": [488, 530],
+        "mode": "off_camber",
+        "target_pct": 2.8,
+        "fade_m": 16.0,
+        "note": "Derecha sobre ladera +40% con caida exterior"
+      },
+      {
+        "range_m": [602, 672],
+        "mode": "boost",
+        "target_pct": 1.8,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Horquilla izquierda apoyada"
+      },
+      {
+        "range_m": [840, 885],
+        "mode": "off_camber",
+        "target_pct": 2.8,
+        "fade_m": 16.0,
+        "note": "Izquierda con ladera cayendo al exterior (-48%)"
+      },
+      {
+        "range_m": [1368, 1424],
+        "mode": "boost",
+        "target_pct": 1.8,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Horquilla derecha apoyada"
+      },
+      {
+        "range_m": [1708, 1752],
+        "mode": "off_camber",
+        "target_pct": 2.6,
+        "fade_m": 16.0,
+        "note": "Derecha tecnica en contraperalte natural"
+      },
+      {
+        "range_m": [2048, 2096],
+        "mode": "off_camber",
+        "target_pct": 2.8,
+        "fade_m": 16.0,
+        "note": "Derecha sobre corte +44% con caida al exterior"
+      },
+      {
+        "range_m": [2188, 2255],
+        "mode": "boost",
+        "target_pct": 1.8,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Horquilla izquierda en quebrada"
+      },
+      {
+        "range_m": [2324, 2372],
+        "mode": "off_camber",
+        "target_pct": 2.5,
+        "fade_m": 16.0,
+        "note": "Izquierda abierta en contraperalte"
+      },
+      {
+        "range_m": [2422, 2484],
+        "mode": "boost",
+        "target_pct": 1.6,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Horquilla derecha con apoyo firme"
+      },
+      {
+        "range_m": [2944, 3008],
+        "mode": "boost",
+        "target_pct": 1.6,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Horquilla izquierda enlazada con apoyo"
+      },
+      {
+        "range_m": [3932, 3972],
+        "mode": "off_camber",
+        "target_pct": 2.8,
+        "fade_m": 16.0,
+        "note": "Derecha en ladera +49% con contraperalte"
+      }
+    ]
+  },
+  "grade": [],
+  "vertical_features": [
+    {
+      "type": "compression",
+      "range_m": [902.0, 957.0],
+      "target_compression_g": 0.42,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.14,
+      "note": "Compresion firme en vaguada inicial"
+    },
+    {
+      "type": "jump_brow",
+      "range_m": [1210.0, 1250.0],
+      "target_unload_g": 0.94,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.10,
+      "max_delta_grade": 0.085,
+      "note": "Salto franco centrado en recta rapida (120+ m libres en ida y reversa SS07)"
+    },
+    {
+      "type": "crest",
+      "range_m": [1925.0, 1971.0],
+      "target_unload_g": 0.46,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.12,
+      "note": "Cresta firme en recta intermedia"
+    },
+    {
+      "type": "jump_brow",
+      "range_m": [4180.0, 4220.0],
+      "target_unload_g": 0.92,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.10,
+      "max_delta_grade": 0.085,
+      "note": "Salto franco en recta rapida final (135+ m libres en ida y reversa SS07)"
+    },
+    {
+      "type": "crest",
+      "range_m": [4570.0, 4616.0],
+      "target_unload_g": 0.48,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.12,
+      "note": "Cambio de rasante firme hacia meta"
+    }
+  ],
+  "waterbars": [
+    {
+      "station_m": 780.0,
+      "length_m": 1.6,
+      "depth_m": 0.048,
+      "angle_deg": 18.0,
+      "shape": "double_lip",
+      "note": "Baden oblicuo en salida de enlazada"
+    },
+    {
+      "station_m": 1660.0,
+      "length_m": 1.7,
+      "depth_m": 0.050,
+      "angle_deg": -20.0,
+      "shape": "channel",
+      "note": "Escorrentia transversal en quebrada"
+    },
+    {
+      "station_m": 3480.0,
+      "length_m": 1.6,
+      "depth_m": 0.048,
+      "angle_deg": 19.0,
+      "shape": "double_lip",
+      "note": "Baden de drenaje en recta media"
+    },
+    {
+      "station_m": 4490.0,
+      "length_m": 1.7,
+      "depth_m": 0.046,
+      "angle_deg": -16.0,
+      "shape": "channel",
+      "note": "Drenaje transversal en tramo final"
+    }
   ],
   "crown": [{"range_m": [3380, 3550], "bias_m": -0.09}],
   "settlement": [

@@ -316,6 +316,10 @@ class StartWear(RoadRelief):
 
 def densify(rows, stations, relief):
     sections, dense_stations, originals = [], [], []
+    waterbars = getattr(relief, "waterbars", None) or []
+    banking_plan = getattr(relief, "banking_plan", None)
+    roll_rates = banking_plan["roll_rate"] if banking_plan else None
+    n_rows = len(rows)
     for i, (a, b) in enumerate(zip(rows, rows[1:])):
         originals.append(len(sections))
         start, end = stations[i:i + 2]
@@ -326,7 +330,26 @@ def densify(rows, stations, relief):
                           end >= p["start_m"] + relief.start_station for p in relief.corrugations)
         crest_patch = any(start <= p["center_m"] + relief.start_station + p["length_m"]/2 and
                           end >= p["center_m"] + relief.start_station - p["length_m"]/2 for p in relief.crests)
+        near_waterbar = any(
+            start <= bar["station_m"] + bar["length_m"] * 0.75 + 2.0
+            and end >= bar["station_m"] - bar["length_m"] * 0.75 - 2.0
+            for bar in waterbars
+        )
         step = 0.12 if rough_patch or crest_patch or (in_start and near_pit) else 0.30 if in_start else ROAD_STEP_M if near_pit else 0.80
+        if near_waterbar:
+            step = min(step, 0.10)
+        # Refine longitudinally where vertical curvature |z''| is sharp (Rv <= 400 m).
+        if 0 < i < n_rows - 1:
+            ds0 = max(0.5, stations[i] - stations[i - 1])
+            ds1 = max(0.5, stations[i + 1] - stations[i])
+            g0 = (rows[i][3][2] - rows[i - 1][3][2]) / ds0
+            g1 = (rows[i + 1][3][2] - rows[i][3][2]) / ds1
+            kv = abs(g1 - g0) / (0.5 * (ds0 + ds1))
+            if kv >= 0.0025:
+                step = min(step, 0.20)
+        # Refine where transverse roll-rate is active (|de/ds| >= 0.25 %/m).
+        if roll_rates is not None and max(roll_rates[i], roll_rates[i + 1]) >= 0.0025:
+            step = min(step, 0.25)
         count = max(1, math.ceil((end - start) / step))
         for j in range(count):
             t = j / count

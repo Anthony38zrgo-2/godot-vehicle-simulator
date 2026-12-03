@@ -1,11 +1,157 @@
 {
+  "schema_version": 2,
   "seed": 20261128,
   "reference_seed": 20261117,
   "reference_m": [60, 300],
   "maximum_pits_per_100m": 15,
-  "grade": [
-    {"range_m": [352.5, 397.5], "height_m": 0.16},
-    {"range_m": [2975.3, 3030.3], "height_m": -0.18, "skew": 0.21}
+  "grade_solver": {
+    "mode": "variable_weight_spline",
+    "base_smoothness": 22000.0,
+    "terrain_feature_preservation": 0.40,
+    "max_grade": 0.22
+  },
+  "banking": {
+    "crown_pct": 2.5,
+    "max_auto_pct": 6.5,
+    "max_abs_pct": 8.5,
+    "curvature_gain": 1.35,
+    "terrain_camber_weight": 0.08,
+    "terrain_camber_cap_pct": 2.5,
+    "max_roll_rate_pct_per_m": 0.45,
+    "smooth_window_m": 14.0,
+    "crown_fillet_m": 0.75,
+    "zones": [
+      {
+        "range_m": [485, 540],
+        "mode": "off_camber",
+        "target_pct": 2.8,
+        "fade_m": 18.0,
+        "note": "Curva izquierda sobre espolon con ladera cayendo al exterior"
+      },
+      {
+        "range_m": [1188, 1230],
+        "mode": "off_camber",
+        "target_pct": 2.5,
+        "fade_m": 16.0,
+        "note": "Curva derecha con caida de ladera al exterior"
+      },
+      {
+        "range_m": [1362, 1410],
+        "mode": "boost",
+        "target_pct": 1.8,
+        "pivot": "inner_edge",
+        "fade_m": 14.0,
+        "note": "Apoyo firme en izquierda cerrada apoyada en corte"
+      },
+      {
+        "range_m": [1472, 1516],
+        "mode": "off_camber",
+        "target_pct": 3.0,
+        "fade_m": 16.0,
+        "note": "Derecha abierta en ladera +43% con contraperalte natural"
+      },
+      {
+        "range_m": [2412, 2472],
+        "mode": "boost",
+        "target_pct": 1.5,
+        "pivot": "inner_edge",
+        "fade_m": 16.0,
+        "note": "Izquierda cerrada con apoyo andino firme"
+      },
+      {
+        "range_m": [2812, 2895],
+        "mode": "off_camber",
+        "target_pct": 2.4,
+        "fade_m": 20.0,
+        "note": "Derecha rapida con ligera caida exterior"
+      },
+      {
+        "range_m": [3900, 3938],
+        "mode": "off_camber",
+        "target_pct": 2.6,
+        "fade_m": 16.0,
+        "note": "Derecha tecnica antes de izquierda enlazada"
+      },
+      {
+        "range_m": [4455, 4502],
+        "mode": "boost",
+        "target_pct": 1.6,
+        "pivot": "inner_edge",
+        "fade_m": 14.0,
+        "note": "Horquilla izquierda final con buen apoyo"
+      }
+    ]
+  },
+  "grade": [],
+  "vertical_features": [
+    {
+      "type": "crest",
+      "range_m": [350.0, 398.0],
+      "target_unload_g": 0.42,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.16,
+      "note": "Cresta firme de apertura tras tramo inicial"
+    },
+    {
+      "type": "jump_brow",
+      "range_m": [1864.0, 1904.0],
+      "target_unload_g": 0.92,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.18,
+      "max_delta_grade": 0.085,
+      "note": "Rasante de salto franco en recta rapida (150 m de aterrizaje recto)"
+    },
+    {
+      "type": "compression",
+      "range_m": [2972.0, 3032.0],
+      "target_compression_g": 0.42,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.21,
+      "note": "Compresion firme en vaguada"
+    },
+    {
+      "type": "jump_brow",
+      "range_m": [4259.0, 4299.0],
+      "target_unload_g": 0.96,
+      "ref_speed_kmh": 95.0,
+      "skew": 0.16,
+      "max_delta_grade": 0.085,
+      "note": "Rasante de salto franco en recta rapida final (128 m antes de frenada)"
+    }
+  ],
+  "waterbars": [
+    {
+      "station_m": 710.0,
+      "length_m": 1.6,
+      "depth_m": 0.048,
+      "angle_deg": 18.0,
+      "shape": "double_lip",
+      "note": "Baden de drenaje oblicuo tras curva rapida"
+    },
+    {
+      "station_m": 1620.0,
+      "length_m": 1.8,
+      "depth_m": 0.052,
+      "angle_deg": -20.0,
+      "shape": "channel",
+      "note": "Alcantarilla de escorrentia en ladera"
+    },
+    {
+      "station_m": 3115.0,
+      "length_m": 1.7,
+      "depth_m": 0.050,
+      "angle_deg": 22.0,
+      "shape": "double_lip",
+      "note": "Baden oblicuo tras vaguada"
+    },
+    {
+      "station_m": 4630.0,
+      "length_m": 1.6,
+      "depth_m": 0.046,
+      "angle_deg": -16.0,
+      "shape": "channel",
+      "note": "Drenaje transversal en tramo final"
+    }
   ],
   "crown": [{"range_m": [1810, 2080], "bias_m": 0.10}],
   "settlement": [

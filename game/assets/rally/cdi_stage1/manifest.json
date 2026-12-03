@@ -11,7 +11,7 @@
     ],
     "maximum_design_grade": 0.22,
     "terrain_blend_radius_m": 36.0,
-    "max_grade_adjustment_m": 0.7976474761962891,
+    "max_grade_adjustment_m": 0.07070255279541016,
     "source_pk_m": [
       0,
       5156.705
@@ -21,7 +21,7 @@
       5106.705
     ],
     "relief_seed": 20261128,
-    "pothole_count": 141,
+    "pothole_count": 135,
     "maximum_road_depression_m": 0.12,
     "surface_texture_pack": "Raura gravel / Rajuntay PS1",
     "slope_texture": {
@@ -34,22 +34,73 @@
       "open_steep_slope_m": 45.69
     },
     "gravel_profile": "perfil_grava_ss01.json",
-    "blend_sha256": "fdd91458d895050325b3169435a1549c64eb3f679946ae786ad60c34bc190623"
+    "banking_v2": {
+      "max_bank_pct": 8.5,
+      "max_roll_rate_pct_per_m": 0.466,
+      "drainage_warnings": 17
+    },
+    "vertical_features": [
+      {
+        "type": "crest",
+        "range_m": [
+          350.0,
+          398.0
+        ],
+        "height_m": 0.5488,
+        "skew": 0.16,
+        "max_delta_grade": 0.065,
+        "note": "Cresta firme de apertura tras tramo inicial"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          1864.0,
+          1904.0
+        ],
+        "height_m": 0.8274,
+        "skew": 0.18,
+        "max_delta_grade": 0.085,
+        "note": "Rasante de salto franco en recta rapida (150 m de aterrizaje recto)"
+      },
+      {
+        "type": "compression",
+        "range_m": [
+          2972.0,
+          3032.0
+        ],
+        "height_m": -0.8374,
+        "skew": 0.21,
+        "max_delta_grade": 0.065,
+        "note": "Compresion firme en vaguada"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          4259.0,
+          4299.0
+        ],
+        "height_m": 0.8711,
+        "skew": 0.16,
+        "max_delta_grade": 0.085,
+        "note": "Rasante de salto franco en recta rapida final (128 m antes de frenada)"
+      }
+    ],
+    "blend_sha256": "67ac67025c2d55d2e6f5c37c415faa6d46399517c02c48438b1a2813beb6a521"
   },
   "visual": {
     "path": "cdi_stage1_visual.glb",
-    "sha256": "dfa3420bb409bf0763d052f9ab1f381a62546025242140b57a4cc2c59a8126e5",
-    "size_bytes": 15737940
+    "sha256": "efe6631d49e0c600f440fd5709839f5ef3ae86a4b4369a286bc79c40f087d165",
+    "size_bytes": 15738124
   },
   "collision": {
     "path": "cdi_stage1_collision.glb",
-    "sha256": "67cd8730ccb819a5b2514fae1efba19940202cb07a7a0ae7b78f69d6f929e529",
-    "size_bytes": 18286432
+    "sha256": "367692def4b4889ac798acba43012a9734f5b9e9f8c26100ead0261a9565d051",
+    "size_bytes": 20845432
   },
   "start_pose": {
     "ground_godot": [
       -16.074506759643555,
-      3.1378066539764404,
+      4.610320091247559,
       45.90847396850586
     ],
     "heading_radians": -3.096350592097617
@@ -66,6 +117,6 @@
     "index": "sectores/index.json",
     "cell_m": 192,
     "sector_count": 50,
-    "detail_triangles": 1000728
+    "detail_triangles": 1140620
   }
 }

@@ -11,7 +11,7 @@
     ],
     "maximum_design_grade": 0.22,
     "terrain_blend_radius_m": 36.0,
-    "max_grade_adjustment_m": 0.0,
+    "max_grade_adjustment_m": 0.19082260131835938,
     "source_pk_m": [
       0,
       6351.735
@@ -34,64 +34,131 @@
       "open_steep_slope_m": 226.48
     },
     "gravel_profile": "perfil_asfalto_ss04.json",
+    "banking_v2": {
+      "max_bank_pct": 8.17,
+      "max_roll_rate_pct_per_m": 0.441,
+      "drainage_warnings": 0
+    },
+    "vertical_features": [
+      {
+        "type": "crest",
+        "range_m": [
+          695.0,
+          745.0
+        ],
+        "height_m": 0.6079,
+        "skew": 0.1,
+        "max_delta_grade": 0.065,
+        "note": "Cresta firme en aproximacion asfaltada"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          930.0,
+          970.0
+        ],
+        "height_m": 0.8749,
+        "skew": 0.08,
+        "max_delta_grade": 0.085,
+        "note": "Salto franco en recta de asfalto (145+ m libres en ida y reversa SS05)"
+      },
+      {
+        "type": "compression",
+        "range_m": [
+          1355.0,
+          1405.0
+        ],
+        "height_m": -0.6079,
+        "skew": 0.1,
+        "max_delta_grade": 0.065,
+        "note": "Compresion firme en recta intermedia de asfalto"
+      },
+      {
+        "type": "crest",
+        "range_m": [
+          4285.0,
+          4335.0
+        ],
+        "height_m": 0.6658,
+        "skew": 0.1,
+        "max_delta_grade": 0.065,
+        "note": "Cambio de rasante firme sobre nieve compactada"
+      },
+      {
+        "type": "jump_brow",
+        "range_m": [
+          5730.0,
+          5770.0
+        ],
+        "height_m": 0.8749,
+        "skew": 0.08,
+        "max_delta_grade": 0.085,
+        "note": "Salto franco en recta final de nieve (395+ m libres en ida y reversa SS05)"
+      }
+    ],
     "guardrails": {
       "runs": [
         {
           "side": "left",
-          "start_m": 1392.54,
-          "length_m": 74.07
+          "start_m": 1403.86,
+          "length_m": 86.17
         },
         {
           "side": "left",
-          "start_m": 1610.24,
-          "length_m": 106.45
+          "start_m": 1619.82,
+          "length_m": 106.85
         },
         {
           "side": "left",
-          "start_m": 1910.64,
-          "length_m": 84.13
+          "start_m": 1906.74,
+          "length_m": 96.15
         },
         {
           "side": "left",
-          "start_m": 2110.18,
-          "length_m": 75.69
-        },
-        {
-          "side": "left",
-          "start_m": 2193.85,
-          "length_m": 31.97
+          "start_m": 2112.29,
+          "length_m": 55.74
         },
         {
           "side": "right",
-          "start_m": 1036.58,
-          "length_m": 158.11
+          "start_m": 796.77,
+          "length_m": 25.94
         },
         {
           "side": "right",
-          "start_m": 4991.59,
-          "length_m": 366.06
+          "start_m": 948.85,
+          "length_m": 24.02
+        },
+        {
+          "side": "right",
+          "start_m": 1036.89,
+          "length_m": 110.02
+        },
+        {
+          "side": "right",
+          "start_m": 5009.05,
+          "length_m": 354.28
         }
       ],
-      "length_m": 896.48
+      "length_m": 859.17
     },
-    "snow_road_station_m": 3162.036013468621,
-    "snow_start_m_from_start": 3100.0234860825003,
-    "blend_sha256": "8d2875d80e33567d0cd49a9a9e9e24a99fdd19aeb6b35457eaae75d4b8f6887e"
+    "snow_road_station_m": 3163.9173227388987,
+    "snow_start_m_from_start": 3101.912547366671,
+    "blend_sha256": "ad0feaaa1815d7a2311473e48547485fe92459703f60ac9bc24aedbec3843be2"
   },
   "visual": {
     "path": "cdi_stage4_visual.glb",
-    "sha256": "f75c9b304d675ad9a97663a8a3691bcb6f837a6b95c16b7780eda19e05f2f6c2",
-    "size_bytes": 14583436
+    "sha256": "cac4b5ef69e12bbf8d5940fe9db670a554b1d7a74d6ac5330ba03479e80d5d70",
+    "size_bytes": 14583600
   },
   "collision": {
     "path": "cdi_stage4_collision.glb",
-    "sha256": "2f964e8be3e1b57dc3dd02b3e3a760fad87de9d759f3628b3799fa43145984f5",
-    "size_bytes": 17829228
+    "sha256": "ab809aa474f434447eea1dcde1c500244aab7c9d0e6ec18ed68d3c0a9d1579ea",
+    "size_bytes": 21736908
   },
   "start_pose": {
     "ground_godot": [
       19.257549285888672,
-      0.8862360119819641,
+      0.4329499900341034,
       -46.14264678955078
     ],
     "heading_radians": -0.3933442853289693
@@ -108,6 +175,6 @@
     "index": "sectores/index.json",
     "cell_m": 192,
     "sector_count": 47,
-    "detail_triangles": 978099
+    "detail_triangles": 1191731
   }
 }

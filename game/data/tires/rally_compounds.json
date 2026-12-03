@@ -858,15 +858,15 @@
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.97,
+            "friction": 0.969,
             "stiffness": 0.9,
             "rolling_resistance": 2.15,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.04
           },
           "Road": {
-            "friction": 1.05,
-            "stiffness": 3.2,
+            "friction": 1.078,
+            "stiffness": 1.5,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
@@ -897,15 +897,15 @@
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.97,
+            "friction": 0.969,
             "stiffness": 0.9,
             "rolling_resistance": 2.15,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.04
           },
           "Road": {
-            "friction": 1.05,
-            "stiffness": 3.2,
+            "friction": 1.078,
+            "stiffness": 1.5,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0

@@ -101,9 +101,74 @@ def prepare(source, extend_valley=False):
     (OUT / "desgaste.json").write_text(json.dumps(wear), encoding="utf-8")
 
 
+def solve_grade():
+    """Pre-solve variable-weight longitudinal elevations into scene_input.json using SciPy."""
+    from bisect import bisect_left
+    sys.path[:0] = [str(BASE)]
+    from geometria_vial import solve_variable_weight_grade
+
+    surface_profile = "grava" if STAGE_NUMBER <= 2 else "asfalto"
+    profile_path = BASE / f"perfil_{surface_profile}_{STAGE_ID.lower()}.json"
+    profile_cfg = json.loads(profile_path.read_text(encoding="utf-8"))
+    solver_cfg = profile_cfg.get("grade_solver")
+    scene_path = OUT / "scene_input.json"
+    data = json.loads(scene_path.read_text(encoding="utf-8"))
+    if not solver_cfg:
+        if "solved_axis_z" in data:
+            del data["solved_axis_z"]
+            scene_path.write_text(json.dumps(data), encoding="utf-8")
+        print(f"GRADE_SOLVER {TRACK}: disabled in {profile_path.name}")
+        return
+
+    route = data["route"]
+    distances = [0.0]
+    for a, b in zip(route, route[1:]):
+        distances.append(distances[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    sample_pks = [min(distances[-1], 2.0 * i) for i in range(math.ceil(distances[-1] / 2.0) + 1)]
+    source_pks = data["source_pks"]
+    gate_indices = []
+    for gate_pk in data["timing_pks"]:
+        k = bisect_left(source_pks, gate_pk)
+        weight = (gate_pk - source_pks[k - 1]) / (source_pks[k] - source_pks[k - 1])
+        gate_distance = distances[k - 1] + weight * (distances[k] - distances[k - 1])
+        index = min(range(1, len(sample_pks) - 1), key=lambda i: abs(sample_pks[i] - gate_distance))
+        sample_pks[index] = gate_distance
+        gate_indices.append(index)
+
+    samples = []
+    j = 0
+    for pk in sample_pks:
+        while distances[j + 1] < pk:
+            j += 1
+        span = distances[j + 1] - distances[j]
+        t = (pk - distances[j]) / span if span > 0 else 0.0
+        a, b = route[j], route[j + 1]
+        samples.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t))
+
+    preserve = list(solver_cfg.get("preserve_ranges", []))
+    for feat in profile_cfg.get("vertical_features", []):
+        preserve.append(feat["range_m"])
+    solved_z = solve_variable_weight_grade(
+        [(x, y) for x, y, _ in samples],
+        [z for _, _, z in samples],
+        max_grade=float(solver_cfg.get("max_grade", 0.22)),
+        base_smoothness=float(solver_cfg.get("base_smoothness", 8500.0)),
+        terrain_feature_preservation=float(solver_cfg.get("terrain_feature_preservation", 0.65)),
+        preserve_ranges=preserve,
+        gate_indices=tuple(gate_indices),
+    )
+    data["solved_axis_z"] = [round(z, 5) for z in solved_z]
+    scene_path.write_text(json.dumps(data), encoding="utf-8")
+    max_delta = max(abs(a - b) for a, (_, _, b) in zip(solved_z, samples))
+    print(f"GRADE_SOLVER {TRACK}: samples={len(solved_z)} max_delta_m={max_delta:.3f}")
+
+
 if __name__ == "__main__":
     if "--prepare" in sys.argv:
         prepare(Path(sys.argv[sys.argv.index("--prepare") + 1]), "--extend-valley" in sys.argv)
+        solve_grade()
+    elif "--solve-grade" in sys.argv:
+        solve_grade()
     else:
         sys.path[:0] = [str(BASE), str(RAURA)]
         from generar_stage2 import main
