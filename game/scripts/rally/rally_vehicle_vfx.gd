@@ -1007,22 +1007,27 @@ func make_moving_steam() -> GPUParticles3D:
 	var emitter := GPUParticles3D.new()
 	emitter.name = "MovingRadiatorSteam"
 	emitter.emitting = false
-	emitter.amount = 20
-	emitter.lifetime = 0.85
+	emitter.amount = 26
+	emitter.lifetime = 0.55
 	emitter.one_shot = false
 	emitter.explosiveness = 0.0
-	emitter.local_coords = false
-	emitter.visibility_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 12, 16))
+	# En espacio local del vehículo para que la base del humo quede anclada al
+	# origen del capó/radiador sin quedarse atrás decenas de metros en velocidad;
+	# la sensación de movimiento y flujo de aire se inyecta con el viento relativo.
+	emitter.local_coords = true
+	emitter.visibility_aabb = AABB(Vector3(-4, -2, -4), Vector3(8, 6, 8))
 	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process.emission_box_extents = Vector3(0.25, 0.10, 0.05)
+	process.emission_box_extents = Vector3(0.22, 0.08, 0.05)
 	process.direction = Vector3.UP
-	process.spread = 30.0
-	process.initial_velocity_min = 0.8
-	process.initial_velocity_max = 1.8
-	process.gravity = Vector3(0, 0.6, 0)
+	process.spread = 24.0
+	process.initial_velocity_min = 0.7
+	process.initial_velocity_max = 1.4
+	process.damping_min = 0.3
+	process.damping_max = 0.7
+	process.gravity = Vector3(0, 0.7, 0)
 	process.scale_min = 0.25
 	process.scale_max = 0.85
 	process.angle_min = -180.0
@@ -1081,7 +1086,6 @@ func update_radiator_steam(delta: float) -> void:
 	var local_pos_arr: Array = steam_cfg.get("local_position", [0.0, 0.48, -1.76])
 	var local_pos := Vector3(float(local_pos_arr[0]), float(local_pos_arr[1]), float(local_pos_arr[2]))
 
-	var outlet := vehicle.global_transform * local_pos
 	var engine_failed := float(thermal_snap.get("engine_damage", 0.0)) >= 1.0
 	var speed := vehicle.linear_velocity.length()
 	radiator_steam.hide()
@@ -1114,14 +1118,20 @@ func update_radiator_steam(delta: float) -> void:
 	current_steam_strength = lerpf(current_steam_strength, target_strength, clampf(delta * 4.0, 0.0, 1.0))
 
 	var strength := clampf(current_steam_strength, 0.0, 1.0)
-	var stream_blend := clampf(speed / 18.0, 0.0, 0.85)
-	var travel_back := -vehicle.linear_velocity.slide(Vector3.UP).normalized()
-	var stream_dir := (Vector3.UP * (1.0 - stream_blend * 0.6) + travel_back * (stream_blend * 1.2)).normalized()
-	moving_steam.global_transform = Transform3D(Basis.IDENTITY, outlet)
+	var stream_blend := clampf(speed / 22.0, 0.0, 1.0)
+	var inv_basis := vehicle.global_transform.basis.inverse()
+	var local_up := (inv_basis * Vector3.UP).normalized()
+	var local_air := -(inv_basis * vehicle.linear_velocity)
+	var air_dir := local_air.normalized() if local_air.length_squared() > 0.01 else Vector3.BACK
+	var stream_dir := (local_up * lerpf(1.0, 0.28, stream_blend) + air_dir * (stream_blend * 1.15)).normalized()
+	moving_steam.transform = Transform3D(Basis.IDENTITY, local_pos)
 	var process := moving_steam.process_material as ParticleProcessMaterial
 	process.direction = stream_dir
-	process.initial_velocity_min = lerpf(0.8, 2.5, stream_blend)
-	process.initial_velocity_max = lerpf(1.8, 5.0, stream_blend)
+	process.initial_velocity_min = lerpf(0.7, 2.2, stream_blend)
+	process.initial_velocity_max = lerpf(1.4, 3.8, stream_blend)
+	process.damping_min = lerpf(0.2, 1.2, stream_blend)
+	process.damping_max = lerpf(0.5, 2.2, stream_blend)
+	process.gravity = local_up * lerpf(0.7, 0.35, stream_blend) + air_dir * lerpf(0.0, 1.2, stream_blend)
 	moving_steam.amount_ratio = strength
 	moving_steam.emitting = strength > 0.03
 
