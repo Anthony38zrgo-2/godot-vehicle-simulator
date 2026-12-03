@@ -54,6 +54,7 @@ var last_barrier_hits: Array = [[], [], [], []]
 const SIDEWALL_AXIAL_MIN := 0.70
 const TREAD_AXIAL_MAX := 0.45
 const TREAD_UP_MIN := 0.25
+const SUPPORT_WORLD_UP_MIN := 0.15
 # Paso 3.3: sensibilidad de carga en lugar de tope duro de agarre.
 # La ley mu_eff = mu0*(fz/fz_nom)^(-k) vive en TireModel.load_adjusted_mu()
 # (k 0.10-0.20). Aquí solo queda el tope de recuperación de baja confianza.
@@ -851,7 +852,11 @@ static func classify_tire_contact(contact_normal: Vector3, wheel_spin_axis: Vect
 	var u := (chassis_up as Vector3).normalized()
 	var axial := absf(n.dot(s))
 	var is_sidewall := axial > SIDEWALL_AXIAL_MIN
-	var is_tread := axial < TREAD_AXIAL_MAX and n.dot(u) > TREAD_UP_MIN
+	var is_tread := (
+		axial < TREAD_AXIAL_MAX
+		and n.dot(u) > TREAD_UP_MIN
+		and n.dot(Vector3.UP) > SUPPORT_WORLD_UP_MIN
+	)
 	return {"axial": axial, "is_sidewall": is_sidewall, "is_tread": is_tread}
 
 
@@ -955,6 +960,8 @@ static func select_shapecast_support(cast: ShapeCast3D, chassis_up: Vector3) -> 
 		if _is_road_sign(cast.get_collider(collision_index)):
 			continue
 		var normal := (cast.get_collision_normal(collision_index) as Vector3).normalized()
+		if normal.dot(Vector3.UP) <= SUPPORT_WORLD_UP_MIN:
+			continue
 		var alignment := normal.dot(chassis_up)
 		if alignment > best_alignment:
 			best_alignment = alignment
@@ -1285,6 +1292,7 @@ func _query_shapecast_contact(
 	bump: float,
 	travel: float,
 	steer: float,
+	space_state: PhysicsDirectSpaceState3D = null,
 ) -> Dictionary:
 	var cast := wheel_contact_casts[index]
 	# Wheel camber rotates around +Z (Vector3.BACK) in axle space to match WheelVisual tilt.
@@ -1295,17 +1303,11 @@ func _query_shapecast_contact(
 	cast.collision_mask = body.collision_mask
 	var permanents: Array[RID] = [body.get_rid()]
 	# Paso 2.2 Jolt fix: separar solapamiento inicial del barrido normal.
-	# 1) Comprobar primero en el origen con intersect_shape. 2) Si hay
-	# solapamiento, el barrido se hace desde posición elevada (origin+up*lift)
-	# o se recupera punto/normal con get_rest_info. 3) position, normal,
-	# collider y distance provienen del MISMO candidato (nunca fracción
-	# global + normal de otro obstáculo: lo garantiza shapecast_coherent_result).
-	var _need_elevated := false
-	# Nota: sin PhysicsDirectSpaceState aquí (llamado desde step con state),
-	# la separación se hace por heurística safe_fraction + proyección (ver
-	# _shapecast_is_initial_overlap) + barrido elevado con extremo inferior
-	# invariante. La firma exacta cast_motion/intersect/get_rest_info se
-	# diagnostica en _debug_overlap_signature() (Paso 0.1).
+	# 1) Barrido normal desde origen. 2) Si queda sin apoyo, verificar con
+	# intersect_shape (check_initial_overlap) si realmente nace solapado o si
+	# la rueda está en el aire. 3) Nunca ejecutar barridos elevados si el chasis
+	# está invertido (chassis_up.y <= 0): elevar +UP local hundiría el cast bajo
+	# el terreno y podría enganchar caras traseras (backface_collision).
 	var best := _sweep_shapecast_with_elevation(
 		cast, body_transform, orientation, wheel_positions_local[index],
 		chassis_up, wheel_radii[index], bump, travel, 0.0, permanents,
@@ -1318,6 +1320,24 @@ func _query_shapecast_contact(
 	if best_has_support and not best_overlap:
 		contact_query_count += total_sweeps
 		return best
+	# Guardia de orientación en vuelco: con el chasis invertido no tiene sentido
+	# elevar el barrido en +UP local (apunta hacia abajo en el mundo).
+	if chassis_up.dot(Vector3.UP) <= 0.0:
+		contact_query_count += total_sweeps
+		return best
+	# Distinguir rueda en el aire de solapamiento inicial real en el origen.
+	if not best_has_support and space_state != null:
+		var overlap_check := check_initial_overlap(
+			space_state,
+			cast.shape,
+			cast.global_transform,
+			SHAPECAST_CYLINDER_MARGIN,
+			cast.collision_mask,
+			permanents,
+		)
+		if not bool(overlap_check.get("overlap", false)):
+			contact_query_count += total_sweeps
+			return best
 	# Recuperación por barrido elevado (P0): si el cilindro comienza en o bajo
 	# el terreno (safe_fraction <= 0.001, solapamiento Jolt con safe ≈ 1.0 o
 	# vacío en malla ConcavePolygonShape3D), elevamos el origen manteniendo
@@ -1393,7 +1413,11 @@ func _query_tandem_contact(
 			query.exclude = [body.get_rid(), sample.rid]
 			sample = state.get_space_state().intersect_ray(query)
 			contact_query_count += 1
-		if not sample.is_empty() and (_is_road_sign(sample.collider) or (sample.normal as Vector3).dot(up) <= 0.25):
+		if not sample.is_empty() and (
+			_is_road_sign(sample.collider)
+			or (sample.normal as Vector3).dot(up) <= 0.25
+			or (sample.normal as Vector3).dot(Vector3.UP) <= SUPPORT_WORLD_UP_MIN
+		):
 			sample = {}
 		hits.append(sample)
 	var rear := hits[0]
@@ -1462,7 +1486,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			# Coherencia H2: barrido cilíndrico del MISMO apoyo (aislado si
 			# hay varios). Sin llamada a get_collision_safe_fraction(i):
 			# no existe en Godot 4.7.1.
-			hit = _query_shapecast_contact(body, i, state.transform, chassis_up, bump, travel, steer)
+			hit = _query_shapecast_contact(
+				body, i, state.transform, chassis_up, bump, travel, steer, state.get_space_state(),
+			)
 			ray_distance = float(hit.get("distance", 0.0))
 		if hit.is_empty() or not hit.has("position"):
 			# Rama sin impacto (§1 + Paso 2.3): sin apoyo de suelo (vacío o
