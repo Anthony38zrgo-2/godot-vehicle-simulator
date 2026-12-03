@@ -253,21 +253,27 @@ func reset_for_stage(domains: Dictionary) -> void:
 	water_cooling_conductance_w_k = 0.0
 	oil_cooling_conductance_w_k = 0.0
 	cooling_drag_force_n = 0.0
-	var brake_target := (float(brake_thermal_config.get("optimal_min_temperature_c", 150.0)) + float(brake_thermal_config.get("optimal_max_temperature_c", 450.0))) * 0.5
-	# Los discos también nacen del ambiente: en frío salen bajos y hay que
-	# meterlos en ventana frenando; en caliente se conserva el precalentado.
+	var brake_opt_min := float(brake_thermal_config.get("optimal_min_temperature_c", 150.0))
+	var brake_start_ratio := clampf(float(brake_thermal_config.get("stage_start_ratio", 0.7)), 0.0, 1.0)
+	var brake_target := brake_opt_min * brake_start_ratio
+	# Los discos nacen ligeramente fríos (por debajo del mínimo óptimo) y en
+	# clima frío bajan aún más hacia el ambiente; hay que meterlos en ventana frenando.
 	brake_target = maxf(
-		brake_target - clampf((20.0 - ambient_temperature_c) * 6.0, 0.0, 200.0),
+		brake_target - clampf((20.0 - ambient_temperature_c) * 3.0, 0.0, 80.0),
 		ambient_temperature_c
 	)
 	for i in tire_states.size():
 		var cfg := _axle_tire_config(i)
 		var pressure := _axle_pressure_config(i)
-		var tread := float(cfg.get("optimal_tread_temperature_c", 50.0))
-		var carcass := float(cfg.get("optimal_carcass_temperature_c", 60.0))
-		# Prearranque según tire_rules: environment_weighted sale entre el
-		# ambiente de la zona y el óptimo del compuesto (frío en Suecia,
-		# caliente en Kenia); el resto conserva el óptimo del compuesto.
+		var tread_opt := float(cfg.get("optimal_tread_temperature_c", 50.0))
+		var tread_half := float(cfg.get("optimal_tread_window_c", 40.0)) * 0.5
+		var carcass_opt := float(cfg.get("optimal_carcass_temperature_c", 60.0))
+		var carcass_half := float(cfg.get("optimal_carcass_window_c", 40.0)) * 0.5
+		var tread := maxf(tread_opt - tread_half - 6.0, ambient_temperature_c)
+		var carcass := maxf(carcass_opt - carcass_half - 6.0, ambient_temperature_c)
+		# Prearranque según tire_rules: arrancan ligeramente por debajo del
+		# mínimo óptimo del compuesto (y con environment_weighted se acercan
+		# aún más al ambiente en climas fríos).
 		var start_compound := compound_for_wheel(i)
 		if not start_compound.is_empty():
 			var start_temps := RallyTireCompound.start_temperatures(

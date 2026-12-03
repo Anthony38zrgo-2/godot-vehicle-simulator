@@ -156,17 +156,22 @@ static func grip_response(compound: Dictionary, water_mm: float, snow_mm: float,
 
 
 ## Objetivos térmicos del compuesto (banda y carcasa) para el reinicio tras
-## montar neumáticos al inicio de cada stage. Con policy
-## "environment_weighted" la goma arranca entre el ambiente de la zona y el
-## óptimo del compuesto: fría en Suecia, caliente en Kenia, sin listar
-## países aquí. Cualquier otra política conserva el óptimo del compuesto.
+## montar neumáticos al inicio de cada stage. Arrancan ligeramente por debajo
+## del borde inferior de la ventana óptima (sin bajar de la temperatura ambiente)
+## para que haya que calentarlos en los primeros metros. Con policy
+## "environment_weighted" se ponderan además hacia el ambiente de la zona.
 static func start_temperatures(
 	compound: Dictionary,
 	environment_c: float = 25.0,
 	policy: String = "selected_compound_optimum",
 ) -> Dictionary:
-	var tread := float(compound.get("tread_optimum_c", 50.0))
-	var carcass := float(compound.get("carcass_optimum_c", 60.0))
+	var tread_opt := float(compound.get("tread_optimum_c", 50.0))
+	var tread_half := float(compound.get("tread_window_c", 40.0)) * 0.5
+	var carcass_opt := float(compound.get("carcass_optimum_c", 60.0))
+	var carcass_half := float(compound.get("carcass_window_c", 40.0)) * 0.5
+	var cold_margin := maxf(float(compound.get("start_below_optimum_margin_c", 6.0)), 0.0)
+	var tread := maxf(tread_opt - tread_half - cold_margin, environment_c)
+	var carcass := maxf(carcass_opt - carcass_half - cold_margin, environment_c)
 	if policy == "environment_weighted":
 		tread = lerpf(environment_c, tread, 0.4)
 		carcass = lerpf(environment_c, carcass, 0.4)

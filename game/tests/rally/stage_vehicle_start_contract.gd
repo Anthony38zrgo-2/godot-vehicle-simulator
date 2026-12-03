@@ -23,8 +23,10 @@ func check_start(scene: Node, expected_wear: float = 0.0, expected_damage: float
 	check(vehicle.current_gear == 0, "gear reset to neutral")
 	for i in 4:
 		var tire: Dictionary = thermal.tire_states[i]
-		check(absf(tire.tread_c - 50.0) < 1.0 and absf(tire.carcass_c - 60.0) < 1.0, "optimal tire temperatures")
-		check(tire.brake_disc_c >= 150.0 and tire.brake_disc_c <= 450.0, "optimal brake temperature")
+		var ambient: float = thermal.ambient_temperature_c
+		check(tire.tread_c >= ambient - 0.5 and tire.tread_c < 30.0, "slightly cold tire tread start temperature")
+		check(tire.carcass_c >= ambient - 0.5 and tire.carcass_c < 40.0, "slightly cold tire carcass start temperature")
+		check(tire.brake_disc_c >= ambient - 0.5 and tire.brake_disc_c < 150.0, "slightly cold brake start temperature")
 		check(is_equal_approx(tire.wear_fraction, expected_wear), "preheat preserves tire wear")
 		check(is_equal_approx(float(tire.get("thermal_damage_fraction", 0.0)), expected_damage), "preheat preserves thermal damage")
 		check(absf(vehicle.simulation.wheel_spins[i]) < 0.1, "wheel rotation cleared")
