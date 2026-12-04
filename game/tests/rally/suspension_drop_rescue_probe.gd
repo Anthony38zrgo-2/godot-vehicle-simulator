@@ -25,6 +25,7 @@ extends SceneTree
 ## Uso:
 ##   godot --headless --path game --script res://tests/rally/suspension_drop_rescue_probe.gd
 ##   godot --headless --path game --script res://tests/rally/suspension_drop_rescue_probe.gd -- --profiles=escort,fulvia,rt-mini-cooper-s --maneuvers=rest,drop,bump,brake,corner,exit_ramp,crest --fuel-kg=25.0 --sweep=none --repeats=1
+##   ... -- --physics-hz=120 --profiles=escort --maneuvers=drop,bump,crest --out-dir=user://suspension_120hz
 ##   ... -- --sweep=full  (17 candidatos: base + 8 f + 8 zeta)
 ##   ... -- --sweep=f --fuel-sweep (repite nominal + bajo 5 kg)
 ##
@@ -32,7 +33,7 @@ extends SceneTree
 ## SUSPENSION_MANEUVER_SUMMARY / SUSPENSION_DIVERGENCE / SUSPENSION_DROP_RESULT /
 ## SUSPENSION_RESCUE_RESULT + CSV por ejecución en user://suspension_60hz/.
 
-const EXPECTED_PHYSICS_HZ := 60
+var expected_physics_hz := 60
 const EXPECTED_PHYSICS_ENGINE := "Jolt Physics"
 const EXPECTED_CONTACT_QUERY := "ShapeCast3D"
 const EXPECTED_CONTACT_SHAPES := 1
@@ -90,7 +91,9 @@ func _parse_args() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		var s := str(a)
-		if s.begins_with("--profiles="):
+		if s == "--physics-hz=120":
+			expected_physics_hz = 120
+		elif s.begins_with("--profiles="):
 			var raw := s.trim_prefix("--profiles=").split(",")
 			var cleaned: Array[String] = []
 			for p in raw:
@@ -169,14 +172,14 @@ func _provenance_for(profile_key: String) -> String:
 func _verify_global_physics() -> Dictionary:
 	var hz := int(Engine.physics_ticks_per_second)
 	var eng := str(ProjectSettings.get_setting("physics/3d/physics_engine", ""))
-	var hz_ok := hz == EXPECTED_PHYSICS_HZ
+	var hz_ok := hz == expected_physics_hz
 	var eng_ok := eng == EXPECTED_PHYSICS_ENGINE
-	check(hz_ok, "Jolt a 60 Hz fijado (physics_ticks_per_second=%d)" % hz)
+	check(hz_ok, "Frecuencia Jolt solicitada (physics_ticks_per_second=%d)" % hz)
 	check(eng_ok, "motor físico Jolt (physics_engine=%s)" % eng)
 	var info := {
 		"physics_hz_setting": hz,
 		"physics_engine": eng,
-		"expected_hz": EXPECTED_PHYSICS_HZ,
+		"expected_hz": expected_physics_hz,
 		"expected_engine": EXPECTED_PHYSICS_ENGINE,
 	}
 	print("SUSPENSION_TICK_EFFECTIVE_GLOBAL ", JSON.stringify(info))
@@ -215,10 +218,10 @@ func _confirm_manifest(profile_key: String) -> Dictionary:
 
 
 func run() -> void:
-	print("--- SUSPENSION 60HZ RECALIBRATION PROBE ---")
 	_parse_args()
+	print("--- SUSPENSION %dHZ RECALIBRATION PROBE ---" % expected_physics_hz)
 	_ensure_out_dir(opt_out_dir)
-	Engine.physics_ticks_per_second = EXPECTED_PHYSICS_HZ
+	Engine.physics_ticks_per_second = expected_physics_hz
 	var global_info := _verify_global_physics()
 	await _run_legacy_matrix()
 	for profile_key in opt_profiles:
@@ -229,7 +232,7 @@ func run() -> void:
 		_confirm_manifest(profile_key)
 		await _run_profile_campaign(profile_key, scene_path, global_info)
 	if failures.is_empty():
-		print("\nSUSPENSION 60HZ PROBE DONE (%d resumenes)" % summaries.size())
+		print("\nSUSPENSION %dHZ PROBE DONE (%d resumenes)" % [expected_physics_hz, summaries.size()])
 		quit(0)
 	else:
 		print("\nPROBE FAILED:")
@@ -564,7 +567,7 @@ func _calibration_snapshot(vehicle: Node) -> Dictionary:
 
 func _apply_candidate(vehicle: Node, cand: Dictionary, fuel_kg: float) -> Dictionary:
 	var sim = vehicle.simulation
-	var payload: Dictionary = sim.filter_garage_values(RallySetupCatalog.defaults(sim.domains))
+	var payload: Dictionary = RallySetupCatalog.defaults(sim.domains)
 	payload["suspension.front.ride_frequency_hz"] = float(cand.get("f_front", 1.7))
 	payload["suspension.rear.ride_frequency_hz"] = float(cand.get("f_rear", 1.8))
 	payload["suspension.front.damping_ratio"] = float(cand.get("z_front", 0.5))
@@ -615,7 +618,7 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 	}
 	print("SUSPENSION_PASS_HEADER ", JSON.stringify(pass_header))
 	check(pass_profile_id.to_lower().contains(profile_key.replace("lancia-", "")) or (profile_key == "fulvia" and pass_profile_id.to_lower().contains("fulvia")), "%s %s %s: profile_id %s" % [profile_key, maneuver, run_label, pass_profile_id])
-	check(int(Engine.physics_ticks_per_second) == EXPECTED_PHYSICS_HZ, "%s %s %s: 60 Hz al iniciar pasada" % [profile_key, maneuver, run_label])
+	check(int(Engine.physics_ticks_per_second) == expected_physics_hz, "%s %s %s: frecuencia al iniciar pasada" % [profile_key, maneuver, run_label])
 	check(str(ProjectSettings.get_setting("physics/3d/physics_engine", "")) == EXPECTED_PHYSICS_ENGINE, "%s %s %s: Jolt al iniciar pasada" % [profile_key, maneuver, run_label])
 	check(not bool(sim.tandem_cam_enabled), "%s %s %s: tandem desactivado" % [profile_key, maneuver, run_label])
 	# Con variante de diagnóstico, re-asentar con la variante activa antes de
@@ -646,7 +649,7 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		for i in 240:
 			await physics_frame
 		var settled_pose: Transform3D = vehicle.global_transform
-		Engine.physics_ticks_per_second = EXPECTED_PHYSICS_HZ
+		Engine.physics_ticks_per_second = expected_physics_hz
 		vehicle.prepare_for_stage()
 		print("SUSPENSION_SETTLE120 ", JSON.stringify({
 			"profile": profile_key, "maneuver": maneuver, "candidate": run_label,
@@ -735,7 +738,7 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		await process_frame
 	var avg_dt := dt_sum / maxf(float(total), 1.0)
 	var measured_hz := 1.0 / maxf(avg_dt, 1.0e-6)
-	var hz_ok := absf(avg_dt - 1.0 / 60.0) < 0.001
+	var hz_ok := absf(avg_dt - 1.0 / float(expected_physics_hz)) < 0.001
 	var tick_info := {
 		"profile": profile_key,
 		"maneuver": maneuver,
@@ -748,7 +751,8 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		"dt_min_s": dt_min,
 		"dt_max_s": dt_max,
 		"hz_measured": measured_hz,
-		"hz_ok_60": hz_ok,
+		"hz_ok_60": hz_ok and expected_physics_hz == 60,
+		"hz_ok": hz_ok,
 		"tick_monotonic": monotonic,
 		"contact_query_type": str((sim.domains.get("suspension", {}) as Dictionary).get("suspension", {}).get("contact_query_type", "")),
 		"contact_shape_count": int((sim.domains.get("suspension", {}) as Dictionary).get("suspension", {}).get("contact_shape_count", -1)),
@@ -758,7 +762,7 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		"setup_is_factory_reference": true,
 	}
 	print("SUSPENSION_TICK_EFFECTIVE ", JSON.stringify(tick_info))
-	check(hz_ok, "%s %s %s: tick efectivo 60 Hz (dt=%.6f)" % [profile_key, maneuver, run_label, avg_dt])
+	check(hz_ok, "%s %s %s: tick efectivo solicitado (dt=%.6f)" % [profile_key, maneuver, run_label, avg_dt])
 	check(monotonic, "%s %s %s: tick_id monotonico" % [profile_key, maneuver, run_label])
 	var summary := _compute_summary(profile_key, maneuver, run_label, cand, fuel_kg, tick_rows, tick_info, applied.get("calibration", {}))
 	_write_csv(profile_key, maneuver, run_label, fuel_kg, cand, tick_rows, tick_info)
