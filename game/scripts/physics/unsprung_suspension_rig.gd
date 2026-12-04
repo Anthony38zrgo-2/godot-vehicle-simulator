@@ -52,6 +52,9 @@ var last_tick_trace: Array[Dictionary] = [{}, {}, {}, {}]
 var last_damper_requested_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var last_damper_applied_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var last_damper_impulse_ns: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _radial_states_dirty: bool = false
+var _tick_trace_dirty: bool = false
+var _last_publish_dtt: float = 0.0083333333
 
 # Estado canónico 1DOF.
 var q: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -133,6 +136,8 @@ var t_delta0: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var t_road_vel: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var t_radial_state: Array[Dictionary] = [{}, {}, {}, {}]
 var t_radial_packed: Array = _packed_radial_rows(4)
+var _radial_templates: Array[PackedFloat64Array] = []
+var _radial_templates_valid: bool = false
 var t_rim_max: Array[float] = [0.05, 0.05, 0.05, 0.05]
 var t_elapsed := 0.0
 var t_h := 0.008
@@ -441,6 +446,8 @@ func reset_at(pose: Transform3D, suspension: VehicleSuspensionModel = null) -> v
 	for i in 4:
 		substep_loads_n[i].clear()
 		substep_defl_m[i].clear()
+	_radial_states_dirty = false
+	_tick_trace_dirty = false
 	if _rust_rig != null:
 		for i in 4:
 			_rust_q4[i] = q[i]
@@ -643,6 +650,21 @@ func _fill_normal_row(r: Vector3, e: Vector3, normal: Vector3, wheel: int) -> vo
 	row[6 + wheel] = e.dot(normal)
 
 
+func invalidate_radial_templates() -> void:
+	_radial_templates_valid = false
+
+
+func _ensure_radial_templates(tires: Dictionary, thermal: VehicleThermalModel) -> void:
+	if _radial_templates_valid and _radial_templates.size() == 4:
+		return
+	_radial_templates.clear()
+	for i in 4:
+		var axle := "front" if i < 2 else "rear"
+		var opt := thermal.optimal_carcass_temperature(i)
+		_radial_templates.append(TireRadialModel.prepare_static_template(tires, axle, opt))
+	_radial_templates_valid = true
+
+
 # ---- Ciclo de tick ----
 
 func begin_tick(
@@ -708,6 +730,7 @@ func begin_tick(
 	last_damper_impulse_ns.fill(0.0)
 	# Anclar contactos.
 	var tires: Dictionary = domains.get("tires", {}).get("tires", {})
+	_ensure_radial_templates(tires, thermal)
 	for i in 4:
 		var c: Dictionary = contacts[i] if i < contacts.size() else {}
 		var hit := bool(c.get("hit", false))
@@ -740,13 +763,17 @@ func begin_tick(
 			var rb := collider as RigidBody3D
 			rv = rb.linear_velocity + rb.angular_velocity.cross((c.get("position", H0) as Vector3) - rb.to_global(rb.center_of_mass))
 		t_road_vel[i] = rv
-		var axle := "front" if i < 2 else "rear"
-		var ts: Dictionary = thermal.get_tire_thermal_state_snapshot(i)
-		var press := float(ts.get("pressure_kpa_gauge", 180.0))
-		var carc := float(ts.get("carcass_c", 25.0))
-		var opt := float(thermal.optimal_carcass_temperature(i))
+		var press: float
+		var carc: float
+		if thermal._resolved_configs_valid:
+			press = thermal.cached_pressure_kpa[i]
+			carc = thermal.cached_carcass_c[i]
+		else:
+			var ts_raw: Dictionary = thermal.tire_states[i] if i < thermal.tire_states.size() else {}
+			press = float(ts_raw.get("pressure_bar_gauge", 1.8)) * 100.0
+			carc = float(ts_raw.get("carcass_c", 25.0))
 		var rp: Array[float] = t_radial_packed[i]
-		TireRadialModel.prepare_packed_into(rp, tires, axle, press, carc, opt)
+		TireRadialModel.update_packed_from_template(rp, _radial_templates[i], press, carc)
 		var rim_r := rad * 0.58
 		if rp[TireRadialModel.P_RIM_RADIUS] > 0.01:
 			rim_r = rp[TireRadialModel.P_RIM_RADIUS]
@@ -1247,16 +1274,32 @@ func muestra_de_rueda(i: int, t: Transform3D, V: Vector3, om: Vector3) -> Dictio
 
 
 func _publish_tick(suspension: VehicleSuspensionModel, dtt: float) -> void:
-	var end_axis := R_pred.y.normalized()
 	if not suspension._flat_ready:
 		suspension.sync_flat_parameters()
-	var v_scale := float(radial_viscous_scale)
+	_last_publish_dtt = dtt
 	for i in 4:
 		var mean_F := acc_Fz[i] / dtt
 		var mean_d := acc_defl[i] / dtt
 		var mean_s := acc_diss[i] / dtt
 		radial_deflection_m[i] = mean_d
 		radial_dissipation_w[i] = mean_s
+		var qn := clampf(q[i], -suspension._droop_m[i], suspension._bump_m[i])
+		suspension.compression[i] = qn
+		suspension.compression_velocity[i] = u[i]
+		suspension.filtered_arb_travel[i] = qn
+		suspension.contact_active[i] = mean_F > 0.0
+		suspension.geometric_contact[i] = t_hit[i]
+	_radial_states_dirty = true
+	_tick_trace_dirty = true
+
+
+func sync_radial_states() -> void:
+	if not _radial_states_dirty:
+		return
+	var dtt := maxf(_last_publish_dtt, 0.00001)
+	var v_scale := float(radial_viscous_scale)
+	for i in 4:
+		var mean_F := acc_Fz[i] / dtt
 		if t_hit[i] and mean_F > 0.0 and t_radial_packed[i].size() >= TireRadialModel.PACK_SIZE:
 			TireRadialModel.populate_radial_dict_from_packed(
 				radial_states[i],
@@ -1268,14 +1311,16 @@ func _publish_tick(suspension: VehicleSuspensionModel, dtt: float) -> void:
 			)
 		else:
 			radial_states[i].clear()
+	_radial_states_dirty = false
 
-		var qn := clampf(q[i], -suspension._droop_m[i], suspension._bump_m[i])
-		suspension.compression[i] = qn
-		suspension.compression_velocity[i] = u[i]
-		suspension.filtered_arb_travel[i] = qn
-		suspension.contact_active[i] = mean_F > 0.0
-		suspension.geometric_contact[i] = t_hit[i]
 
+func sync_tick_trace() -> void:
+	if not _tick_trace_dirty:
+		return
+	var dtt := maxf(_last_publish_dtt, 0.00001)
+	var end_axis := R_pred.y.normalized()
+	for i in 4:
+		var mean_F := acc_Fz[i] / dtt
 		# El balance axial usa el eje del inicio del tick para todos los impulsos.
 		var end_arm := R_pred * (neutral_positions[i] - tick_com_local) + end_axis * q[i]
 		var end_velocity := V_pred + omega_pred.cross(end_arm) + end_axis * u[i]
@@ -1316,3 +1361,4 @@ func _publish_tick(suspension: VehicleSuspensionModel, dtt: float) -> void:
 		tr["internal_impulse_ns"] = _spring_impulse_ns[i]
 		tr["radial_F_mean_n"] = mean_F
 		tr["radial_J_imp_ns"] = _radial_impulse_ns[i]
+	_tick_trace_dirty = false

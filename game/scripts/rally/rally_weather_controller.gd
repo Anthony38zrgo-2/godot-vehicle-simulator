@@ -485,6 +485,57 @@ func solar_factor_for_hour(hour: float) -> float:
 	return clampf(sin(t * PI), 0.0, 1.0)
 
 
+var _batch_prog4: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _batch_lat4: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+
+
+## Muestreo batch para 4 ruedas sin alocaciones de Dictionary (10 floats/rueda).
+## Orden: [air_c, ground_c, water_mm, snow_mm, ice_mm, snow_cov, ice_cov, loose_gravel_cov, mud_factor, irradiance_w_m2].
+func sample_4wheels_conditions_packed(positions: PackedVector3Array, loaded_mask: int) -> PackedFloat32Array:
+	if not calendar_active or not procedural_active or surface == null or positions.size() < 4:
+		return PackedFloat32Array()
+	var seg_start := maxi(0, route_segment - 4)
+	var seg_end := mini(route_points.size() - 1, route_segment + 5)
+	var inv_half_w := 1.0 / maxf(procedural_road_half_width_m, 0.5)
+	for wi in 4:
+		if (loaded_mask & (1 << wi)) == 0:
+			continue
+		var wp := positions[wi]
+		var distance := route_progress_m
+		var lateral_t := 0.0
+		var best := INF
+		for i in range(seg_start, seg_end):
+			var a := route_points[i]
+			var ab := route_points[i + 1] - a
+			var t := clampf((wp - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			var proj := a + ab * t
+			if absf(wp.y - proj.y) > 12.0:
+				continue
+			var d := wp.distance_squared_to(proj)
+			if d < best:
+				best = d
+				distance = lerpf(route_distances[i], route_distances[i + 1], t)
+				var fx := ab.x
+				var fz := ab.z
+				var flen_sq := fx * fx + fz * fz
+				if flen_sq > 1.0e-6:
+					var inv_flen := 1.0 / sqrt(flen_sq)
+					var rx := -fz * inv_flen
+					var rz := fx * inv_flen
+					var signed_lat := (wp.x - proj.x) * rx + (wp.z - proj.z) * rz
+					lateral_t = clampf(signed_lat * inv_half_w, -1.0, 1.0)
+		_batch_prog4[wi] = distance
+		_batch_lat4[wi] = lateral_t
+	var packed := surface.sample_4wheels_packed(_batch_prog4, _batch_lat4, loaded_mask)
+	if packed.size() >= 40 and uses_localized_road_ice():
+		for wi in 4:
+			if (loaded_mask & (1 << wi)) != 0:
+				var base := wi * 10
+				packed[base + 4] = 0.0
+				packed[base + 6] = 0.0
+	return packed
+
+
 ## Condiciones locales por contacto: material real + condiciones de zona.
 ## Se combina una sola vez aguas abajo (tire_model); aquí no se duplica la
 ## reducción mojada.

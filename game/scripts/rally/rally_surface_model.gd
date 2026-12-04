@@ -113,6 +113,20 @@ func state_for_zone(zi: int) -> Dictionary:
 	return _project_road_water_state((zones[zi] as Dictionary).duplicate(true))
 
 
+## Muestreo batch nativo para 4 ruedas (40 floats: 10 por rueda) sin VarDictionary.
+func sample_4wheels_packed(progress4: PackedFloat32Array, lateral4: PackedFloat32Array, loaded_mask: int) -> PackedFloat32Array:
+	if not procedural_mode or procedural_engine == null or not procedural_engine.has_method(&"sample_4wheels_packed"):
+		return PackedFloat32Array()
+	var packed: PackedFloat32Array = procedural_engine.call("sample_4wheels_packed", progress4, lateral4, loaded_mask)
+	if packed.size() >= 40 and not is_equal_approx(loose_gravel_scale, 1.0):
+		for i in 4:
+			if (loaded_mask & (1 << i)) != 0:
+				var base := i * 10
+				packed[base + 7] *= loose_gravel_scale
+				packed[base + 8] *= loose_gravel_scale
+	return packed
+
+
 ## Interpolación espacial continua en límites de zona (smoothstep sobre la franja de
 ## mezcla). Las franjas son interpolación progresiva, no otra zona.
 func blended_state_at_distance(dist_m: float, lateral_t: float = 0.0) -> Dictionary:

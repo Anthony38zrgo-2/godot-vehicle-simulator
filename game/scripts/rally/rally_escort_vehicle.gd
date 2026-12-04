@@ -1178,7 +1178,7 @@ func _collect_wheel_cast_impacts(state: PhysicsDirectBodyState3D, contacts: Arra
 				continue
 			var role := str(collider.get_meta("collision_role", ""))
 			var normal := cast.get_collision_normal(hit)
-			if role not in ["barrier", "obstacle", "road_sign"] and absf(normal.y) >= 0.5:
+			if role != "barrier" and role != "obstacle" and role != "road_sign" and absf(normal.y) >= 0.5:
 				continue
 			var point := cast.get_collision_point(hit)
 			var is_sign := collider.has_meta("sign_impact")
@@ -1368,6 +1368,8 @@ func apply_tire_inventory() -> void:
 				simulation.thermal_model.tire_states[i][key] = tire.state[key]
 		for key in ["pressure_loss_fraction", "leak_per_second", "rim_deformation", "carcass_failure"]:
 			simulation.thermal_model.tire_states[i][key] = tire.state.get(key, 0.0)
+		simulation.thermal_model.refresh_wheel_scalar_cache(i)
+	simulation.unsprung_rig.invalidate_radial_templates()
 	var policy: Dictionary = RallyTireCompound.load_catalog().get("inventory", {})
 	policy = policy.duplicate(true)
 	policy.merge(simulation.domains.get("chassis", {}).get("physical_mass_inventory", {}).get("spare_policy", {}), true)
@@ -1731,8 +1733,20 @@ func _load_json_document(path: String) -> Dictionary:
 	return value if value is Dictionary else {}
 
 
+var _cached_presentation_time_s: float = -1.0
+var _cached_presentation_gen: int = -1
+var _cached_presentation_snapshot: Dictionary = {}
+
+
 func get_presentation_snapshot() -> Dictionary:
-	return simulation.published_state.duplicate(true)
+	var now := simulation.simulation_time_s
+	var gen := simulation.session_generation
+	if _cached_presentation_gen == gen and now - _cached_presentation_time_s < 1.0 / 60.0 - 1.0e-6:
+		return _cached_presentation_snapshot
+	_cached_presentation_snapshot = simulation.published_state
+	_cached_presentation_time_s = now
+	_cached_presentation_gen = gen
+	return _cached_presentation_snapshot
 
 
 func set_livery(car_key: String, livery_id: String) -> int:

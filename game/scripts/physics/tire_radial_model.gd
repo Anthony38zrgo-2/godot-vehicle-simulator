@@ -339,6 +339,115 @@ static func prepare_packed_into(
 	return out
 
 
+## Precalcula la plantilla estática radial por rueda (una sola vez al configurar/recargar),
+## evitando Dictionary.hash() y lookups repetidos a 480 Hz en begin_tick().
+static func prepare_static_template(
+	tires: Dictionary,
+	axle: String,
+	resolved_optimum_c: float = INF,
+) -> PackedFloat64Array:
+	var tmpl := PackedFloat64Array()
+	tmpl.resize(PACK_SIZE)
+	var axle_raw: Variant = tires.get(axle, {})
+	var axle_dict: Dictionary = axle_raw if axle_raw is Dictionary else {}
+	var radius := float(axle_dict.get("radius", 0.28))
+	var rim_radius := float(axle_dict.get("rim_diameter_inches", 13.0)) * 0.0254 * 0.5
+	var sidewall := maxf(radius - rim_radius, 0.03)
+	var width_m := float(axle_dict.get("width", 0.2))
+	var model := _model_for(tires, axle, axle_dict)
+	var reference_height := float(model.get("reference_sidewall_m", 0.1149))
+	var geometry_scale := width_m / maxf(float(model.get("reference_width_m", 0.2)), 0.05) * reference_height / maxf(
+		sidewall,
+		0.02,
+	)
+	var optimal := 60.0
+	if is_finite(resolved_optimum_c):
+		optimal = resolved_optimum_c
+	else:
+		var thermal_global: Dictionary = tires.get("thermal", {})
+		var thermal_axle_raw: Variant = axle_dict.get("thermal", {})
+		var thermal_axle: Dictionary = thermal_axle_raw if thermal_axle_raw is Dictionary else {}
+		optimal = float(thermal_axle.get("optimal_carcass_temperature_c", thermal_global.get("optimal_carcass_temperature_c", 60.0)))
+	var seating_band := clampf(sidewall * 0.12, 0.006, 0.018)
+	var fraction := clampf(float(model.get("rim_stop_start_sidewall_fraction", 0.75)), 0.4, 0.95)
+	var start := sidewall * fraction
+	var band := maxf(sidewall - start, 0.005)
+	var stop_k := float(model.get("rim_stop_stiffness_n_m", 300000.0))
+	var base_damp := maxf(float(model.get("damping_ratio", 0.12)), MIN_DAMPING_RATIO)
+	var ramp_m := maxf(float(model.get("damping_contact_ramp_m", 0.015)), MIN_DAMPING_RAMP_M)
+	tmpl[0] = float(model.get("carcass_stiffness_n_m", 30000.0)) * geometry_scale
+	tmpl[1] = float(model.get("pressure_stiffness_n_m_per_kpa", 666.6666667)) * geometry_scale
+	tmpl[2] = optimal
+	tmpl[3] = seating_band
+	tmpl[4] = 1.0 / maxf(seating_band, 1.0e-6)
+	tmpl[5] = start
+	tmpl[6] = band
+	tmpl[7] = 1.0 / band
+	tmpl[8] = stop_k
+	tmpl[9] = base_damp
+	tmpl[10] = ramp_m
+	tmpl[11] = 1.0 / ramp_m
+	tmpl[12] = rim_radius
+	tmpl[13] = sidewall
+	return tmpl
+
+
+## Actualiza el array empaquetado de coeficientes radiales desde la plantilla estática
+## aplicando solo la escala térmica y la presión del tick (aritmética pura, cero diccionarios).
+static func update_packed_from_template(
+	out: Array[float],
+	tmpl: PackedFloat64Array,
+	pressure_kpa: float,
+	temperature_c: float,
+) -> void:
+	if out.size() < PACK_SIZE:
+		out.resize(PACK_SIZE)
+	var thermal_scale := clampf(1.0 - 0.0015 * (temperature_c - tmpl[2]), 0.88, 1.12)
+	var carcass_k := tmpl[0] * thermal_scale
+	var pressure_k := tmpl[1] * maxf(pressure_kpa, 0.0)
+	out[P_STIFFNESS] = carcass_k + pressure_k
+	out[P_SEATING_BAND] = tmpl[3]
+	out[P_INV_SEATING] = tmpl[4]
+	out[P_RIM_START] = tmpl[5]
+	out[P_RIM_BAND] = tmpl[6]
+	out[P_INV_RIM_BAND] = tmpl[7]
+	out[P_RIM_STOP_K] = tmpl[8]
+	out[P_DAMP_RATIO] = tmpl[9]
+	out[P_DAMP_RAMP] = tmpl[10]
+	out[P_INV_DAMP_RAMP] = tmpl[11]
+	out[P_CARCASS_K] = carcass_k
+	out[P_PRESSURE_K] = pressure_k
+	out[P_RIM_RADIUS] = tmpl[12]
+	out[P_SIDEWALL] = tmpl[13]
+
+
+static func invert_packed_elastic(p: Array[float], load_n: float, max_deflection_m: float) -> float:
+	if load_n <= 0.0:
+		return 0.0
+	var lo := 0.0
+	var hi := maxf(max_deflection_m, 0.001)
+	var stiffness := p[P_STIFFNESS]
+	var seating := p[P_SEATING_BAND]
+	var inverse_seating := p[P_INV_SEATING]
+	var start := p[P_RIM_START]
+	var band := p[P_RIM_BAND]
+	var stop_k := p[P_RIM_STOP_K]
+	# Evaluate the saturation limit first, then the same 24 midpoints as invert_deflection_m.
+	var d := hi
+	for iteration in 25:
+		var over := maxf(d - start, 0.0)
+		var stop := 0.5 * stop_k * over * over / band if over < band else stop_k * (over - 0.5 * band)
+		var force := stiffness * (d - 0.35 * seating * (1.0 - exp(-d * inverse_seating))) + stop
+		if iteration == 0 and load_n >= force:
+			return hi
+		if force < load_n:
+			lo = d
+		else:
+			hi = d
+		d = (lo + hi) * 0.5
+	return d
+
+
 ## Evaluación escalar pura sobre Array[float] empaquetado (1 solo exp(), cero Dicts).
 static func packed_force_n(
 	p: Array[float], unsprung_mass: float, deflection: float, speed: float, viscous_scale: float

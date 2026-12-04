@@ -57,6 +57,13 @@ var damage_config: Dictionary = {}
 var mechanical_damage_config: Dictionary = {}
 var oil_pressure_bar: float = 0.0
 var oil_healthy_pressure_bar: float = 0.0
+# Caché estático por rueda de configuración térmica y escalares calientes (evita clonar dicts a 120 Hz).
+var _resolved_wheel_configs: Array[Dictionary] = [{}, {}, {}, {}]
+var _resolved_configs_valid: bool = false
+var cached_grip_factor: PackedFloat64Array = PackedFloat64Array([1.0, 1.0, 1.0, 1.0])
+var cached_pressure_kpa: PackedFloat64Array = PackedFloat64Array([180.0, 180.0, 180.0, 180.0])
+var cached_carcass_c: PackedFloat64Array = PackedFloat64Array([25.0, 25.0, 25.0, 25.0])
+var cached_optimal_carcass_c: PackedFloat64Array = PackedFloat64Array([60.0, 60.0, 60.0, 60.0])
 
 
 func configure(domains: Dictionary) -> Dictionary:
@@ -135,6 +142,7 @@ func configure(domains: Dictionary) -> Dictionary:
 			"brake_cooling_w": 0.0,
 		})
 	_update_torque_derating()
+	_rebuild_wheel_config_cache()
 	return {"ok": true}
 
 
@@ -186,6 +194,7 @@ func set_compound(compound_id: String, catalog: Dictionary = {}) -> bool:
 		var selected := active_compound.duplicate(true)
 		selected["id"] = compound_id
 		wheel_compounds.append(selected)
+	_rebuild_wheel_config_cache()
 	return true
 
 
@@ -223,6 +232,7 @@ func reload_tire_metadata(domains: Dictionary, catalog: Dictionary = {}) -> void
 		var selected := (definitions.get(cid, active_compound) as Dictionary).duplicate(true)
 		selected["id"] = cid
 		wheel_compounds.append(selected)
+	_rebuild_wheel_config_cache()
 
 
 func reset_for_stage(domains: Dictionary) -> void:
@@ -303,6 +313,7 @@ func reset_for_stage(domains: Dictionary) -> void:
 		tire_states[i] = state
 		# Misma función común que el garaje: conserva la pérdida existente.
 		set_pressure_reference(i, cold_bar, reference)
+	_rebuild_wheel_config_cache()
 
 
 func apply_damage(rad_delta: float, eng_delta: float) -> void:
@@ -583,6 +594,7 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var wear_increment := wear_energy * wear_rate * heat_multiplier * NATURAL_WEAR_MULTIPLIER * BRAKE_WEAR_MULTIPLIER
 	brake_wear_fraction[index] = clampf(brake_wear_fraction[index] + wear_increment, 0.0, 1.0)
 	tire_states[index] = state
+	refresh_wheel_scalar_cache(index)
 
 # Presión manométrica desde referencia en frío (hallazgo 7, §1):
 # única función pura del modelo térmico. Entradas: referencia en frío,
@@ -623,6 +635,7 @@ func recalculate_tire_pressure(index: int) -> void:
 		float(state.get("pressure_loss_fraction", 0.0))
 	)
 	tire_states[index] = state
+	refresh_wheel_scalar_cache(index)
 
 
 # Fija la referencia en frío y recalcula con la pérdida existente.
@@ -909,14 +922,41 @@ func set_wheel_compound(index: int, compound_id: String) -> bool:
 	if active_compound.is_empty() or not definitions.has(active_compound_id):
 		active_compound_id = compound_id
 		active_compound = (definitions[compound_id] as Dictionary).duplicate(true)
+	_rebuild_wheel_config_cache()
 	return true
 
 
+func _rebuild_wheel_config_cache() -> void:
+	for i in 4:
+		_resolved_wheel_configs[i] = _build_axle_tire_config(i)
+		cached_optimal_carcass_c[i] = float(_resolved_wheel_configs[i].get("optimal_carcass_temperature_c", 60.0))
+	_resolved_configs_valid = true
+	for i in mini(4, tire_states.size()):
+		refresh_wheel_scalar_cache(i)
+
+
+func refresh_wheel_scalar_cache(index: int) -> void:
+	if index < 0 or index >= 4 or index >= tire_states.size():
+		return
+	var state: Dictionary = tire_states[index]
+	cached_pressure_kpa[index] = float(state.get("pressure_bar_gauge", 1.8)) * 100.0
+	cached_carcass_c[index] = float(state.get("carcass_c", 25.0))
+	cached_grip_factor[index] = tire_grip_factor(index)
+
+
 func optimal_carcass_temperature(index: int) -> float:
+	if _resolved_configs_valid and index >= 0 and index < 4:
+		return cached_optimal_carcass_c[index]
 	return float(_axle_tire_config(index).get("optimal_carcass_temperature_c", 60.0))
 
 
 func _axle_tire_config(index: int) -> Dictionary:
+	if _resolved_configs_valid and index >= 0 and index < 4:
+		return _resolved_wheel_configs[index]
+	return _build_axle_tire_config(index)
+
+
+func _build_axle_tire_config(index: int) -> Dictionary:
 	var base := tire_config_front if index < 2 else tire_config_rear
 	var cfg: Dictionary = (base if not base.is_empty() else tire_config).duplicate()
 	var compound := compound_for_wheel(index)

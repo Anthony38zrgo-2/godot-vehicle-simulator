@@ -72,6 +72,22 @@ var _rust_cfg_dirty: bool = true
 var _rust_cfg43: PackedFloat64Array = PackedFloat64Array()
 var _rust_inp24: PackedFloat64Array = PackedFloat64Array()
 var _rust_out_dicts: Array[Dictionary] = [{}, {}, {}, {}]
+var _last_rust_out: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
+var _fallback_radial_templates: Array[PackedFloat64Array] = []
+var _fallback_radial_coeffs: Array[float] = []
+var fast_deflection_fallback_count: int = 0
+var _rust_state_dirty: Array[bool] = [false, false, false, false]
+var _wheel_unloaded_settled: Array[bool] = [false, false, false, false]
+var _fast_last_water_factor: PackedFloat64Array = PackedFloat64Array([1.0, 1.0, 1.0, 1.0])
+var _fast_last_combined_util: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var _fast_last_relax_m: PackedFloat64Array = PackedFloat64Array([0.25, 0.25, 0.25, 0.25])
+var _fast_last_eff_radius: PackedFloat64Array = PackedFloat64Array([0.28, 0.28, 0.28, 0.28])
+var _fast_meta_surface: Array[String] = ["Gravel", "Gravel", "Gravel", "Gravel"]
+var _fast_meta_winter: Array[String] = ["", "", "", ""]
+var _fast_meta_loaded: Array[bool] = [false, false, false, false]
+var _fast_meta_floats: PackedFloat64Array = PackedFloat64Array()
+var _fast_radial_deflection: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var _fast_recovery_low_conf: Array[bool] = [false, false, false, false]
 
 
 func _ensure_rust_solver() -> RefCounted:
@@ -154,6 +170,7 @@ func _sync_rust_configs() -> void:
 			flags |= (1 << 2)
 		_rust_solver.call("sync_wheel_config", i, _rust_cfg43, flags)
 	_rust_cfg_dirty = false
+	_wheel_unloaded_settled.fill(false)
 
 
 func _ensure_four_compounds(cat: Dictionary, requested_id: String) -> Array[Dictionary]:
@@ -347,6 +364,7 @@ func configure(
 	axle_pressure_relaxation.clear()
 	axle_pressure_rolling.clear()
 	axle_optimal_carcass_c.clear()
+	_fallback_radial_templates.clear()
 	var global_pressure_mechanics: Dictionary = tires.get("pressure_mechanics", {}) if tires.get("pressure_mechanics", {}) is Dictionary else {}
 	for i in 4:
 		var is_front := i < 2
@@ -406,6 +424,7 @@ func configure(
 		if filter_thermal.has("optimal_carcass_temperature_c"):
 			axle_opt = float(filter_thermal.get("optimal_carcass_temperature_c", axle_opt))
 		axle_optimal_carcass_c.append(axle_opt)
+		_fallback_radial_templates.append(TireRadialModel.prepare_static_template(tires, "front" if is_front else "rear", axle_opt))
 	# Keep legacy globals in sync with the front axle for debug/HUD readers.
 	load_sensitivity_per_newton = float(axle_load_sensitivity[0]) if axle_load_sensitivity.size() == 4 else 1.5e-5
 	rolling_resistance_coefficient = float(axle_rolling_coefficient[0]) if axle_rolling_coefficient.size() == 4 else 0.015
@@ -516,9 +535,255 @@ func configure(
 			}
 		)
 	_rust_cfg_dirty = true
+	_rust_state_dirty.fill(false)
+	_wheel_unloaded_settled.fill(false)
+	if _fast_meta_floats.size() != 32:
+		_fast_meta_floats.resize(32)
 	if _ensure_rust_solver() != null:
 		_sync_rust_configs()
 		_rust_solver.call("reset_all")
+
+
+func is_wheel_unloaded_settled(index: int) -> bool:
+	return not _rust_cfg_dirty and index >= 0 and index < 4 and _wheel_unloaded_settled[index]
+
+
+func sync_all_rust_states_to_dicts() -> void:
+	for i in 4:
+		if _rust_state_dirty[i]:
+			sync_rust_state_to_dict(i)
+
+
+func sync_rust_state_to_dict(index: int) -> void:
+	if index < 0 or index >= 4 or not _rust_state_dirty[index]:
+		return
+	var out: PackedFloat64Array = _last_rust_out[index]
+	if out.size() < 43 or index >= states.size():
+		_rust_state_dirty[index] = false
+		return
+	var state: Dictionary = states[index]
+	var surface_name: String = _fast_meta_surface[index]
+	var loaded: bool = _fast_meta_loaded[index]
+	state.surface = surface_name
+	state.surface_initialized = true
+	state.surface_friction = out[39]
+	state.surface_stiffness = out[40]
+	state.surface_rolling = out[41]
+	state.contact_blend = out[38]
+	state.post_peak_decay_lat = out[36]
+	state.post_peak_decay_lon = out[37]
+	state.longitudinal_force = out[0]
+	state.rolling_force = out[1]
+	state.lateral_force = out[2]
+	state.aligning_torque = out[3]
+	state.friction_power = out[4]
+	state.energy_residue_w = out[5]
+	state.effective_radius_m = out[6]
+	state.enveloped_load_n = out[7]
+	state.envelope_valid = loaded
+	state.slip_ratio = out[8]
+	state.slip_angle = out[9]
+	state.effective_slip_ratio = out[10]
+	state.effective_slip_angle = out[11]
+	state.combined_utilization = out[12]
+	state.instant_combined_utilization = out[13]
+	state.contact_power_w = out[14]
+	state.rolling_power_w = out[15]
+	state.slide_heat_w = out[16]
+	state["plastic_loss_j"] = out[17]
+	state.blend_loss_j = out[18]
+	state.liftoff_discard_j = out[19]
+	state.contact_work_j = out[20]
+	state.heat_work_j = out[21]
+	state.patch_pos = Vector2(out[22], out[23])
+	state.patch_energy_j = out[24]
+	state.brush_demand_n = out[25]
+	state.dynamic_contact_patch_m = out[26]
+	state.relaxation_length_m = out[27]
+	state.estimated_carcass_deflection_m = out[28]
+	state.elastic_before_j = out[42]
+	state.stiffness_loss_j = 0.0
+	state["aligning_power_w"] = 0.0
+	if not loaded:
+		state.patch_forward = Vector3.ZERO
+		state.patch_right = Vector3.ZERO
+	else:
+		var mb := index * 8
+		var snow_coverage := _fast_meta_floats[mb]
+		var ice_coverage := _fast_meta_floats[mb + 1]
+		state["winter_layer_id"] = _fast_meta_winter[index]
+		state["compound_water_factor"] = out[29]
+		state["compound_snow_factor"] = out[30]
+		state["compound_ground_factor"] = out[31]
+		state["compound_mult"] = out[32]
+		state["snow_coverage"] = maxf(snow_coverage, 0.0) if snow_coverage >= 0.0 else -1.0
+		state["ice_coverage"] = maxf(ice_coverage, 0.0) if ice_coverage >= 0.0 else -1.0
+		state["local_ice_mm"] = _fast_meta_floats[mb + 2]
+		state["footprint_weights"] = Vector3(out[33], out[34], out[35])
+		var is_gd := (surface_name == "Gravel" or surface_name == "Dirt")
+		state["loose_gravel_coverage"] = clampf(_fast_meta_floats[mb + 3], 0.0, 1.0) if is_gd else 0.0
+		state["mud_factor"] = clampf(_fast_meta_floats[mb + 4], 0.0, 1.0) if is_gd else 0.0
+		state["local_water_mm"] = _fast_meta_floats[mb + 5]
+		state["local_snow_mm"] = _fast_meta_floats[mb + 6]
+		state["local_ground_c"] = _fast_meta_floats[mb + 7]
+	_rust_state_dirty[index] = false
+
+
+## Vía rápida para step(): 1 sola llamada FFI (frame + evaluate_wheel) sin 73 escrituras de Dictionary.
+## Devuelve PackedFloat64Array(43) o vacío si no hay backend Rust activo.
+func evaluate_fast_with_frame(
+	index: int,
+	forward: Vector3,
+	right: Vector3,
+	has_frame: bool,
+	normal_load_n: float,
+	surface_name: String,
+	longitudinal_speed_m_s: float,
+	lateral_speed_m_s: float,
+	wheel_speed_rad_s: float,
+	rolling_radius_m: float,
+	camber_rad: float,
+	thermal_grip_factor: float,
+	pressure_kpa_gauge: float,
+	delta: float,
+	carcass_temperature_c: float,
+	water_mm: float = 0.0,
+	snow_mm: float = 0.0,
+	ground_temperature_c: float = 30.0,
+	winter_layer_id: String = "",
+	ice_mm: float = 0.0,
+	snow_coverage: float = -1.0,
+	ice_coverage: float = -1.0,
+	loose_gravel_coverage: float = 0.0,
+	mud_factor: float = 0.0,
+) -> PackedFloat64Array:
+	if _ensure_rust_solver() == null or index < 0 or index >= 4:
+		return PackedFloat64Array()
+	_sync_rust_configs()
+	var axle_surface_set: Dictionary = axle_surfaces[index] if index < axle_surfaces.size() else surfaces
+	if axle_surface_set.is_empty():
+		axle_surface_set = surfaces
+	var t_fric := 1.0
+	var t_stiff := 1.0
+	var t_roll := 1.0
+	var t_lon := 1.0
+	var t_lat := 0.0
+	if surface_name == "SnowDeep":
+		var db: Dictionary = axle_surface_set.get("Dirt", surfaces.get("Dirt", {}))
+		t_fric = float(db.get("friction", 1.05))
+		t_stiff = 0.5
+		t_roll = 5.5
+		t_lon = float(db.get("longitudinal_grip_ratio", 1.0))
+		t_lat = float(db.get("lateral_grip_assist", 0.0))
+	else:
+		if not axle_surface_set.has(surface_name):
+			if surface_name != "Unknown" and not surface_name.is_empty() and not missing_surface_warnings.has(surface_name):
+				missing_surface_warnings[surface_name] = true
+				push_warning("Tire contact has no surface profile for '%s'; using the original gravel/road fallback." % surface_name)
+		var ts: Dictionary = axle_surface_set.get(
+			surface_name,
+			axle_surface_set.get("Gravel", axle_surface_set.get("Road", surfaces.get("Gravel", surfaces.get("Road", {})))),
+		)
+		t_fric = float(ts.get("friction", 1.0))
+		t_stiff = float(ts.get("stiffness", 1.0))
+		t_roll = float(ts.get("rolling_resistance", 1.0))
+		t_lon = float(ts.get("longitudinal_grip_ratio", 1.0))
+		t_lat = float(ts.get("lateral_grip_assist", 0.0))
+	var sidewall_max_r := maximum_tire_deflection_m[index]
+	var est_defl := 0.0
+	var loaded := normal_load_n > 1.0e-4
+	if loaded:
+		var rig_defl := _fast_radial_deflection[index]
+		if rig_defl > 0.0:
+			est_defl = clampf(rig_defl, 0.0, sidewall_max_r * 1.5)
+		else:
+			fast_deflection_fallback_count += 1
+			TireRadialModel.update_packed_from_template(
+				_fallback_radial_coeffs, _fallback_radial_templates[index], pressure_kpa_gauge, carcass_temperature_c,
+			)
+			est_defl = TireRadialModel.invert_packed_elastic(
+				_fallback_radial_coeffs, normal_load_n, maxf(sidewall_max_r, 0.03) * 1.5,
+			)
+	_rust_inp24[0] = normal_load_n
+	_rust_inp24[1] = longitudinal_speed_m_s
+	_rust_inp24[2] = lateral_speed_m_s
+	_rust_inp24[3] = wheel_speed_rad_s
+	_rust_inp24[4] = rolling_radius_m
+	_rust_inp24[5] = camber_rad
+	_rust_inp24[6] = thermal_grip_factor
+	_rust_inp24[7] = pressure_kpa_gauge
+	_rust_inp24[8] = delta
+	_rust_inp24[9] = carcass_temperature_c
+	_rust_inp24[10] = water_mm
+	_rust_inp24[11] = snow_mm
+	_rust_inp24[12] = ground_temperature_c
+	_rust_inp24[13] = ice_mm
+	_rust_inp24[14] = snow_coverage
+	_rust_inp24[15] = ice_coverage
+	_rust_inp24[16] = loose_gravel_coverage
+	_rust_inp24[17] = mud_factor
+	_rust_inp24[18] = t_fric
+	_rust_inp24[19] = t_stiff
+	_rust_inp24[20] = t_roll
+	_rust_inp24[21] = t_lon
+	_rust_inp24[22] = t_lat
+	_rust_inp24[23] = est_defl
+	var rflags := 0
+	if surface_name == "Road":
+		rflags |= 1
+	elif surface_name == "Gravel" or surface_name == "Dirt":
+		rflags |= 2
+	elif surface_name == "Sand":
+		rflags |= 3
+	if not winter_layer_id.is_empty():
+		if winter_layer_id == "snow_packed":
+			rflags |= (1 << 3)
+		elif winter_layer_id == "snow_loose":
+			rflags |= (2 << 3)
+		elif winter_layer_id == "snow_deep":
+			rflags |= (3 << 3)
+		elif winter_layer_id == "ice":
+			rflags |= (4 << 3)
+	if _fast_recovery_low_conf[index]:
+		rflags |= (1 << 6)
+	var out: PackedFloat64Array
+	if has_frame and _rust_solver.has_method(&"evaluate_wheel_with_frame"):
+		out = _rust_solver.call("evaluate_wheel_with_frame", index, _rust_inp24, forward, right, rflags)
+	else:
+		if has_frame:
+			_rust_solver.call("rotate_patch_frame", index, forward, right)
+		out = _rust_solver.call("evaluate_wheel", index, _rust_inp24, rflags)
+	_last_rust_out[index] = out
+	_rust_state_dirty[index] = true
+	_fast_meta_surface[index] = surface_name
+	_fast_meta_winter[index] = winter_layer_id
+	_fast_meta_loaded[index] = loaded
+	if _fast_meta_floats.size() != 32:
+		_fast_meta_floats.resize(32)
+	var mb := index * 8
+	_fast_meta_floats[mb] = snow_coverage
+	_fast_meta_floats[mb + 1] = ice_coverage
+	_fast_meta_floats[mb + 2] = ice_mm
+	_fast_meta_floats[mb + 3] = loose_gravel_coverage
+	_fast_meta_floats[mb + 4] = mud_factor
+	_fast_meta_floats[mb + 5] = water_mm
+	_fast_meta_floats[mb + 6] = snow_mm
+	_fast_meta_floats[mb + 7] = ground_temperature_c
+	_fast_last_eff_radius[index] = out[6]
+	_fast_last_combined_util[index] = out[12]
+	_fast_last_relax_m[index] = out[27]
+	_fast_last_water_factor[index] = out[29] if loaded else 1.0
+	_wheel_unloaded_settled[index] = (
+		(not loaded)
+		and out[38] <= 1.0e-5
+		and out[24] <= 1.0e-6
+		and out[36] <= 1.0e-5
+		and out[37] <= 1.0e-5
+		and is_equal_approx(out[39], t_fric)
+		and is_equal_approx(out[40], t_stiff)
+		and is_equal_approx(out[41], t_roll)
+	)
+	return out
 
 
 ## Convenio de camber (explícito §4.3):
@@ -1415,6 +1680,13 @@ func reset_patch(index: int) -> void:
 	st.rolling_force = 0.0
 	st.lateral_force = 0.0
 	st.aligning_torque = 0.0
+	if index >= 0 and index < 4:
+		_rust_state_dirty[index] = false
+		_wheel_unloaded_settled[index] = false
+		_fast_last_eff_radius[index] = 0.28
+		_fast_last_combined_util[index] = 0.0
+		_fast_last_relax_m[index] = st.relaxation_length_m
+		_fast_last_water_factor[index] = 1.0
 	st.friction_power = 0.0
 	st.energy_residue_w = 0.0
 	st.combined_utilization = 0.0
