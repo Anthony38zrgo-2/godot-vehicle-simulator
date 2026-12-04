@@ -94,7 +94,7 @@ func _process(_delta: float) -> void:
 		vehicle = get_node_or_null(vehicle_path) as RallyEscortVehicle
 	if vehicle == null:
 		return
-	published = vehicle.get_presentation_snapshot()
+	published = vehicle.get_presentation_snapshot().duplicate()
 	published["course"] = session_state.get("course", {})
 	published["competition"] = session_state.get("competition", {})
 	start_lights.call("present", session_state.get("start_sequence", {}))

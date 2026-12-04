@@ -145,6 +145,7 @@ const SurfaceMixer = preload("res://scripts/audio/surface_mix.gd")
 const PhaseLockedEngineBank = preload("res://scripts/audio/phase_locked_engine_bank.gd")
 const SweepGranularEngineBank = preload("res://scripts/audio/sweep_granular_engine_bank.gd")
 const EngineLowMidSynth = preload("res://scripts/audio/engine_lowmid_synth.gd")
+const LOWMID_SYNTH_ENABLED := false
 
 const ENGINE_VOLUME_BASE := 0.269
 const ENGINE_VOLUME_ACCELERATION := 0.112
@@ -523,6 +524,8 @@ func play_layer(voices: Array[SampleVoice]) -> void:
 
 
 func _configure_lowmid_synth(parsed_bank: Dictionary) -> void:
+	if not LOWMID_SYNTH_ENABLED:
+		return
 	var candidates: Array[String] = []
 	if vehicle != null:
 		var profile_path := str(vehicle.get("rally_profile_path"))
@@ -564,7 +567,7 @@ func _physics_process(delta: float) -> void:
 	exhaust_crackle_s = maxf(0.0, exhaust_crackle_s - delta)
 	missgear_hold_s = maxf(0.0, missgear_hold_s - delta)
 
-	var packet := vehicle.get_presentation_snapshot()
+	var packet := vehicle.simulation.get_audio_tick_state()
 	if packet.is_empty():
 		_continuous_audio_phase = 0.0
 		_continuous_audio_elapsed = 0.0
@@ -623,7 +626,7 @@ func _physics_process(delta: float) -> void:
 	_continuous_audio_phase = fmod(_continuous_audio_phase + 1.0e-6, CONTINUOUS_AUDIO_PERIOD) - 1.0e-6
 	var mix_delta := _continuous_audio_elapsed
 	_continuous_audio_elapsed = 0.0
-	_update_continuous_audio(packet, mix_delta, wheel_samples)
+	_update_continuous_audio(vehicle.get_presentation_snapshot(), mix_delta, wheel_samples)
 
 
 func _update_continuous_audio(packet: Dictionary, delta: float, wheel_samples: Array[Dictionary]) -> void:

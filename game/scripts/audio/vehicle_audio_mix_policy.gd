@@ -39,7 +39,7 @@ func accept(packet: Dictionary) -> Dictionary:
 	var rpm := float(packet.rpm)
 	var throttle := clampf(float(packet.throttle), 0.0, 1.0)
 	var maximum := maxf(float(packet.rpm_max), 1.0)
-	var slip := 0.0
+	var slip := float(packet.get("wheel_slip", 0.0))
 	for wheel in packet.get("wheels", []):
 		slip = maxf(slip, maxf(absf(float(wheel.slip_ratio)), absf(float(wheel.slip_angle_rad))))
 	var events: Array[String] = []
