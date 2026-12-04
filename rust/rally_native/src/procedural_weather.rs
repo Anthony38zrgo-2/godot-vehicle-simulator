@@ -2600,6 +2600,44 @@ impl RustProceduralWeather {
     }
 
     #[func]
+    pub fn sample_4wheels_packed(
+        &mut self,
+        progress4: PackedFloat32Array,
+        lateral4: PackedFloat32Array,
+        loaded_mask: i32,
+    ) -> PackedFloat32Array {
+        let (Some(table), Some(surface)) = (self.table.as_mut(), self.surface.as_ref()) else {
+            return PackedFloat32Array::new();
+        };
+        let p = progress4.as_slice();
+        let l = lateral4.as_slice();
+        if p.len() < 4 || l.len() < 4 {
+            return PackedFloat32Array::new();
+        }
+        let mut out = PackedFloat32Array::new();
+        out.resize(40);
+        let o = out.as_mut_slice();
+        for i in 0..4 {
+            if (loaded_mask & (1 << i)) == 0 {
+                continue;
+            }
+            let s = surface.sample_at(table, p[i], l[i]);
+            let base = i * 10;
+            o[base] = s.air_c;
+            o[base + 1] = s.ground_c;
+            o[base + 2] = s.water_mm;
+            o[base + 3] = s.snow_mm;
+            o[base + 4] = s.ice_mm;
+            o[base + 5] = s.snow_coverage;
+            o[base + 6] = s.ice_coverage;
+            o[base + 7] = s.loose_gravel_coverage;
+            o[base + 8] = s.mud_factor;
+            o[base + 9] = s.irradiance_w_m2;
+        }
+        out
+    }
+
+    #[func]
     pub fn surface_telemetry_samples(&mut self, step_m: f32) -> VarDictionary {
         let mut out = VarDictionary::new();
         let (Some(table), Some(surface)) = (self.table.as_mut(), self.surface.as_ref()) else {
@@ -5312,6 +5350,44 @@ impl RustFiveSectorWeather {
         let _ = out.insert("fog_density", s.fog_density);
         let _ = out.insert("wind_m_s", s.wind_m_s);
         let _ = out.insert("wind_direction_deg", s.wind_dir_deg);
+        out
+    }
+
+    #[func]
+    pub fn sample_4wheels_packed(
+        &self,
+        progress4: PackedFloat32Array,
+        lateral4: PackedFloat32Array,
+        loaded_mask: i32,
+    ) -> PackedFloat32Array {
+        let (Some(journey), Some(snap)) = (self.journey.as_ref(), self.snapshot.as_ref()) else {
+            return PackedFloat32Array::new();
+        };
+        let p = progress4.as_slice();
+        let l = lateral4.as_slice();
+        if p.len() < 4 || l.len() < 4 {
+            return PackedFloat32Array::new();
+        }
+        let mut out = PackedFloat32Array::new();
+        out.resize(40);
+        let o = out.as_mut_slice();
+        for i in 0..4 {
+            if (loaded_mask & (1 << i)) == 0 {
+                continue;
+            }
+            let s = snap.sample_surface_at(journey, p[i], l[i]);
+            let base = i * 10;
+            o[base] = s.air_c;
+            o[base + 1] = s.ground_c;
+            o[base + 2] = s.water_mm;
+            o[base + 3] = s.snow_mm;
+            o[base + 4] = s.ice_mm;
+            o[base + 5] = s.snow_coverage;
+            o[base + 6] = s.ice_coverage;
+            o[base + 7] = s.loose_gravel_coverage;
+            o[base + 8] = s.mud_factor;
+            o[base + 9] = s.irradiance_w_m2;
+        }
         out
     }
 

@@ -388,6 +388,19 @@ impl RustTireSolver {
         st.patch_right = [rx, ry, rz];
     }
 
+    #[func]
+    fn evaluate_wheel_with_frame(
+        &mut self,
+        wheel: i32,
+        inp24: PackedFloat64Array,
+        forward: Vector3,
+        right: Vector3,
+        flags: i32,
+    ) -> PackedFloat64Array {
+        self.rotate_patch_frame(wheel, forward, right);
+        self.evaluate_wheel(wheel, inp24, flags)
+    }
+
     /// flags:
     ///   bits 0..2: surface_kind (0=other, 1=Road, 2=Gravel/Dirt, 3=Sand)
     ///   bits 3..5: winter_layer_code (0=none, 1=snow_packed, 2=snow_loose, 3=snow_deep, 4=ice)
