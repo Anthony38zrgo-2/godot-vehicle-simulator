@@ -177,13 +177,61 @@ func test_oil_model() -> void:
 
 func test_impact_zones() -> void:
 	var vehicle := RallyEscortVehicle.new()
+	var profile := VehicleProfileLoader.load_profile("res://data/vehicles/ford-escort-rs2000/vehicle.json")
+	var col_cfg: Dictionary = profile.domains.damage.collision
 	# Test impact zone resolver
 	check(vehicle._resolve_impact_zone(Vector3(0.0, 0.35, -1.5), Vector3(0, 0, 1)) == "nose", "Must resolve nose")
 	check(vehicle._resolve_impact_zone(Vector3(0.0, 0.18, -0.8), Vector3(0, 1, 0)) == "front_underbody", "Must resolve front_underbody")
 	check(vehicle._resolve_impact_zone(Vector3(0.75, 0.4, 0.0), Vector3(-1, 0, 0)) == "side", "Must resolve side")
+	check(vehicle._resolve_impact_zone(Vector3(-0.75, 0.4, -1.4), Vector3(1, 0, 0)) == "side", "Side-normal hit near front fender must resolve side")
 	check(vehicle._resolve_impact_zone(Vector3(0.0, 0.4, 1.6), Vector3(0, 0, -1)) == "rear", "Must resolve rear")
+	check(vehicle._directional_collision_scale("nose", col_cfg) <= 1.0, "Frontal collision scale must not amplify frontal damage")
+	check(vehicle._directional_collision_scale("side", col_cfg) < 1.5, "Lateral collision scale must stay proportional (simcade)")
 	vehicle.free()
+	test_simcade_damage_targets()
 	print("PASS: test_impact_zones")
+
+
+func _fresh_damage_vehicle(domains: Dictionary) -> RallyEscortVehicle:
+	var vehicle := RallyEscortVehicle.new()
+	vehicle.simulation.domains = domains
+	vehicle.simulation.thermal_model.configure(domains)
+	vehicle.simulation.powertrain_model.configure(domains)
+	return vehicle
+
+
+func test_simcade_damage_targets() -> void:
+	var profile := VehicleProfileLoader.load_profile("res://data/vehicles/ford-escort-rs2000/vehicle.json")
+	var domains: Dictionary = profile.domains
+	var cfg: Dictionary = domains.damage.collision
+	# Piedra lateral a 30 km/h: penaliza, pero lejos del rojo.
+	var v := _fresh_damage_vehicle(domains)
+	var side_sev := clampf(v._collision_severity(30.0 / 3.6, cfg) * v._directional_collision_scale("side", cfg), 0.0, 1.0)
+	v._apply_chassis_damage("side", side_sev, 0.8, cfg)
+	var th := v.simulation.thermal_model
+	print("SIMCADE side30 rad=%.3f eng=%.3f trans=%.3f" % [th.radiator_damage, th.engine_damage, v.simulation.powertrain_model.transmission_damage])
+	check(side_sev > 0.0, "30 km/h side hit must still register damage")
+	check(th.radiator_damage < 0.15 and th.engine_damage < 0.15 and v.simulation.powertrain_model.transmission_damage < 0.15, "30 km/h side hit must stay low")
+	v.free()
+	# Frontal a 120 km/h: daño medio-alto.
+	v = _fresh_damage_vehicle(domains)
+	var front_sev := clampf(v._collision_severity(120.0 / 3.6, cfg) * v._directional_collision_scale("nose", cfg), 0.0, 1.0)
+	v._apply_chassis_damage("nose", front_sev, 0.0, cfg)
+	th = v.simulation.thermal_model
+	print("SIMCADE front120 rad=%.3f eng=%.3f trans=%.3f" % [th.radiator_damage, th.engine_damage, v.simulation.powertrain_model.transmission_damage])
+	check(th.radiator_damage >= 0.45 and th.radiator_damage <= 0.85, "120 km/h frontal must leave radiator medium-high")
+	check(th.engine_damage >= 0.30, "120 km/h frontal must damage the engine noticeably")
+	v.free()
+	# Golpe directo de rueda delantera contra piedra: transfiere algo de daño mecánico.
+	v = _fresh_damage_vehicle(domains)
+	var contact: Array[bool] = [true, false, false, false]
+	var speed: Array[float] = [60.0 / 3.6, 0.0, 0.0, 0.0]
+	var lateral: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	v._apply_wheel_impacts(contact, speed, domains.damage.wheel_collision, lateral)
+	check(v.simulation.thermal_model.engine_damage > 0.0, "frontal wheel/rock hit must transfer some chassis damage")
+	check(v.simulation.thermal_model.engine_damage < 0.15, "wheel/rock transfer must stay moderate")
+	v.free()
+	print("PASS: test_simcade_damage_targets")
 
 
 func test_wheel_damage() -> void:
@@ -196,13 +244,17 @@ func test_wheel_damage() -> void:
 	var speed: Array[float] = [0.0, 3.0, 0.0, 0.0]
 	vehicle._apply_wheel_impacts(contact, speed, cfg)
 	check(is_zero_approx(float(thermal.tire_states[1].get("leak_per_second", 0.0))), "below puncture threshold has no leak")
-	speed[1] = 7.0
+	speed[1] = 6.0
+	vehicle._apply_wheel_impacts(contact, speed, cfg)
+	check(float(thermal.tire_states[1].get("rim_deformation", 0.0)) > 0.0, "rim takes damage before tire punctures")
+	check(is_zero_approx(float(thermal.tire_states[1].get("leak_per_second", 0.0))), "moderate hit damages rim without puncturing tire")
+	check(is_zero_approx(vehicle.simulation.brake_collision_loss[1]), "below brake damage speed preserves brake")
+	speed[1] = 9.0
 	vehicle._apply_wheel_impacts(contact, speed, cfg)
 	var pressure_before := float(thermal.tire_states[1].pressure_bar_gauge)
 	thermal.advance_tire(1, 0.0, 0.0, 0.0, 1.0)
 	check(float(thermal.tire_states[1].pressure_bar_gauge) < pressure_before, "punctured tire loses pressure")
 	check(is_equal_approx(float(thermal.tire_states[1].pressure_loss_fraction), float(cfg.slow_leak_per_second)), "slow leak fraction updated")
-	check(is_zero_approx(vehicle.simulation.brake_collision_loss[1]), "below brake damage speed preserves brake")
 	speed[1] = 18.0
 	vehicle._apply_wheel_impacts(contact, speed, cfg)
 	var brake_loss := vehicle.simulation.brake_collision_loss[1]

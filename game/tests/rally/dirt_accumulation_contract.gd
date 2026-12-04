@@ -66,19 +66,19 @@ func _run() -> void:
 		ok = ok and factor > thermal.dirt_brakes[1]
 		vehicle.service_clean_dirt()
 		var washed_disc := float(thermal._brake_heat_losses(0, 300.0, 25.0, 20.0).convection_w_k)
-		ok = ok and is_equal_approx(clean_disc, washed_disc * (1.0 - 0.5625 * factor))
+		ok = ok and is_equal_approx(clean_disc, washed_disc * (1.0 - VehicleThermalModel.DIRT_BRAKE_BLOCKAGE * factor))
 		ok = ok and not vehicle.simulation.dirt.is_dirty()
 		if i == 0:
 			thermal.dirt_brakes[0] = 1.0
 			var max_dirt_disc := float(thermal._brake_heat_losses(0, 300.0, 25.0, 20.0).convection_w_k)
-			ok = ok and is_equal_approx(max_dirt_disc, washed_disc * 0.4375)
+			ok = ok and is_equal_approx(max_dirt_disc, washed_disc * (1.0 - VehicleThermalModel.DIRT_BRAKE_BLOCKAGE))
 			var duct: Dictionary = thermal.engine_config.get("water_cooling_duct", {})
 			var base := float(duct.get("base_cooling_conductance_watts_per_kelvin", 0.0))
 			thermal.advance_engine(0.01, 3000.0, 80.0, 25.0, 1.2)
 			var clean_air := thermal.water_cooling_conductance_w_k - base
 			thermal.dirt_cooler = 1.0
 			thermal.advance_engine(0.01, 3000.0, 80.0, 25.0, 1.2)
-			ok = ok and clean_air > 0.0 and is_equal_approx(thermal.water_cooling_conductance_w_k - base, clean_air * 0.70)
+			ok = ok and clean_air > 0.0 and is_equal_approx(thermal.water_cooling_conductance_w_k - base, clean_air * (1.0 - VehicleThermalModel.DIRT_RADIATOR_BLOCKAGE))
 			ok = _test_service(vehicle, saved) and ok
 		vehicle.queue_free()
 		await process_frame

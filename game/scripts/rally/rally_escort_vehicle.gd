@@ -560,8 +560,15 @@ var body_contact_vfx: Array[Dictionary] = []
 var _prev_body_contact_count: int = 0
 var _is_airborne: bool = false
 var _airborne_fall_speed: float = 0.0
-var _active_collision_zone: String = ""
-var _separation_frames: int = 10
+# Daño de chasis simcade: cada obstáculo abre una ventana de contacto donde
+# la velocidad de aproximación se captura antes de que Jolt la resuelva y el
+# impulso se acumula; cada zona aplica solo el incremento sobre su pico
+# reciente (que se rearma con el tiempo), así un roce largo con un guardarraíl
+# o rebotes sucesivos no multiplican el daño.
+const OBSTACLE_CAPTURE_SECONDS := 0.12
+const OBSTACLE_FORGET_SECONDS := 0.15
+var _obstacle_tracks: Dictionary = {}
+var _zone_impact_peak: Dictionary = {}
 var _wheel_impact_peak: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _wheel_quiet_frames: Array[int] = [0, 0, 0, 0]
 ## DiagnÃ³stico Q4 (solo sonda, OFF por defecto): impulso vertical de los
@@ -660,15 +667,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var collision_cfg: Dictionary = damage_doc.get("collision", {})
 	var min_col_speed := float(collision_cfg.get("minimum_speed_m_s", 4.0))
 	var full_col_speed := float(collision_cfg.get("full_severity_speed_m_s", 23.0))
-	var max_col_rad := float(collision_cfg.get("maximum_radiator_damage", 0.55))
-	var max_col_eng := float(collision_cfg.get("maximum_engine_damage", 0.26))
 	var col_exponent := float(collision_cfg.get("severity_exponent", 1.2))
 	var min_impulse_speed := float(collision_cfg.get("min_impulse_speed_m_s", 1.5))
 	var min_impulse := mass * min_impulse_speed
 
-	var peak_qualifying_closing_speed := 0.0
-	var peak_qualifying_local_pos := Vector3.ZERO
-	var peak_qualifying_normal := Vector3.ZERO
 	var body_contact_locals: Array[Vector3] = []
 	var obstacle_impacts := {}
 
@@ -678,10 +680,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		impulse_peak = maxf(impulse_peak, impulse)
 		if diagnostic_body_contacts_enabled:
 			body_vertical_impulse += contact_impulse.y
-		var normal := (state.transform.basis * state.get_contact_local_normal(index)).normalized()
+		# Godot PhysicsDirectBodyState3D devuelve normal, posiciones y velocidades
+		# de contacto en espacio de MUNDO ("local" significa "en este cuerpo").
+		var normal := state.get_contact_local_normal(index).normalized()
+		var local_normal := state.transform.basis.transposed() * normal
 		var velocity := state.get_contact_local_velocity_at_position(index) - state.get_contact_collider_velocity_at_position(index)
 		var closing_speed := maxf(0.0, -velocity.dot(normal))
 		var contact_local_pos := state.transform.affine_inverse() * state.get_contact_collider_position(index)
+		var self_local_pos := state.transform.affine_inverse() * state.get_contact_local_position(index)
 		body_contact_locals.append(contact_local_pos)
 
 		var collider := state.get_contact_collider_object(index)
@@ -696,26 +702,39 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			continue
 		if role == "fallen_sign":
 			continue
-		var is_obstacle: bool = (role in ["barrier", "obstacle"]) or (absf(normal.y) < 0.5)
+		# Además de obstacle/barrier, las rocas, cunetas y taludes escarpados
+		# fusionados en Terrain/Road (> ~44° respecto a la horizontal) cuentan como obstáculo.
+		var is_obstacle: bool = (role in ["barrier", "obstacle"]) or (absf(normal.y) < 0.72)
 
 		if is_obstacle and not wheel_cfg.is_empty():
 			var wheel := _impact_wheel(contact_local_pos, wheel_cfg)
-			var local_normal := state.transform.basis.transposed() * normal
 			if wheel < 0 and local_normal.z > 0.65 and contact_local_pos.z < simulation.wheel_positions_local[0].z:
 				# The bumper sits ahead of the wheel contact zones. Transfer
 				# the frontal load to the nearer front corner, or both at center.
+				var pre_speed := closing_speed
+				if _previous_impact_valid:
+					var world_pt := state.get_contact_collider_position(index)
+					var prev_com := _previous_impact_pose * center_of_mass
+					var prev_vel := _previous_impact_linear + _previous_impact_angular.cross(world_pt - prev_com)
+					pre_speed = maxf(pre_speed, -(prev_vel - state.get_contact_collider_velocity_at_position(index)).dot(normal))
 				for front in 2:
 					var x := contact_local_pos.x
 					if absf(x) > 0.15 and signf(x) != signf(simulation.wheel_positions_local[front].x):
 						continue
 					wheel_contacts[front] = true
-					if impulse >= float(wheel_cfg.minimum_impulse_ns) and closing_speed > bumper_speeds[front]:
-						bumper_speeds[front] = closing_speed
+					if impulse >= float(wheel_cfg.minimum_impulse_ns) and pre_speed > bumper_speeds[front]:
+						bumper_speeds[front] = pre_speed
 			if wheel >= 0:
 				wheel_contacts[wheel] = true
-				if impulse >= float(wheel_cfg.minimum_impulse_ns) and closing_speed > wheel_speeds[wheel]:
-					wheel_speeds[wheel] = closing_speed
-					wheel_lateral[wheel] = absf(normal.dot(state.transform.basis.x))
+				var wheel_hit_speed := closing_speed
+				if _previous_impact_valid:
+					var world_pt := state.get_contact_collider_position(index)
+					var prev_com := _previous_impact_pose * center_of_mass
+					var prev_vel := _previous_impact_linear + _previous_impact_angular.cross(world_pt - prev_com)
+					wheel_hit_speed = maxf(wheel_hit_speed, -(prev_vel - state.get_contact_collider_velocity_at_position(index)).dot(normal))
+				if impulse >= float(wheel_cfg.minimum_impulse_ns) and wheel_hit_speed > wheel_speeds[wheel]:
+					wheel_speeds[wheel] = wheel_hit_speed
+					wheel_lateral[wheel] = absf(local_normal.x)
 
 		# Only side-facing contacts contribute to generic collision sounds.
 		# The horizontal normal component discounts vertical impulse on slopes.
@@ -725,31 +744,32 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			if lateral_impulse > lateral_impulse_peak:
 				lateral_impulse_peak = lateral_impulse
 				lateral_speed_ms = closing_speed * horizontal_fraction
-				lateral_position = state.get_contact_local_position(index)
+				lateral_position = self_local_pos
 		if closing_speed > impact_speed_ms:
 			impact_speed_ms = closing_speed
-			impact_position = state.get_contact_local_position(index)
+			impact_position = self_local_pos
 
 		if _visual_damage != null and impulse >= min_impulse and closing_speed >= min_col_speed:
-			var local_normal := state.transform.basis.transposed() * normal
 			if not is_obstacle and contact_local_pos.y > 0.92 and local_normal.y < -0.35:
 				var visual_severity := pow(clampf((closing_speed - min_col_speed) / maxf(full_col_speed - min_col_speed, 0.001), 0.0, 1.0), col_exponent)
 				_visual_damage.register_impact(contact_local_pos, local_normal, visual_severity, visual_cfg)
 
 		if collider != null and not collision_cfg.is_empty() and is_obstacle:
-			var approach := closing_speed
+			var approach := maxf(closing_speed, contact_impulse.dot(normal) / maxf(mass, 1.0))
 			var world_point := state.get_contact_collider_position(index)
 			if _previous_impact_valid:
 				var previous_com := _previous_impact_pose * center_of_mass
 				var previous_velocity := _previous_impact_linear + _previous_impact_angular.cross(world_point - previous_com)
 				approach = maxf(approach, -(previous_velocity - state.get_contact_collider_velocity_at_position(index)).dot(normal))
-			var key: int = collider.get_instance_id()
-			var event: Dictionary = obstacle_impacts.get(key, {"impulse": 0.0, "speed": 0.0, "position": contact_local_pos, "normal": state.transform.basis.transposed() * normal})
+			var hit_zone_raw := _resolve_impact_zone(contact_local_pos, local_normal)
+			var key := "%d:%s" % [collider.get_instance_id(), hit_zone_raw]
+			var event: Dictionary = obstacle_impacts.get(key, {"impulse": 0.0, "speed": 0.0, "position": contact_local_pos, "normal": local_normal, "zone": hit_zone_raw})
 			event.impulse += impulse
 			if approach > float(event.speed):
 				event.speed = approach
 				event.position = contact_local_pos
-				event.normal = state.transform.basis.transposed() * normal
+				event.normal = local_normal
+				event.zone = hit_zone_raw
 			obstacle_impacts[key] = event
 
 		var tangent_speed := (velocity - normal * velocity.dot(normal)).length()
@@ -776,34 +796,56 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			else:
 				scrape_power += force * tangent_speed
 
-	for event: Dictionary in obstacle_impacts.values():
-		if float(event.impulse) >= min_impulse and float(event.speed) >= min_col_speed and float(event.speed) > peak_qualifying_closing_speed:
-			peak_qualifying_closing_speed = float(event.speed)
-			peak_qualifying_local_pos = event.position
-			peak_qualifying_normal = event.normal
-			if _visual_damage != null:
-				var severity := pow(clampf((float(event.speed) - min_col_speed) / maxf(full_col_speed - min_col_speed, 0.001), 0.0, 1.0), col_exponent)
-				_visual_damage.register_impact(event.position, event.normal, severity, visual_cfg)
+	# Ventanas de contacto por obstáculo (ver _obstacle_tracks).
+	var frame_dt := maxf(state.step, 0.0001)
+	var zone_hits := {}
+	for key in obstacle_impacts:
+		var event: Dictionary = obstacle_impacts[key]
+		var track: Dictionary = _obstacle_tracks.get(key, {"speed": 0.0, "impulse": 0.0, "age": 0.0, "quiet": 0.0, "position": event.position, "normal": event.normal})
+		track.age = float(track.age) + frame_dt
+		track.quiet = 0.0
+		track.impulse = float(track.impulse) + float(event.impulse)
+		if float(event.speed) > float(track.speed) + 1.5 and float(track.age) > OBSTACLE_CAPTURE_SECONDS:
+			track.age = frame_dt
+		if float(track.age) <= OBSTACLE_CAPTURE_SECONDS:
+			if float(event.speed) >= float(track.speed):
+				track.speed = float(event.speed)
+				track.position = event.position
+				track.normal = event.normal
+		else:
+			# Contacto sostenido (apoyado en piedra, rozando guardarraíl):
+			# solo cuenta la aproximación viva, no la captura inicial.
+			track.speed = float(event.speed)
+			track.position = event.position
+			track.normal = event.normal
+		_obstacle_tracks[key] = track
+		if float(track.impulse) < min_impulse or float(track.speed) < min_col_speed:
+			continue
+		var zone := _resolve_impact_zone(track.position, track.normal)
+		var severity := clampf(_collision_severity(float(track.speed), collision_cfg) * _directional_collision_scale(zone, collision_cfg), 0.0, 1.0)
+		if _visual_damage != null:
+			_visual_damage.register_impact(track.position, track.normal, severity, visual_cfg)
+		if severity > float((zone_hits.get(zone, {}) as Dictionary).get("severity", 0.0)):
+			zone_hits[zone] = {"severity": severity, "position": track.position}
+	for key in _obstacle_tracks.keys():
+		if not obstacle_impacts.has(key):
+			var stale: Dictionary = _obstacle_tracks[key]
+			stale.quiet = float(stale.quiet) + frame_dt
+			if float(stale.quiet) > OBSTACLE_FORGET_SECONDS:
+				_obstacle_tracks.erase(key)
 
-	# Resolve single debounced collision event this frame
 	last_body_contact_vertical_impulse_ns = body_vertical_impulse if diagnostic_body_contacts_enabled else 0.0
-	if peak_qualifying_closing_speed > 0.0:
-		if _separation_frames >= 4 or _active_collision_zone.is_empty():
-			var hit_zone := _resolve_impact_zone(peak_qualifying_local_pos, peak_qualifying_normal)
-			var severity := pow(clampf((peak_qualifying_closing_speed - min_col_speed) / maxf(full_col_speed - min_col_speed, 0.001), 0.0, 1.0), col_exponent)
-			var zone_weights: Dictionary = collision_cfg.get("zone_weights", {}).get(hit_zone, {})
-			var rad_dmg := severity * max_col_rad * float(zone_weights.get("radiator", 0.5))
-			var eng_dmg := severity * max_col_eng * float(zone_weights.get("engine", 0.5))
-			simulation.thermal_model.apply_damage(rad_dmg, eng_dmg)
-			var transmission_delta := severity * float(collision_cfg.get("maximum_transmission_damage", 0.0))
-			var powertrain := simulation.powertrain_model
-			powertrain.transmission_damage = clampf(powertrain.transmission_damage + transmission_delta, 0.0, 1.0)
-			_active_collision_zone = hit_zone
-		_separation_frames = 0
-	else:
-		_separation_frames += 1
-		if _separation_frames >= 6:
-			_active_collision_zone = ""
+	var rearm_s := maxf(float(collision_cfg.get("rearm_seconds", 0.6)), 0.05)
+	for zone in _zone_impact_peak.keys():
+		_zone_impact_peak[zone] = maxf(float(_zone_impact_peak[zone]) - frame_dt / rearm_s, 0.0)
+	for zone in zone_hits:
+		var hit: Dictionary = zone_hits[zone]
+		var peak := float(_zone_impact_peak.get(zone, 0.0))
+		var delta := float(hit.severity) - peak
+		if delta <= 0.0:
+			continue
+		_zone_impact_peak[zone] = float(hit.severity)
+		_apply_chassis_damage(zone, delta, (hit.position as Vector3).x, collision_cfg)
 
 	_previous_impact_pose = state.transform
 	_previous_impact_linear = state.linear_velocity
@@ -906,14 +948,53 @@ func toggle_driving_assistance(assistance_name: String) -> Dictionary:
 	return driving_assistance_state.duplicate(true)
 
 
+func _directional_collision_scale(zone: String, collision_cfg: Dictionary) -> float:
+	if zone == "nose" or zone == "front_underbody":
+		return maxf(float(collision_cfg.get("frontal_damage_scale", 1.0)), 0.0)
+	if zone == "side":
+		return maxf(float(collision_cfg.get("lateral_damage_scale", 1.0)), 0.0)
+	return 1.0
+
+
+## Curva única de severidad (0..1) a partir de la velocidad normal de cierre.
+## Con exponente > 1 los golpes leves penalizan poco y los fuertes escalan
+## de forma progresiva (aprox. a la energía del impacto).
+func _collision_severity(speed: float, collision_cfg: Dictionary) -> float:
+	var start := float(collision_cfg.get("minimum_speed_m_s", 4.0))
+	var full := maxf(float(collision_cfg.get("full_severity_speed_m_s", 23.0)), start + 0.001)
+	var exponent := maxf(float(collision_cfg.get("severity_exponent", 1.2)), 0.1)
+	return pow(clampf((speed - start) / (full - start), 0.0, 1.0), exponent)
+
+
+## Reparte un incremento de severidad de chasis entre radiador, motor,
+## transmisión y (en laterales) alineación del costado golpeado.
+func _apply_chassis_damage(zone: String, severity: float, side_x: float, collision_cfg: Dictionary) -> void:
+	if severity <= 0.0 or collision_cfg.is_empty():
+		return
+	var weights: Dictionary = collision_cfg.get("zone_weights", {}).get(zone, {})
+	var rad := severity * float(collision_cfg.get("maximum_radiator_damage", 0.55)) * float(weights.get("radiator", 0.5))
+	var eng := severity * float(collision_cfg.get("maximum_engine_damage", 0.26)) * float(weights.get("engine", 0.5))
+	simulation.thermal_model.apply_damage(rad, eng)
+	var powertrain := simulation.powertrain_model
+	var transmission := severity * float(collision_cfg.get("maximum_transmission_damage", 0.0)) * float(weights.get("transmission", 1.0))
+	powertrain.transmission_damage = clampf(powertrain.transmission_damage + transmission, 0.0, 1.0)
+	if zone == "side":
+		var transfer := float(collision_cfg.get("side_chassis_alignment_transfer", 0.0))
+		if transfer > 0.0:
+			for w in ([0, 2] if side_x < 0.0 else [1, 3]):
+				simulation.alignment_collision_damage[w] = clampf(simulation.alignment_collision_damage[w] + severity * transfer, 0.0, 1.0)
+
+
 func _resolve_impact_zone(local_pos: Vector3, normal: Vector3) -> String:
+	if absf(normal.x) > 0.7:
+		return "side"
 	if local_pos.z <= -1.25 and local_pos.y >= 0.22:
 		return "nose"
 	if local_pos.z < -0.35 and local_pos.y < 0.28:
 		return "front_underbody"
 	if local_pos.z > 1.35:
 		return "rear"
-	if absf(local_pos.x) > 0.55 or absf(normal.x) > 0.7:
+	if absf(local_pos.x) > 0.55:
 		return "side"
 	if local_pos.z <= -0.35:
 		return "nose" if local_pos.y >= 0.25 else "front_underbody"
@@ -994,8 +1075,8 @@ func _reset_to_transform(pose: Transform3D) -> void:
 	_prev_body_contact_count = 0
 	_is_airborne = false
 	_airborne_fall_speed = 0.0
-	_active_collision_zone = ""
-	_separation_frames = 10
+	_obstacle_tracks.clear()
+	_zone_impact_peak.clear()
 	_wheel_impact_peak.fill(0.0)
 	_wheel_quiet_frames.fill(0)
 
@@ -1007,8 +1088,8 @@ func prepare_for_stage() -> void:
 		sync_tire_inventory()
 	_is_airborne = false
 	_airborne_fall_speed = 0.0
-	_active_collision_zone = ""
-	_separation_frames = 10
+	_obstacle_tracks.clear()
+	_zone_impact_peak.clear()
 	_wheel_impact_peak.fill(0.0)
 	_wheel_quiet_frames.fill(0)
 
@@ -1146,23 +1227,39 @@ func _apply_wheel_impacts(contacts: Array[bool], speeds: Array[float], cfg: Dict
 		if speed <= previous:
 			continue
 		_wheel_impact_peak[i] = speed
+		if speed <= direct_speed:
+			# Golpe directo de rueda (piedra, bordillo): una fracción llega a
+			# la suspensión/subchasis, para que ningún choque fuerte quede sin
+			# penalizar la mecánica aunque no toque la carrocería.
+			var collision_cfg: Dictionary = simulation.domains.get("damage", {}).get("collision", {})
+			var transfer := float(collision_cfg.get("wheel_chassis_transfer", 0.0))
+			if transfer > 0.0:
+				var target_zone := "front_underbody" if i < 2 else "rear"
+				var candidate := _collision_severity(speed, collision_cfg) * transfer
+				var existing := float(_zone_impact_peak.get(target_zone, 0.0))
+				if i < 2:
+					existing = maxf(existing, float(_zone_impact_peak.get("nose", 0.0)))
+				if candidate > existing:
+					_zone_impact_peak[target_zone] = maxf(float(_zone_impact_peak.get(target_zone, 0.0)), candidate)
+					_apply_chassis_damage(target_zone, candidate - existing, simulation.wheel_positions_local[i].x if i < simulation.wheel_positions_local.size() else 0.0, collision_cfg)
 		var tire: Dictionary = simulation.thermal_model.tire_states[i]
 		var lateral_fraction := lateral[i] if i < lateral.size() else 1.0
 		if speed > direct_speed:
 			lateral_fraction = 0.0
 		var alignment_increase := _impact_severity_increase(speed, previous, float(cfg.alignment_start_speed_m_s), float(cfg.alignment_full_speed_m_s))
-		simulation.alignment_collision_damage[i] = clampf(simulation.alignment_collision_damage[i] + alignment_increase * lerpf(0.5, 1.0, lateral_fraction), 0.0, 1.0)
-		var component_weight := lerpf(0.25, 1.0, lateral_fraction)
+		simulation.alignment_collision_damage[i] = clampf(simulation.alignment_collision_damage[i] + alignment_increase * lerpf(0.35, 1.35, lateral_fraction), 0.0, 1.0)
+		var rim_weight := lerpf(0.25, 1.35, lateral_fraction)
 		var rim_increase := _impact_severity_increase(speed, previous, float(cfg.rim_start_speed_m_s), float(cfg.rim_full_speed_m_s))
-		tire.rim_deformation = clampf(float(tire.get("rim_deformation", 0.0)) + rim_increase * component_weight, 0.0, 1.0)
-		var puncture_speed := speed / lerpf(1.0, 1.2, lateral_fraction)
+		tire.rim_deformation = clampf(float(tire.get("rim_deformation", 0.0)) + rim_increase * rim_weight, 0.0, 1.0)
+		var puncture_speed := speed * lerpf(0.90, 1.10, lateral_fraction)
 		if speed <= direct_speed and puncture_speed >= float(cfg.puncture_speed_m_s):
 			var leak := float(cfg.fast_leak_per_second) if puncture_speed >= float(cfg.cut_speed_m_s) else float(cfg.slow_leak_per_second)
 			tire.leak_per_second = maxf(float(tire.get("leak_per_second", 0.0)), leak)
+		var brake_weight := lerpf(0.20, 1.25, lateral_fraction)
 		var start := float(cfg.brake_damage_speed_m_s)
 		var increase := _impact_severity_increase(speed, previous, start, float(cfg.full_brake_damage_speed_m_s))
 		simulation.brake_collision_loss[i] = minf(
-			simulation.brake_collision_loss[i] + increase * component_weight * float(cfg.maximum_brake_loss_per_impact),
+			simulation.brake_collision_loss[i] + increase * brake_weight * float(cfg.maximum_brake_loss_per_impact),
 			1.0 - float(cfg.minimum_brake_factor)
 		)
 

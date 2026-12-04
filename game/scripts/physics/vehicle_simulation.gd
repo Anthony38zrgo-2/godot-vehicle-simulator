@@ -1826,12 +1826,14 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_substep_cached_load_scale[i] = load_scale
 				var tire_force := _substep_cached_tire_force[i] * load_scale
 				var sat_torque := _substep_cached_sat_torque[i] * load_scale
-				if i < 2:
-					front_road_torque_nm += _substep_cached_mz_nm[i] * load_scale
 				var spin := wheel_spins[i]
 				var phase := wheel_rotation_angles[i] + spin * h * 0.5
-				var vibration := float(thermal_state.rim_deformation) * minf(spin * spin * 0.025, normal_load * 0.12) * sin(phase)
-				var vib := normal * vibration
+				var rim_def := float(thermal_state.rim_deformation)
+				if i < 2:
+					front_road_torque_nm += _substep_cached_mz_nm[i] * load_scale + _rim_shimmy_torque(i, rim_def, spin, phase, normal_load)
+				var lat_axis := pred_right_chassis.slide(normal)
+				lat_axis = lat_axis.normalized() if lat_axis.length_squared() > 1e-6 else pred_right_chassis
+				var vib := _rim_vibration_force(rim_def, spin, phase, normal_load, normal, lat_axis)
 				F_patch += tire_force + vib
 				T_patch += r_patch.cross(tire_force + vib) + sat_torque
 				J_tang_hub[i] = (tire_force + vib).dot(unsprung_rig.tick_e_wheel[i]) * h
@@ -1964,8 +1966,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			if normal_load > 0.0:
 				var spin := wheel_spins[i]
 				var phase := wheel_rotation_angles[i] + spin * h * 0.5
-				var vibration := float(thermal_state.rim_deformation) * minf(spin * spin * 0.025, normal_load * 0.12) * sin(phase)
-				vib = normal * vibration
+				var rim_def := float(thermal_state.rim_deformation)
+				if i < 2:
+					front_road_torque_nm += _rim_shimmy_torque(i, rim_def, spin, phase, normal_load)
+				vib = _rim_vibration_force(rim_def, spin, phase, normal_load, normal, right)
 				F_patch += tire_force + vib
 				T_patch += r_patch.cross(tire_force + vib) + sat_torque
 				J_tang_hub[i] = (tire_force + vib).dot(unsprung_rig.tick_e_wheel[i]) * h
@@ -2382,9 +2386,9 @@ static func mud_plowing_force_n(mud: float, load_n: float, speed_m_s: float) -> 
 
 
 func sync_dirt_factors() -> void:
-	thermal_model.dirt_cooler = dirt.level(0, 0.60) if dirt_radiator_enabled else 0.0
+	thermal_model.dirt_cooler = dirt.level(0, 0.75) if dirt_radiator_enabled else 0.0
 	for i in 4:
-		thermal_model.dirt_brakes[i] = dirt.level(i + 1, 0.50)
+		thermal_model.dirt_brakes[i] = dirt.level(i + 1, 0.65)
 
 
 func set_final_drive_preset(preset: String) -> bool:
@@ -2460,6 +2464,26 @@ func _step_steering_rack_1dof(h: float, input_value: float, road_torque_nm: floa
 		steering_rack_angle_rad = -max_angle
 		steering_rack_vel_rad_s = maxf(steering_rack_vel_rad_s, 0.0)
 	steering_ffb_torque_nm = kingpin_torque_nm
+
+
+## Fuerza oscilante (vertical + alabeo lateral) inducida por una llanta deformada.
+func _rim_vibration_force(rim_def: float, spin: float, phase: float, normal_load: float, normal: Vector3, lateral_axis: Vector3) -> Vector3:
+	if rim_def <= 0.0001 or normal_load <= 0.0:
+		return Vector3.ZERO
+	var spin_sq := spin * spin
+	var vertical := rim_def * minf(spin_sq * 0.075, normal_load * 0.30) * sin(phase)
+	var lateral := rim_def * minf(spin_sq * 0.030, normal_load * 0.14) * cos(phase)
+	return normal * vertical + lateral_axis * lateral
+
+
+## Par oscilante (shimmy) en el eje de dirección cuando un rin delantero está doblado.
+func _rim_shimmy_torque(index: int, rim_def: float, spin: float, phase: float, normal_load: float) -> float:
+	if index >= 2 or rim_def <= 0.0001 or normal_load <= 0.0:
+		return 0.0
+	var steer_sign := -1.0 if index == 0 else 1.0
+	var load_factor := clampf(normal_load / 2500.0, 0.25, 1.5)
+	var amp := rim_def * minf(spin * spin * 0.028, 220.0) * load_factor
+	return amp * steer_sign * cos(phase)
 
 
 func _step_carcass_windup_1dof(index: int, h: float, tire_torque_nm: float) -> float:

@@ -15,7 +15,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var car := state.get_contact_collider_object(index) as RigidBody3D
 		if car == null or not car.has_method("_apply_sign_impact"):
 			continue
-		var normal := (state.transform.basis * state.get_contact_local_normal(index)).normalized()
+		var normal := state.get_contact_local_normal(index).normalized()
 		var point := state.get_contact_collider_position(index)
 		var velocity := state.get_contact_collider_velocity_at_position(index)
 		var impulse := state.get_contact_impulse(index).length()

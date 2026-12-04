@@ -252,6 +252,16 @@ static func _validate_damage_domain(doc: Dictionary) -> Dictionary:
 			var max_transmission := float(section.get("maximum_transmission_damage", 0.0))
 			if not is_finite(max_transmission) or max_transmission < 0.0 or max_transmission > 1.0:
 				return _failure("damage.collision.maximum_transmission_damage must be in [0.0, 1.0].")
+			for scale_key in ["frontal_damage_scale", "lateral_damage_scale", "rearm_seconds"]:
+				if section.has(scale_key):
+					var scale_val := float(section.get(scale_key, -1.0))
+					if not is_finite(scale_val) or scale_val <= 0.0:
+						return _failure("damage.collision." + scale_key + " must be positive and finite.")
+			for transfer_key in ["side_chassis_alignment_transfer", "wheel_chassis_transfer"]:
+				if section.has(transfer_key):
+					var transfer_val := float(section.get(transfer_key, -1.0))
+					if not is_finite(transfer_val) or transfer_val < 0.0 or transfer_val > 1.0:
+						return _failure("damage.collision." + transfer_key + " must be in [0.0, 1.0].")
 		var exponent := float(section.get("severity_exponent", 0.0))
 		if not is_finite(exponent) or exponent <= 0.0:
 			return _failure("damage." + category + ".severity_exponent must be positive.")
@@ -266,6 +276,10 @@ static func _validate_damage_domain(doc: Dictionary) -> Dictionary:
 			var zw_eng := float(zw.get("engine", -1.0))
 			if not is_finite(zw_rad) or zw_rad < 0.0 or zw_rad > 1.0 or not is_finite(zw_eng) or zw_eng < 0.0 or zw_eng > 1.0:
 				return _failure("damage." + category + ".zone_weights." + str(zone_name) + " weights must be in [0.0, 1.0].")
+			if zw.has("transmission"):
+				var zw_tr := float(zw.get("transmission", -1.0))
+				if not is_finite(zw_tr) or zw_tr < 0.0 or zw_tr > 1.0:
+					return _failure("damage." + category + ".zone_weights." + str(zone_name) + ".transmission must be in [0.0, 1.0].")
 
 	if doc.has("visual"):
 		var visual: Variant = doc.visual
