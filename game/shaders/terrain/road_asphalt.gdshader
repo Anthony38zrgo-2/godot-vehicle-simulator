@@ -33,11 +33,15 @@ void fragment() {
 	float station = UV2.y;
 	float lateral = clamp(UV.x, 0.0, 1.0);
 	float edge = 2.0 * abs(lateral - 0.5);
-	float grain = value_noise2_sin(world_position.xz * 1.15);
+	float grain = simplex_noise2(world_position.xz * 1.05);
 	vec2 tile = psx_resolve_uv(vec2(lateral, station / 4.0));
 	vec3 pavement = texture(surface_textures, vec3(tile, 0.0)).rgb;
 	vec2 shoulder = vec2((1.0 - edge) * 1.4, tile.y);
 	vec3 worn_edge = texture(surface_textures, vec3(shoulder, 1.0)).rgb;
+	// Match the outermost pixel of the road shoulder smoothly to the gravel tone spilled onto Terrain_Dirt_*.
+	float outer_pebble = simplex_noise2(world_position.xz * 3.2 + vec2(9.1, 27.3));
+	vec3 outer_gravel_bridge = vec3(0.138, 0.116, 0.090) * clamp(0.86 + (outer_pebble - 0.5) * 0.28, 0.72, 1.16);
+	worn_edge = mix(worn_edge, outer_gravel_bridge, smoothstep(0.90, 1.0, edge));
 	pavement = mix(pavement, worn_edge, smoothstep(0.83 + grain * 0.08, 1.0, edge));
 
 	vec3 unmarked_pavement = pavement;

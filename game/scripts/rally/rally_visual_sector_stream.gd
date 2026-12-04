@@ -335,9 +335,10 @@ func sync_procedural_surface(packet: Dictionary, force: bool = false) -> void:
 		_surface_field_texture.update(_surface_field_image)
 	if _asphalt_material != null:
 		_apply_procedural_uniforms(_asphalt_material, packet)
-	var gravel_road: ShaderMaterial = _terrain_materials.get(2)
-	if gravel_road != null:
-		_apply_procedural_uniforms(gravel_road, packet)
+	for mode_key in [1, 2, 11]:
+		var terrain_mat: ShaderMaterial = _terrain_materials.get(mode_key)
+		if terrain_mat != null:
+			_apply_procedural_uniforms(terrain_mat, packet)
 
 
 func is_procedural_surface_enabled() -> bool:
@@ -514,7 +515,16 @@ func _build_sector_objects(objects: Node3D, factory: Callable) -> void:
 	var previous_count := objects.get_child_count()
 	factory.call(objects)
 	for i in range(previous_count, objects.get_child_count()):
-		ObjectMaterial.apply_tree(objects.get_child(i), _object_materials)
+		var child := objects.get_child(i)
+		ObjectMaterial.apply_tree(child, _object_materials)
+		_disable_shadows_recursive(child)
+
+
+static func _disable_shadows_recursive(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_disable_shadows_recursive(child)
 
 
 func _ready() -> void:
@@ -768,10 +778,12 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if mesh_name == "Road" and _asphalt_material != null:
 		return _asphalt_material
 	var mode := -1
+	var is_left_shoulder := false
 	if mesh_name == "Ladera DSM":
 		mode = 0
 	elif mesh_name.begins_with("Terrain_Dirt_"):
-		mode = 1
+		is_left_shoulder = mesh_name.to_lower().contains("left")
+		mode = 11 if is_left_shoulder else 1
 	elif mesh_name == "Road" and use_cdi_gravel_road:
 		mode = 2
 	elif mesh_name == "Rajuntay DEM fondo":
@@ -782,9 +794,10 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 		return null
 	if _terrain_materials.has(mode):
 		return _terrain_materials[mode]
+	var shader_mode := 1 if mode == 11 else mode
 	var material := ShaderMaterial.new()
-	material.shader = CDI_REGIONAL if mode == 4 else (CDI_BACKDROP if mode == 3 else CDI_TERRAIN)
-	if mode == 4:
+	material.shader = CDI_REGIONAL if shader_mode == 4 else (CDI_BACKDROP if shader_mode == 3 else CDI_TERRAIN)
+	if shader_mode == 4:
 		_apply_surface_psx_params(material, REGIONAL_PSX_SNAP_STRENGTH, REGIONAL_PSX_AFFINE_STRENGTH)
 	else:
 		_apply_surface_psx_params(material)
@@ -795,22 +808,25 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if _ticlio_snow_textures != null:
 		material.set_shader_parameter("ticlio_snow_textures", _ticlio_snow_textures)
 		material.set_shader_parameter("ticlio_snow_coverage", _ticlio_snow_coverage)
-	if mode != 2:
-		var shader_id := "terrain.far_regional" if mode == 4 else ("terrain.mid_backdrop" if mode == 3 else "terrain.near_blend")
+	if shader_mode != 2:
+		var shader_id := "terrain.far_regional" if shader_mode == 4 else ("terrain.mid_backdrop" if shader_mode == 3 else "terrain.near_blend")
 		_apply_ichu_biome_params(material, shader_id)
 		if _road_distance_mask != null:
 			material.set_shader_parameter("road_distance_mask", _road_distance_mask)
 			material.set_shader_parameter("road_distance_mask_enabled", true)
-		elif mode == 4:
+		elif shader_mode == 4:
 			material.set_shader_parameter("ichu_variation_strength", 0.0)
 			material.set_shader_parameter("ichu_base_chroma_preserve", 0.0)
 			material.set_shader_parameter("ichu_rain_darken", 0.0)
 			material.set_shader_parameter("ichu_rain_saturate", 0.0)
-	if mode < 3:
-		material.set_shader_parameter("terrain_mode", mode)
-	if mode == 2 and _procedural_surface_enabled and not _last_procedural_packet.is_empty():
+	if shader_mode < 3:
+		material.set_shader_parameter("terrain_mode", shader_mode)
+	if shader_mode == 1:
+		material.set_shader_parameter("shoulder_edge_uv_x", 0.0 if is_left_shoulder else 1.0)
+		material.set_shader_parameter("shoulder_is_asphalt_road", _asphalt_material != null)
+	if (shader_mode == 1 or shader_mode == 2) and _procedural_surface_enabled and not _last_procedural_packet.is_empty():
 		_apply_procedural_uniforms(material, _last_procedural_packet)
-	if mode == 2:
+	if shader_mode == 2:
 		_sky_refl_refresh = 0.0
 	_terrain_materials[mode] = material
 	return material
