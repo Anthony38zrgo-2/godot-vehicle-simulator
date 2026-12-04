@@ -6,12 +6,13 @@ render_mode unshaded, fog_disabled, cull_disabled;
 
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
+#include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
+#include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
 #include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
-#include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
 
 group_uniforms regional_lighting;
 uniform bool use_global_env = false;
@@ -162,7 +163,7 @@ void fragment() {
 
 	vec3 grass_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
 	float patch_macro = fbm_aa(p_tex.xz, 0.026, xz_fp) * 0.70 + (mid_break + 0.5) * 0.30;
-	vec3 grass_albedo = mix(grass_macro_color(grass_weights), ground_cover(p_tex, patch_macro), near_fade * 0.70 * gis.a);
+	vec3 grass_albedo = mix(grass_macro_color(grass_weights), ground_cover_varied(p_tex, base_normal, patch_macro, xz_fp), near_fade * 0.70 * gis.a);
 	grass_albedo *= mix(0.90, 1.08, patch_macro);
 
 	vec3 scree_albedo = mix(rock_albedo * vec3(1.08, 1.04, 1.00), grass_albedo * vec3(0.92, 0.86, 0.80), 0.45);

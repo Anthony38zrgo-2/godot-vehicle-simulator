@@ -6,10 +6,14 @@ render_mode fog_disabled;
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
 #include "res://shaders/lib/math/cpu_gpu_parity.gdshaderinc"
+#include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
+#include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
 #include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
+#include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
+#include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 uniform int terrain_mode = 0;
@@ -45,8 +49,8 @@ void fragment() {
 	}
 	vec2 tex_uv = psx_resolve_uv(UV);
 	vec3 n = normalize(world_normal);
-	float fine = value_noise2_sin(p_tex.xz * 0.82);
-	float patch = value_noise2_sin(p_tex.xz * 0.052) * 0.70 + fine * 0.30;
+	float fine = simplex_noise2(p_tex.xz * 0.72);
+	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70 + fine * 0.30;
 	vec3 zone = zone_layers(UV2.y);
 
 	if (terrain_mode == 2) {
@@ -54,7 +58,7 @@ void fragment() {
 		float gravel = smoothstep(0.0, 0.085 + fine * 0.030, edge);
 		ALBEDO = mix(zone_shoulder(p_tex, zone), zone_texture(tex_uv, 0.0, 4.0, zone), gravel);
 	} else {
-		vec3 cover = ground_cover(p_tex, patch);
+		vec3 cover = ground_cover_varied(p_tex, n, patch, 0.0);
 		if (terrain_mode == 1) {
 			float side = clamp(UV2.x, 0.0, 1.0);
 			float grass = smoothstep(0.37 + fine * 0.15, 0.99, side);
@@ -161,8 +165,13 @@ void fragment() {
 		ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, length(VERTEX), ditch);
 	}
 
-	float haze = depth_haze_factor(length(VERTEX));
+	float view_dist = length(VERTEX);
+	float haze = depth_haze_factor(view_dist);
 	ALBEDO = mix(ALBEDO, depth_haze_color, haze);
+	if (terrain_mode != 2) {
+		float quant_w = mix(0.55, 1.0, smoothstep(10.0, 55.0, view_dist));
+		ALBEDO = mix(ALBEDO, psx_apply_color_quantize(ALBEDO, FRAGCOORD.xy), quant_w);
+	}
 	EMISSION = mix(road_emission, depth_haze_color * 0.42, haze);
 	ROUGHNESS = mix(road_roughness, 0.96, haze);
 	SPECULAR = road_specular * (1.0 - haze);

@@ -101,6 +101,8 @@ var face_camera := false
 var fog_enabled := true
 var outline_bush_cards := false
 var visual_range_m := 0.0
+var world_tint_strength := 0.0
+var world_tint_seed := Vector2.ZERO
 var reserved_points: Array[Vector3] = []
 var sector_stream: RallyVisualSectorStream
 
@@ -948,7 +950,12 @@ func _make_material(visual: MeshInstance3D) -> Material:
 		outlined.set_shader_parameter("psx_snap_strength", ObjectMaterial.DEFAULT_PSX_SNAP_STRENGTH)
 		outlined.set_shader_parameter("psx_affine_strength", ObjectMaterial.DEFAULT_PSX_AFFINE_STRENGTH)
 		material.next_pass = outlined
-	return ObjectMaterial.from_standard(material)
+	var psx_mat := ObjectMaterial.from_standard(material)
+	if world_tint_strength > 0.0 and psx_mat is ShaderMaterial:
+		var sm := psx_mat as ShaderMaterial
+		sm.set_shader_parameter("world_tint_strength", world_tint_strength)
+		sm.set_shader_parameter("world_tint_seed", world_tint_seed)
+	return psx_mat
 
 
 func _pick_variant(rng: RandomNumberGenerator, entries: Array[Dictionary]) -> int:

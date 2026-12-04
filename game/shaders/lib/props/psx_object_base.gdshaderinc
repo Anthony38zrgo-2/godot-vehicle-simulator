@@ -1,5 +1,6 @@
 // Shared PSX stage object surface (opaque / alpha / fog / no-fog wrappers).
-// Depends on: lib/math/coordinates.gdshaderinc, lib/retro/psx_projection.gdshaderinc
+// Depends on: lib/math/hash_noise.gdshaderinc, lib/math/coordinates.gdshaderinc,
+//             lib/atmosphere/global_env_uniforms.gdshaderinc, lib/retro/psx_projection.gdshaderinc
 
 uniform sampler2D texture_nearest : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D texture_nearest_clamped : source_color, hint_default_white, filter_nearest_mipmap, repeat_disable;
@@ -23,8 +24,35 @@ uniform bool unshaded_surface = false;
 uniform vec3 emission_tint : source_color = vec3(0.0);
 uniform float emission_strength = 0.0;
 uniform vec3 backlight_tint : source_color = vec3(0.0);
+uniform float world_tint_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 world_tint_seed = vec2(0.0, 0.0);
+uniform vec3 world_tint_golden : source_color = vec3(1.06, 1.01, 0.90);
+uniform vec3 world_tint_olive : source_color = vec3(0.84, 0.92, 0.78);
+uniform vec3 world_tint_scorched : source_color = vec3(0.95, 0.84, 0.76);
+uniform float world_tint_rain_darken : hint_range(0.0, 0.45) = 0.16;
+uniform float world_tint_rain_saturate : hint_range(0.0, 0.45) = 0.14;
+
+varying vec3 v_world_tint;
 
 void vertex() {
+	v_world_tint = vec3(1.0);
+	if (world_tint_strength > 0.001) {
+		const mat2 ROT1 = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
+		const mat2 ROT2 = mat2(vec2(0.5403, -0.8415), vec2(0.8415, 0.5403));
+		vec2 pos = MODEL_MATRIX[3].xz + world_tint_seed;
+		vec2 warp = vec2(
+			simplex_noise2(pos * 0.0095 + vec2(17.3, 41.9)) - 0.5,
+			simplex_noise2(ROT1 * pos * 0.0095 + vec2(63.1, 12.7)) - 0.5
+		) * 44.0;
+		vec2 pw = pos + warp;
+		float macro_n = simplex_noise2(pw * 0.0072) * 0.62 + simplex_noise2(ROT1 * pw * 0.0155 + vec2(29.4, 11.2)) * 0.38;
+		float meso_n = simplex_noise2(ROT2 * pw * 0.026 + vec2(91.7, 37.3)) * 0.60 + simplex_noise2(ROT1 * pw * 0.058 + vec2(14.8, 57.6)) * 0.40;
+		float tuft_n = simplex_noise2(pos * 0.42 + vec2(5.1, 83.2));
+		vec3 patch_tint = mix(world_tint_golden, world_tint_olive, smoothstep(0.30, 0.82, macro_n) * 0.72);
+		patch_tint = mix(patch_tint, world_tint_scorched, smoothstep(0.32, 0.84, meso_n) * 0.55);
+		patch_tint *= mix(0.88, 1.10, tuft_n);
+		v_world_tint = mix(vec3(1.0), patch_tint, world_tint_strength);
+	}
 	if (billboard_y) {
 		MODELVIEW_MATRIX = upright_billboard_y(MODEL_MATRIX, VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[0].xyz);
 		MODELVIEW_NORMAL_MATRIX = transpose(inverse(mat3(MODELVIEW_MATRIX)));
@@ -55,6 +83,15 @@ void fragment() {
 	}
 	if (color.a < alpha_cutoff) {
 		discard;
+	}
+	if (world_tint_strength > 0.001) {
+		color.rgb *= v_world_tint;
+		float rain = clamp(rally_rain_intensity, 0.0, 1.0);
+		if (rain > 0.001) {
+			float rl = luma_rec709(color.rgb);
+			color.rgb = mix(vec3(rl), color.rgb, 1.0 + rain * world_tint_rain_saturate) * (1.0 - rain * world_tint_rain_darken);
+		}
+		color.rgb = psx_apply_color_quantize(color.rgb, FRAGCOORD.xy);
 	}
 	ALBEDO = unshaded_surface ? vec3(0.0) : color.rgb;
 	EMISSION = emission_tint * emission_strength + (unshaded_surface ? color.rgb : vec3(0.0));

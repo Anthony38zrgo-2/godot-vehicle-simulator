@@ -5,18 +5,24 @@ render_mode fog_disabled, specular_disabled;
 
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
+#include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
+#include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
+#include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
+#include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 varying vec3 world_point;
+varying vec3 world_normal;
 varying vec3 v_world_affine;
 varying float v_affine_w;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_point = wp;
+	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = psx_snap_clip(clip, 1.0, psx_snap_strength);
 	float w_eff = max(clip.w, 4.0);
@@ -32,16 +38,31 @@ void fragment() {
 		vec3 affine_delta = clamp(wp_affine - p, vec3(-12.0), vec3(12.0));
 		p_tex = p + affine_delta * psx_affine_strength;
 	}
-	float patch = value_noise2_sin(p_tex.xz * 0.052) * 0.70
-		+ value_noise2_sin(p_tex.xz * 0.82) * 0.30;
-	ALBEDO = ground_cover(p_tex, patch) * terrain_macro_tone(p_tex.xz);
-	vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70
+		+ simplex_noise2(p_tex.xz * 0.72) * 0.30;
+	vec3 n = length(world_normal) > 0.001 ? normalize(world_normal) : normalize(cross(dFdx(p), dFdy(p)));
+	if (n.y < 0.0) {
+		n = -n;
+	}
+	float horizontal_distance = distance(world_point.xz, CAMERA_POSITION_WORLD.xz);
+	float edge_noise = simplex_noise2(p.xz * 0.020 + vec2(11.3, 57.9)) * 0.65
+		+ simplex_noise2(rotate2d(p.xz, 0.80, 0.60) * 0.054 + vec2(43.1, 17.4)) * 0.35;
+	float fade_dist = horizontal_distance + (edge_noise - 0.5) * 80.0;
+	float backdrop_alpha = 1.0 - smoothstep(95.0, 360.0, fade_dist);
+
+	vec3 near_cover = ground_cover_varied(p_tex, n, patch, 0.0) * terrain_macro_tone(p_tex.xz);
+	vec4 gis = grass_coverage(p_tex);
+	vec3 dem_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
+	vec3 dem_base = grass_macro_color(dem_weights) * mix(0.90, 1.08, patch);
+	ALBEDO = mix(dem_base, near_cover, smoothstep(0.0, 0.45, backdrop_alpha));
+
 	float view_dist = length(VERTEX);
 	ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, view_dist, 0.0);
 	float haze = depth_haze_factor(view_dist);
-	ALBEDO = mix(ALBEDO, depth_haze_color, haze);
+	vec3 hazed = mix(ALBEDO, depth_haze_color, haze);
+	float quant_w = mix(0.55, 1.0, smoothstep(10.0, 55.0, view_dist));
+	ALBEDO = mix(hazed, psx_apply_color_quantize(hazed, FRAGCOORD.xy), quant_w);
 	EMISSION = depth_haze_color * (0.42 * haze);
-	float horizontal_distance = distance(world_point.xz, CAMERA_POSITION_WORLD.xz);
-	ALPHA = 1.0 - smoothstep(125.0, 340.0, horizontal_distance);
+	ALPHA = backdrop_alpha;
 	ROUGHNESS = 0.95;
 }

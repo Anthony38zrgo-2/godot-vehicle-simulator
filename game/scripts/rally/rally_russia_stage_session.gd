@@ -419,9 +419,11 @@ func _build_stage_grass() -> void:
 		grass.min_spacing_m = 0.34
 		grass.face_camera = true
 		grass.visual_range_m = 170.0
+		grass.world_tint_strength = 0.80
 		grass.sector_stream = sector_stream
 		if sector_stream != null:
 			grass.grass_gis = sector_stream.grass_gis_at
+			grass.world_tint_seed = sector_stream.ichu_color_seed
 		if map_id == "cdi_stage4" and sector_stream != null:
 			grass.snow_coverage = sector_stream.snow_coverage_at
 		grass.reserved_points = occupied
@@ -1334,10 +1336,13 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 		stream.name = "VisualSectorStream"
 		stream.sky_node = weather_sky_node
 		stream.use_cdi_gravel_road = str(resolved.stage_config.get("surface", "")) != "asphalt"
-		if str(resolved.track_id).begins_with("cdi_stage") and not stream.load_cdi_palette(visual_path.get_base_dir()):
-			push_error("Could not load the terrain palette for " + str(resolved.track_id))
-			stream.free()
-			return false
+		if str(resolved.track_id).begins_with("cdi_stage"):
+			if not stream.load_cdi_palette(visual_path.get_base_dir()):
+				push_error("Could not load the terrain palette for " + str(resolved.track_id))
+				stream.free()
+				return false
+			if map_course != null and map_course.points.size() >= 2:
+				stream.build_road_distance_mask(map_course.points)
 		var proc_active := _is_procedural_climate_active(resolved)
 		var source: Dictionary = resolved.manifest.get("source", {})
 		if source.get("surface_texture_pack") == "asfalto_estepa":

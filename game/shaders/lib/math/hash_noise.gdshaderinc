@@ -98,3 +98,33 @@ float luma_rec709(vec3 rgb) {
 float luma_bt601(vec3 rgb) {
 	return dot(rgb, vec3(0.299, 0.587, 0.114));
 }
+
+// Isotropic 2D Simplex noise in [0, 1] (triangular lattice, no X/Z square grid artifacts).
+float simplex_noise2(vec2 p) {
+	const float K1 = 0.36602540378; // (sqrt(3) - 1) / 2
+	const float K2 = 0.21132486540; // (3 - sqrt(3)) / 6
+	vec2 i = floor(p + (p.x + p.y) * K1);
+	vec2 a = p - i + (i.x + i.y) * K2;
+	float m = step(a.y, a.x);
+	vec2 o = vec2(m, 1.0 - m);
+	vec2 b = a - o + K2;
+	vec2 c = a - 1.0 + 2.0 * K2;
+	vec3 h = max(0.5 - vec3(dot(a, a), dot(b, b), dot(c, c)), 0.0);
+	vec2 g0 = hash22(i) * 2.0 - 1.0;
+	vec2 g1 = hash22(i + o) * 2.0 - 1.0;
+	vec2 g2 = hash22(i + 1.0) * 2.0 - 1.0;
+	vec3 n = h * h * h * h * vec3(dot(a, g0), dot(b, g1), dot(c, g2));
+	return clamp(dot(n, vec3(70.0)) * 0.5 + 0.5, 0.0, 1.0);
+}
+
+// Anti-aliased 3-octave rotated Simplex FBM in [0, 1].
+float simplex_fbm_aa(vec2 p, float f, float fp) {
+	const mat2 ROT = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
+	vec2 q = p * f;
+	float n1 = mix(0.5, simplex_noise2(q), noise_octave_weight(f, fp));
+	q = ROT * q * 2.07 + vec2(31.7, 14.3);
+	float n2 = mix(0.5, simplex_noise2(q), noise_octave_weight(f * 2.07, fp));
+	q = ROT * q * 2.13 + vec2(73.1, 52.9);
+	float n3 = mix(0.5, simplex_noise2(q), noise_octave_weight(f * 4.41, fp));
+	return n1 * 0.55 + n2 * 0.30 + n3 * 0.15;
+}

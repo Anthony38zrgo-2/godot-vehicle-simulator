@@ -17,6 +17,8 @@ const SURFACE_PSX_AFFINE_STRENGTH := 0.45
 const REGIONAL_PSX_SNAP_STRENGTH := 0.40
 const REGIONAL_PSX_AFFINE_STRENGTH := 0.45
 const ShaderEnvironmentBus := preload("res://scripts/shaders/shader_environment_bus.gd")
+const ShaderPresetResolver := preload("res://scripts/shaders/shader_preset_resolver.gd")
+const ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_factory.gd")
 const CDI_ASPHALT_TEXTURES := "res://assets/rally/CDI/asfalto_estepa/"
 const ASPHALT_LAYERS := [
 	"j_tm1", "j_tm6", "j_tml1", "j_tml2", "j_tml3", "j_tml4", "j_tml5", "j_tml6",
@@ -53,6 +55,7 @@ var sky_node: Node = null
 var _grass_gis: Texture2D
 var _grass_gis_pixels: Image
 var _grass_gis_bounds: Vector4
+var _road_distance_mask: ImageTexture
 var _terrain_materials := {}
 var _ticlio_drainage_material: StandardMaterial3D
 var _procedural_surface_enabled: bool = false
@@ -62,9 +65,17 @@ var _surface_field_revision: int = -1
 var _last_procedural_packet: Dictionary = {}
 var use_rust_backend: bool = true
 var _rust_gis: RefCounted = null
+var ichu_color_seed := Vector2.ZERO
+var ichu_biome_preset := "terrain.biome.andean_puna"
 
 
 func load_cdi_palette(stage_dir: String) -> bool:
+	var stage_name := stage_dir.get_file()
+	if ichu_color_seed == Vector2.ZERO and not stage_name.is_empty():
+		var h := hash(stage_name + "_ichu")
+		ichu_color_seed = Vector2(float(h & 0x3FF) * 0.73, float((h >> 10) & 0x3FF) * 0.73)
+	if stage_name == "cdi_stage4":
+		ichu_biome_preset = "terrain.biome.ticlio_winter"
 	var mask_dir := stage_dir.path_join("puna_seca")
 	_grass_gis = load(mask_dir.path_join("pastizal_gis.png")) as Texture2D
 	var bounds: Variant = JSON.parse_string(FileAccess.get_file_as_string(mask_dir.path_join("pastizal_gis.json")))
@@ -100,6 +111,105 @@ func load_cdi_palette(stage_dir: String) -> bool:
 		return false
 	terrain_palette = palette
 	return true
+
+
+## Builds an R8 distance-to-road texture aligned with _grass_gis_bounds (1 byte = 1 m, max 255 m)
+## so near terrain, mid backdrop, and far regional DEM share an identical world-space transition.
+func build_road_distance_mask(route: Array[Vector3]) -> void:
+	if route.size() < 2 or _grass_gis_bounds.z <= 0.0 or _grass_gis_bounds.w <= 0.0:
+		return
+	const GRID_W := 192
+	const GRID_H := 192
+	const MAX_DIST_M := 255.0
+	var min_x := _grass_gis_bounds.x
+	var min_z := _grass_gis_bounds.y
+	var size_x := _grass_gis_bounds.z
+	var size_z := _grass_gis_bounds.w
+	var dx_m := size_x / float(GRID_W)
+	var dz_m := size_z / float(GRID_H)
+	var diag_m := sqrt(dx_m * dx_m + dz_m * dz_m)
+	var total := GRID_W * GRID_H
+	var dist := PackedFloat32Array()
+	dist.resize(total)
+	dist.fill(MAX_DIST_M)
+
+	var sample_step := maxf(minf(dx_m, dz_m) * 0.45, 2.0)
+	for i in range(route.size() - 1):
+		var a := route[i]
+		var b := route[i + 1]
+		var seg_dx := b.x - a.x
+		var seg_dz := b.z - a.z
+		var seg_len := sqrt(seg_dx * seg_dx + seg_dz * seg_dz)
+		var steps := maxi(1, int(ceil(seg_len / sample_step)))
+		for s in range(steps + 1):
+			var t := float(s) / float(steps)
+			var wx := a.x + seg_dx * t
+			var wz := a.z + seg_dz * t
+			var fx := ((wx - min_x) / size_x) * float(GRID_W) - 0.5
+			var fz := ((wz - min_z) / size_z) * float(GRID_H) - 0.5
+			var cx := clampi(roundi(fx), 0, GRID_W - 1)
+			var cz := clampi(roundi(fz), 0, GRID_H - 1)
+			var y0 := maxi(0, cz - 1)
+			var y1 := mini(GRID_H - 1, cz + 1)
+			var x0 := maxi(0, cx - 1)
+			var x1 := mini(GRID_W - 1, cx + 1)
+			for gy in range(y0, y1 + 1):
+				var world_gy := min_z + (float(gy) + 0.5) * dz_m
+				var dz := world_gy - wz
+				var row := gy * GRID_W
+				for gx in range(x0, x1 + 1):
+					var world_gx := min_x + (float(gx) + 0.5) * dx_m
+					var dx := world_gx - wx
+					var d := sqrt(dx * dx + dz * dz)
+					var idx := row + gx
+					if d < dist[idx]:
+						dist[idx] = d
+
+	# Two-pass metric chamfer distance transform (O(W * H)).
+	for y in range(GRID_H):
+		var row := y * GRID_W
+		var prev_row := row - GRID_W
+		for x in range(GRID_W):
+			var idx := row + x
+			var best := dist[idx]
+			if x > 0:
+				best = minf(best, dist[idx - 1] + dx_m)
+			if y > 0:
+				best = minf(best, dist[prev_row + x] + dz_m)
+				if x > 0:
+					best = minf(best, dist[prev_row + x - 1] + diag_m)
+				if x + 1 < GRID_W:
+					best = minf(best, dist[prev_row + x + 1] + diag_m)
+			dist[idx] = best
+
+	for y in range(GRID_H - 1, -1, -1):
+		var row := y * GRID_W
+		var next_row := row + GRID_W
+		for x in range(GRID_W - 1, -1, -1):
+			var idx := row + x
+			var best := dist[idx]
+			if x + 1 < GRID_W:
+				best = minf(best, dist[idx + 1] + dx_m)
+			if y + 1 < GRID_H:
+				best = minf(best, dist[next_row + x] + dz_m)
+				if x + 1 < GRID_W:
+					best = minf(best, dist[next_row + x + 1] + diag_m)
+				if x > 0:
+					best = minf(best, dist[next_row + x - 1] + diag_m)
+			dist[idx] = best
+
+	var bytes := PackedByteArray()
+	bytes.resize(total)
+	for i in range(total):
+		bytes[i] = clampi(roundi(dist[i]), 0, 255)
+	var img := Image.create_from_data(GRID_W, GRID_H, false, Image.FORMAT_R8, bytes)
+	_road_distance_mask = ImageTexture.create_from_image(img)
+	for mode_key in _terrain_materials:
+		if int(mode_key) != 2:
+			var mat := _terrain_materials[mode_key] as ShaderMaterial
+			if mat != null:
+				mat.set_shader_parameter("road_distance_mask", _road_distance_mask)
+				mat.set_shader_parameter("road_distance_mask_enabled", true)
 
 
 func _load_surface_layers(paths: Array[String], size: int = 0) -> Texture2DArray:
@@ -685,6 +795,17 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if _ticlio_snow_textures != null:
 		material.set_shader_parameter("ticlio_snow_textures", _ticlio_snow_textures)
 		material.set_shader_parameter("ticlio_snow_coverage", _ticlio_snow_coverage)
+	if mode != 2:
+		var shader_id := "terrain.far_regional" if mode == 4 else ("terrain.mid_backdrop" if mode == 3 else "terrain.near_blend")
+		_apply_ichu_biome_params(material, shader_id)
+		if _road_distance_mask != null:
+			material.set_shader_parameter("road_distance_mask", _road_distance_mask)
+			material.set_shader_parameter("road_distance_mask_enabled", true)
+		elif mode == 4:
+			material.set_shader_parameter("ichu_variation_strength", 0.0)
+			material.set_shader_parameter("ichu_base_chroma_preserve", 0.0)
+			material.set_shader_parameter("ichu_rain_darken", 0.0)
+			material.set_shader_parameter("ichu_rain_saturate", 0.0)
 	if mode < 3:
 		material.set_shader_parameter("terrain_mode", mode)
 	if mode == 2 and _procedural_surface_enabled and not _last_procedural_packet.is_empty():
@@ -693,3 +814,16 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 		_sky_refl_refresh = 0.0
 	_terrain_materials[mode] = material
 	return material
+
+
+func _apply_ichu_biome_params(material: ShaderMaterial, shader_id: String) -> void:
+	var resolved := ShaderPresetResolver.resolve_preset(ichu_biome_preset, false)
+	var params: Dictionary = resolved.get("params", {})
+	var filtered := {}
+	for key in params:
+		var name := str(key)
+		if name.begins_with("ichu_") or name.begins_with("grass_") or name.begins_with("psx_quantize") or name.begins_with("psx_color_") or name.begins_with("psx_dither_"):
+			filtered[name] = params[key]
+	if not filtered.is_empty():
+		ShaderMaterialFactory.apply_params(material, filtered, shader_id)
+	material.set_shader_parameter("ichu_color_seed", ichu_color_seed)
