@@ -2,6 +2,7 @@ extends Node3D
 ## Cubemap background and stage lighting driven by the event clock and local weather.
 const SHADER := preload("res://shaders/weather/tropospheric_sky.gdshader")
 const ShaderEnvironmentBus := preload("res://scripts/shaders/shader_environment_bus.gd")
+const PSX_COMPOSITOR_EFFECT := preload("res://scripts/rally/rally_psx_compositor_effect.gd")
 const SKY_DIR := "res://assets/weather/tropospheric/"
 const CLEAR := preload("res://assets/weather/tropospheric/day_1.png")
 const PRESETS_PATH := "res://data/weather/rally_weather_presets.json"
@@ -44,6 +45,8 @@ func _select_hour(hour: float) -> void:
 
 
 var environment := Environment.new()
+var compositor := Compositor.new()
+var psx_effect: CompositorEffect
 var sun := DirectionalLight3D.new()
 var moon := DirectionalLight3D.new()
 var material := ShaderMaterial.new()
@@ -77,11 +80,12 @@ func _ready() -> void:
 	environment.ambient_light_color = Color(0.65, 0.72, 0.82)
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR if dreamcast_visual_mode else Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = exposure
-	environment.fog_enabled = true
-	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_curve = 1.0
+	environment.fog_enabled = false
+	psx_effect = PSX_COMPOSITOR_EFFECT.new()
+	compositor.compositor_effects = [psx_effect]
 	var world := WorldEnvironment.new()
 	world.environment = environment
+	world.compositor = compositor
 	add_child(world)
 	add_child(sun)
 	add_child(moon)
@@ -181,11 +185,20 @@ func update_visuals(delta: float) -> void:
 	environment.ambient_light_color = clear_amb.lerp(Color(0.71, 0.75, 0.80), overcast)
 	environment.ambient_light_energy = lerpf(0.06, lerpf(float(visual.get("ambient_energy_clear", 0.70)),
 		float(visual.get("ambient_energy_overcast", 0.86)), overcast), daylight)
-	environment.fog_light_color = horizon
-	environment.fog_depth_end = lerpf(float(visual.get("fog_clear_end_m", 420.0)), float(visual.get("fog_storm_end_m", 165.0)), fog_weight)
-	environment.fog_depth_begin = environment.fog_depth_end * lerpf(float(visual.get("fog_start_fraction", 0.22)), 0.16, mist_boost)
-	environment.fog_sky_affect = lerpf(float(visual.get("fog_sky_affect_clear", 0.08)),
+	var fog_end := lerpf(float(visual.get("fog_clear_end_m", 420.0)), float(visual.get("fog_storm_end_m", 165.0)), fog_weight)
+	var fog_begin := fog_end * lerpf(float(visual.get("fog_start_fraction", 0.22)), 0.16, mist_boost)
+	var fog_sky := lerpf(float(visual.get("fog_sky_affect_clear", 0.08)),
 		float(visual.get("fog_sky_affect_storm", 0.44)), maxf(fog_weight, overcast * 0.35))
+	environment.fog_light_color = horizon
+	environment.fog_depth_end = fog_end
+	environment.fog_depth_begin = fog_begin
+	environment.fog_sky_affect = fog_sky
+	if psx_effect != null:
+		psx_effect.set("fog_color", horizon)
+		psx_effect.set("fog_begin", fog_begin)
+		psx_effect.set("fog_end", fog_end)
+		psx_effect.set("fog_sky_affect", fog_sky)
+		psx_effect.set("fog_max", lerpf(0.85, 1.0, maxf(fog_weight, overcast * 0.5)))
 	if environment.adjustment_enabled:
 		var sat_clear := float(visual.get("saturation_clear", 1.08))
 		var sat_storm := float(visual.get("saturation_storm", 0.92))

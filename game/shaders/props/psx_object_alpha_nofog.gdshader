@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, fog_disabled;
+render_mode cull_disabled, vertex_lighting, diffuse_lambert, specular_disabled, fog_disabled;
 
 #define PSX_OBJECT_BLEND_ALPHA
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"

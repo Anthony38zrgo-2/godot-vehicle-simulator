@@ -25,7 +25,9 @@
     "weather.precipitation_sprite": "res://shaders/weather/precipitation_sprite.gdshader",
 
     "props.psx_opaque": "res://shaders/props/psx_object_opaque.gdshader",
+    "props.psx_opaque_2sided": "res://shaders/props/psx_object_opaque_2sided.gdshader",
     "props.psx_opaque_nofog": "res://shaders/props/psx_object_opaque_nofog.gdshader",
+    "props.psx_cutout": "res://shaders/props/psx_object_cutout.gdshader",
     "props.psx_alpha": "res://shaders/props/psx_object_alpha.gdshader",
     "props.psx_alpha_nofog": "res://shaders/props/psx_object_alpha_nofog.gdshader",
     "props.foliage_outline": "res://shaders/props/foliage_card_outline.gdshader",

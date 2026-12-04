@@ -11,9 +11,6 @@ render_mode fog_disabled;
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
-#include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
-#include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
-#include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 uniform int terrain_mode = 0;
@@ -272,14 +269,7 @@ void fragment() {
 		ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, length(VERTEX), ditch);
 	}
 
-	float view_dist = length(VERTEX);
-	float haze = depth_haze_factor(view_dist);
-	ALBEDO = mix(ALBEDO, depth_haze_color, haze);
-	if (terrain_mode != 2) {
-		float quant_w = mix(0.55, 1.0, smoothstep(10.0, 55.0, view_dist));
-		ALBEDO = mix(ALBEDO, psx_apply_color_quantize(ALBEDO, FRAGCOORD.xy), quant_w);
-	}
-	EMISSION = mix(road_emission, depth_haze_color * 0.42, haze);
-	ROUGHNESS = mix(road_roughness, 0.96, haze);
-	SPECULAR = road_specular * (1.0 - haze);
+	EMISSION = road_emission;
+	ROUGHNESS = road_roughness;
+	SPECULAR = road_specular;
 }

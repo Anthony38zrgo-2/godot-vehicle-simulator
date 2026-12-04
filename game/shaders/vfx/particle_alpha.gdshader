@@ -59,12 +59,9 @@ void fragment() {
 
 	float final_alpha = sample_color.a * visibility * edge_fade * near_fade;
 	vec3 out_color = sample_color.rgb;
-	if (psx_enabled) {
+	if (psx_enabled && !opaque_sprite_mask) {
 		float pattern = psx_dither_4x4_sample(FRAGCOORD.xy, psx_dither_scale);
-		out_color = psx_quantize_rgb_bits_pattern(out_color, pattern, psx_color_bits, psx_color_dither_strength);
-		if (!opaque_sprite_mask) {
-			final_alpha = psx_quantize_scalar_pattern(final_alpha, pattern, psx_alpha_levels, psx_alpha_dither_strength);
-		}
+		final_alpha = psx_quantize_scalar_pattern(final_alpha, pattern, psx_alpha_levels, psx_alpha_dither_strength);
 	}
 	if (final_alpha < 0.005) {
 		discard;

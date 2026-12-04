@@ -31,11 +31,6 @@ void fragment() {
 	vec3 albedo = mix(c.rgb, dirt.rgb, dirt.a);
 	vec3 total_emission = emission_color * emission_energy * (1.0 - dirt.a);
 
-	if (rgb565) {
-		albedo = dc_quantize_rgb565(albedo, FRAGCOORD.xy, dither_amount);
-		total_emission = dc_quantize_rgb565(total_emission, FRAGCOORD.xy, dither_amount);
-	}
-
 	ALBEDO = albedo;
 	EMISSION = total_emission;
 	ROUGHNESS = roughness_value;

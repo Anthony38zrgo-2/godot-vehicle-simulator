@@ -7,10 +7,9 @@ render_mode fog_disabled;
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"
 #include "res://shaders/lib/math/cpu_gpu_parity.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
-#include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
-uniform sampler2DArray surface_textures : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray surface_textures : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float snow_station_m = -1.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
@@ -116,9 +115,8 @@ void fragment() {
 		? mix(wet_pavement, ribbon_snow, coverage * 0.90)
 		: mix(wet_pavement, winter_asphalt * mix(wet_opt.x, 1.0, snow_mask), coverage);
 
-	float haze = depth_haze_factor(length(VERTEX));
-	ALBEDO = mix(lit_road, depth_haze_color, haze);
-	EMISSION = mix(proc_horizon_color * sheen_w, depth_haze_color * 0.42, haze);
-	ROUGHNESS = mix(mix(wet_opt.y, 0.97, snow_blend), 0.97, haze);
-	SPECULAR = mix(wet_opt.z, 0.08, snow_blend) * (1.0 - haze);
+	ALBEDO = lit_road;
+	EMISSION = proc_horizon_color * sheen_w;
+	ROUGHNESS = mix(wet_opt.y, 0.97, snow_blend);
+	SPECULAR = mix(wet_opt.z, 0.08, snow_blend);
 }

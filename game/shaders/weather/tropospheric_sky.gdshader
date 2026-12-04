@@ -1,5 +1,4 @@
 shader_type sky;
-render_mode use_debanding;
 
 // Multi-cubemap tropospheric sky dome blending clear, weather, and twilight layers.
 

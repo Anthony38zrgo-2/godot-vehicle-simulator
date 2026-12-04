@@ -628,13 +628,6 @@ func _update_regional_lighting(delta: float) -> void:
 		env = get_world_3d().environment
 	if env != null:
 		var haze := env.fog_light_color
-		for mode_key in _terrain_materials:
-			if int(mode_key) != 4:
-				var near_mat := _terrain_materials[mode_key] as ShaderMaterial
-				if near_mat != null:
-					near_mat.set_shader_parameter("depth_haze_color", haze)
-		if _asphalt_material != null:
-			_asphalt_material.set_shader_parameter("depth_haze_color", haze)
 		if material != null:
 			var ambient := env.ambient_light_color * env.ambient_light_energy
 			material.set_shader_parameter("ambient_color", Vector3(ambient.r, ambient.g, ambient.b))

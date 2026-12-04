@@ -9,9 +9,6 @@ render_mode fog_disabled, specular_disabled;
 #include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
-#include "res://shaders/lib/atmosphere/depth_haze.gdshaderinc"
-#include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
-#include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
 varying vec3 world_point;
@@ -58,11 +55,6 @@ void fragment() {
 
 	float view_dist = length(VERTEX);
 	ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, view_dist, 0.0);
-	float haze = depth_haze_factor(view_dist);
-	vec3 hazed = mix(ALBEDO, depth_haze_color, haze);
-	float quant_w = mix(0.55, 1.0, smoothstep(10.0, 55.0, view_dist));
-	ALBEDO = mix(hazed, psx_apply_color_quantize(hazed, FRAGCOORD.xy), quant_w);
-	EMISSION = depth_haze_color * (0.42 * haze);
 	ALPHA = backdrop_alpha;
 	ROUGHNESS = 0.95;
 }

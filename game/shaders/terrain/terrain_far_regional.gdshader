@@ -186,8 +186,5 @@ void fragment() {
 	float occl = mix(1.0, cavity, rock_mask * detail_fade);
 	vec3 light = active_sun_col * (ndl * sun_gain) + active_amb_col * (sky * ambient_gain * occl);
 	vec3 lit = albedo * light;
-
-	float haze = smoothstep(haze_start, haze_end, dist) * haze_max;
-	vec3 final_color = mix(lit, active_haze_col, haze);
-	ALBEDO = psx_apply_color_quantize(final_color, FRAGCOORD.xy);
+	ALBEDO = lit;
 }

@@ -3,7 +3,9 @@ extends RefCounted
 const _ShaderRegistry := preload("res://scripts/shaders/shader_registry.gd")
 
 const SURFACE := preload("res://shaders/props/psx_object_opaque.gdshader")
+const SURFACE_2SIDED := preload("res://shaders/props/psx_object_opaque_2sided.gdshader")
 const SURFACE_NO_FOG := preload("res://shaders/props/psx_object_opaque_nofog.gdshader")
+const SURFACE_CUTOUT := preload("res://shaders/props/psx_object_cutout.gdshader")
 const SURFACE_ALPHA := preload("res://shaders/props/psx_object_alpha.gdshader")
 const SURFACE_ALPHA_NO_FOG := preload("res://shaders/props/psx_object_alpha_nofog.gdshader")
 const DEFAULT_PSX_SNAP_RESOLUTION := Vector2(320.0, 240.0)
@@ -17,8 +19,13 @@ static func from_standard(source: Material) -> Material:
 	var base := source as StandardMaterial3D
 	var material := ShaderMaterial.new()
 	match base.transparency:
-		BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
-			material.shader = SURFACE_NO_FOG if base.disable_fog else SURFACE
+		BaseMaterial3D.TRANSPARENCY_DISABLED:
+			if base.cull_mode == BaseMaterial3D.CULL_DISABLED:
+				material.shader = SURFACE_2SIDED
+			else:
+				material.shader = SURFACE_NO_FOG if base.disable_fog else SURFACE
+		BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			material.shader = SURFACE_CUTOUT
 		BaseMaterial3D.TRANSPARENCY_ALPHA:
 			if base.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
 				return source
@@ -32,7 +39,6 @@ static func from_standard(source: Material) -> Material:
 	material.set_shader_parameter("psx_affine_strength", DEFAULT_PSX_AFFINE_STRENGTH)
 	material.set_shader_parameter("tint", base.albedo_color)
 	material.set_shader_parameter("billboard_y", base.billboard_mode == BaseMaterial3D.BILLBOARD_FIXED_Y)
-	material.set_shader_parameter("cull_side", base.cull_mode)
 	material.set_shader_parameter("use_vertex_color", base.vertex_color_use_as_albedo)
 	material.set_shader_parameter("vertex_color_srgb", base.vertex_color_is_srgb)
 	material.set_shader_parameter("roughness_value", base.roughness)
@@ -46,12 +52,10 @@ static func from_standard(source: Material) -> Material:
 	if base.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 		material.set_shader_parameter("alpha_cutoff", base.alpha_scissor_threshold)
 	if base.albedo_texture != null:
-		var nearest := base.texture_filter in [BaseMaterial3D.TEXTURE_FILTER_NEAREST, BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS, BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC]
 		var repeat := base.get_flag(BaseMaterial3D.FLAG_USE_TEXTURE_REPEAT)
-		var sampler := ("texture_nearest" if nearest else "texture_smooth") + ("" if repeat else "_clamped")
+		var sampler := "texture_nearest" if repeat else "texture_nearest_clamped"
 		material.set_shader_parameter(sampler, base.albedo_texture)
 		material.set_shader_parameter("use_texture", true)
-		material.set_shader_parameter("nearest_filter", nearest)
 		material.set_shader_parameter("repeat_texture", repeat)
 		material.set_shader_parameter("uv_scale", Vector2(base.uv1_scale.x, base.uv1_scale.y))
 		material.set_shader_parameter("uv_offset", Vector2(base.uv1_offset.x, base.uv1_offset.y))
