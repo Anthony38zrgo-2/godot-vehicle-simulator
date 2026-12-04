@@ -22,7 +22,7 @@ const DEFAULT_PSX_AFFINE_STRENGTH := 0.80
 
 @export_range(0.0, 1.0) var psx_snap_strength := DEFAULT_PSX_SNAP_STRENGTH
 @export_range(0.0, 1.0) var psx_affine_strength := DEFAULT_PSX_AFFINE_STRENGTH
-@export var include_vehicle_wheels := false
+@export var include_vehicle_wheels := true
 
 const TOON := preload("res://shaders/vehicle/vehicle_toon.gdshader")
 const TOON_CUTOUT := preload("res://shaders/vehicle/vehicle_toon_cutout.gdshader")

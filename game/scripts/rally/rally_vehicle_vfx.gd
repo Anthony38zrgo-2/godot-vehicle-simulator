@@ -152,7 +152,7 @@ func _ready() -> void:
 			make_emitter(
 				"Impact%d" % i,
 				DIRT_CHIPS,
-				18,
+				6,
 				0.45,
 				Vector2(0.10, 0.24),
 				true,
@@ -161,7 +161,11 @@ func _ready() -> void:
 			)
 		)
 		var emitter := impact_pool.back() as GPUParticles3D
-		emitter.set_meta("impact_scale_curve", emitter.process_material.scale_curve)
+		var debris_material := emitter.process_material as ParticleProcessMaterial
+		var leaf_material := debris_material.duplicate() as ParticleProcessMaterial
+		leaf_material.scale_curve = null
+		emitter.set_meta("debris_material", debris_material)
+		emitter.set_meta("leaf_material", leaf_material)
 		var clang := make_impact_sprite("MetalClang%d" % i, metal_clang_frames)
 		clang.offset = Vector2(5.0, 4.0) # Atlas pivot (24, 26) relative to frame center.
 		metal_clang_pool.append(clang)
@@ -824,7 +828,6 @@ func emit_impact_effect(
 		if impact_busy[i] > 0.0 or metal_clang_pool[i].visible:
 			continue
 		var emitter := impact_pool[i]
-		var process := emitter.process_material as ParticleProcessMaterial
 		var quad := emitter.draw_pass_1 as QuadMesh
 		var material := quad.material as ShaderMaterial
 		var effect_texture: Texture2D = effect.get("texture")
@@ -834,13 +837,15 @@ func emit_impact_effect(
 		material.set_shader_parameter("body_exclusion_strength", 0.0)
 		material.set_shader_parameter("world_to_vehicle", vehicle.global_transform.affine_inverse())
 		var foliage := effect_texture in LEAVES
+		var process := emitter.get_meta("leaf_material" if foliage else "debris_material") as ParticleProcessMaterial
+		if emitter.process_material != process:
+			emitter.process_material = process
 		material.set_shader_parameter("opaque_sprite_mask", foliage or effect_texture in [MUD_CLOD, DIRT_CHIPS])
 		quad.size = quad_size
 		process.scale_min = WHEEL_PARTICLES.LEAF_SIZE if foliage else 0.10
 		process.scale_max = WHEEL_PARTICLES.LEAF_SIZE if foliage else 0.24
-		process.scale_curve = null if foliage else emitter.get_meta("impact_scale_curve")
 		emitter.lifetime = 0.32
-		emitter.amount = 2 + roundi(severity * 4.0)
+		var count := 2 + roundi(severity * 4.0)
 		process.gravity = Vector3(0.0, -9.8, 0.0)
 		process.spread = 55.0
 		process.angle_min = -180.0
@@ -850,7 +855,7 @@ func emit_impact_effect(
 		process.initial_velocity_min = 0.8
 		process.initial_velocity_max = 2.5 + severity * 2.0
 		emitter.global_transform = Transform3D(Basis.IDENTITY, point + normal * 0.04)
-		emitter.amount_ratio = clampf(intensity, 0.25, 1.0)
+		emitter.amount_ratio = clampf(intensity, 0.25, 1.0) * float(count) / float(emitter.amount)
 		emitter.restart()
 		emitter.emitting = true
 		impact_busy[i] = emitter.lifetime + 0.12
