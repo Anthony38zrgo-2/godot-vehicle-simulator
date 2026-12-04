@@ -85,7 +85,7 @@ func _ready() -> void:
 	add_child(world)
 	add_child(sun)
 	add_child(moon)
-	sun.directional_shadow_max_distance = 60.0 if dreamcast_visual_mode else 80.0
+	sun.shadow_enabled = false
 	moon.shadow_enabled = false
 	if visual.is_empty() and FileAccess.file_exists(PRESETS_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PRESETS_PATH))
@@ -174,18 +174,7 @@ func update_visuals(delta: float) -> void:
 	sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.68, 0.40), twilight).lerp(Color(0.94, 0.96, 1.0), overcast * 0.65)
 	sun.light_energy = daylight * lerpf(float(visual.get("sun_energy_overcast", 0.38)),
 		float(visual.get("sun_energy_clear", 1.24)), sun_clarity)
-	# Hysteresis prevents shadow_enabled pipeline thrashing when light rain starts (cover ~0.80-0.88).
-	if daylight <= 0.1:
-		if sun.shadow_enabled:
-			sun.shadow_enabled = false
-	elif sun.shadow_enabled:
-		if cover >= 0.90:
-			sun.shadow_enabled = false
-	elif cover < 0.80:
-		sun.shadow_enabled = true
-	var shadow_fade := 1.0 - smoothstep(0.76, 0.90, cover)
-	sun.shadow_opacity = lerpf(float(visual.get("shadow_opacity_clear", 0.45)),
-		float(visual.get("shadow_opacity_overcast", 0.15)), overcast) * shadow_fade
+	sun.shadow_enabled = false
 	moon.light_color = Color(0.46, 0.56, 0.76)
 	moon.light_energy = (1.0 - daylight) * lerpf(0.08, 0.025, overcast)
 	var clear_amb := Color(0.68, 0.77, 0.90).lerp(Color(0.66, 0.65, 0.76), twilight * 0.55)
