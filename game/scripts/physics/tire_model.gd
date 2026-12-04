@@ -87,6 +87,7 @@ var _fast_meta_winter: Array[String] = ["", "", "", ""]
 var _fast_meta_loaded: Array[bool] = [false, false, false, false]
 var _fast_meta_floats: PackedFloat64Array = PackedFloat64Array()
 var _fast_radial_deflection: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var _exp_a_prev_defl: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 var _fast_recovery_low_conf: Array[bool] = [false, false, false, false]
 
 
@@ -697,13 +698,9 @@ func evaluate_fast_with_frame(
 		if rig_defl > 0.0:
 			est_defl = clampf(rig_defl, 0.0, sidewall_max_r * 1.5)
 		else:
-			fast_deflection_fallback_count += 1
-			TireRadialModel.update_packed_from_template(
-				_fallback_radial_coeffs, _fallback_radial_templates[index], pressure_kpa_gauge, carcass_temperature_c,
-			)
-			est_defl = TireRadialModel.invert_packed_elastic(
-				_fallback_radial_coeffs, normal_load_n, maxf(sidewall_max_r, 0.03) * 1.5,
-			)
+			# Experimento A: sin fallback de bisección; usar deflexión del subpaso anterior si es 0.
+			est_defl = _exp_a_prev_defl[index]
+	_exp_a_prev_defl[index] = est_defl
 	_rust_inp24[0] = normal_load_n
 	_rust_inp24[1] = longitudinal_speed_m_s
 	_rust_inp24[2] = lateral_speed_m_s
