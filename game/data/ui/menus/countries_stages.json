@@ -36,20 +36,20 @@
     "cdi_stage8": {"name": "Rajuntay Alto (reversa)", "surface": "Grava"}
   },
   "cdi_cars": [
+    "rt-saab-96-v4",
+    "golfmk1",
     "fulvia",
+    "rt-mini-cooper-s",
+    "rt-volvo-amazon",
+    "rt-porsche-356b-2000gs",
+    "gaz24",
+    "mustang67",
+    "f10070",
     "escort",
     "rt-alpine-a110",
-    "rt-mini-cooper-s",
-    "rt-lancia-stratos",
-    "rt-porsche-356b-2000gs",
-    "rt-saab-96-v4",
-    "rt-volvo-amazon",
-    "f10070",
-    "mustang67",
     "fiat131",
-    "golfmk1",
     "porsche911",
-    "gaz24"
+    "rt-lancia-stratos"
   ],
   "stage_metadata": {
     "russia_stage1": {"km": "5.0 KM", "surface": "Grava y barro", "tag": "Técnico"},

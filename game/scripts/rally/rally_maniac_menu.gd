@@ -61,7 +61,7 @@ func _init() -> void:
 var selected_mode: String = "championship"
 var selected_stage_id: String = "russia_stage1"
 var selected_country: String = "russia"
-var selected_car_key: String = "fulvia"
+var selected_car_key: String = "rt-saab-96-v4"
 var selected_livery_id: String = ""
 var selected_livery_by_car: Dictionary = {}
 var _confirmed_car_click_key: String = ""
@@ -586,7 +586,8 @@ func _build_car_select_screen() -> void:
 	content_container.add_child(_car_select_view)
 	screen_car_select = _car_select_view as VBoxContainer
 	var vehicles: Dictionary = vehicle_registry.get("vehicles", {})
-	_car_select_view.populate_vehicles(vehicles, _cdi_launch, CDI_CARS)
+	var tiers: Array = vehicle_registry.get("difficulty_tiers", [])
+	_car_select_view.populate_vehicles(vehicles, _cdi_launch, CDI_CARS, tiers)
 	_car_select_view.populate_liveries(VehicleLiveryScript.get_liveries())
 
 	car_title = _car_select_view.car_title
@@ -1070,6 +1071,10 @@ func _load_registry() -> void:
 func _load_all_vehicle_specs() -> void:
 	vehicle_specs_cache.clear()
 	var vehicles: Dictionary = vehicle_registry.get("vehicles", {})
+	var tier_map: Dictionary = {}
+	for t in vehicle_registry.get("difficulty_tiers", []):
+		if t is Dictionary:
+			tier_map[str(t.get("id", ""))] = t
 	for car_key in vehicles:
 		var v_data: Dictionary = vehicles[car_key]
 		var prof: String = str(v_data.get("Profile", ""))
@@ -1143,6 +1148,8 @@ func _load_all_vehicle_specs() -> void:
 			layout_code = "4WD"
 			layout_name = "Tracción integral permanente"
 
+		var tier_id := str(v_data.get("DifficultyTier", "medium"))
+		var tier_info: Dictionary = tier_map.get(tier_id, {})
 		vehicle_specs_cache[str(car_key)] = {
 			"engine_type": str(v_data.get("EngineType", "I4")),
 			"power_str": "%d CV (%d kW)" % [cv, kw],
@@ -1157,7 +1164,11 @@ func _load_all_vehicle_specs() -> void:
 			"mass_sub": "Peso mínimo homologado",
 			"layout_code": layout_code,
 			"layout_name": layout_name,
-			"layout_sub": "Configuración tren motriz"
+			"layout_sub": "Configuración tren motriz",
+			"difficulty_tier": tier_id,
+			"difficulty_label": str(tier_info.get("label", "INTERMEDIO")),
+			"difficulty_color_token": str(tier_info.get("color_token", "status_warning")),
+			"handling_note": str(v_data.get("HandlingNote", "")),
 		}
 
 

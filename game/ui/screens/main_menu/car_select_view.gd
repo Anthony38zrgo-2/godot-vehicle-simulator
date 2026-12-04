@@ -28,6 +28,15 @@ var preview_car_title: Label
 var preview_engine_label: Label
 var preview_car_category: Label
 var preview_layout_badge: Label
+var preview_difficulty_badge_box: PanelContainer
+var preview_difficulty_badge: Label
+var preview_handling_note: Label
+
+const _DEFAULT_DIFFICULTY_TIERS := [
+	{"id": "easy", "label": "FÁCIL", "color_token": "status_success", "order": 1},
+	{"id": "medium", "label": "INTERMEDIO", "color_token": "status_warning", "order": 2},
+	{"id": "hard", "label": "DIFÍCIL", "color_token": "status_danger", "order": 3},
+]
 
 var spec_power_val: Label
 var spec_power_sub: Label
@@ -215,6 +224,46 @@ func _ensure_nodes() -> void:
 	preview_car_category.add_theme_font_size_override("font_size", 10)
 	preview_car_category.add_theme_color_override("font_color", c_muted)
 	preview_car_category.hide()
+
+	var diff_row := title_vbox.get_node_or_null("DifficultyRow") as HBoxContainer
+	if diff_row == null:
+		diff_row = HBoxContainer.new()
+		diff_row.name = "DifficultyRow"
+		title_vbox.add_child(diff_row)
+	diff_row.alignment = BoxContainer.ALIGNMENT_END
+	diff_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diff_row.add_theme_constant_override("separation", 10)
+
+	preview_handling_note = diff_row.get_node_or_null("HandlingNote") as Label
+	if preview_handling_note == null:
+		preview_handling_note = Label.new()
+		preview_handling_note.name = "HandlingNote"
+		diff_row.add_child(preview_handling_note)
+	preview_handling_note.text = ""
+	preview_handling_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	preview_handling_note.add_theme_font_override("font", _Tokens.get_font("medium"))
+	preview_handling_note.add_theme_font_size_override("font_size", 12)
+	preview_handling_note.add_theme_color_override("font_color", c_text)
+	preview_handling_note.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.80))
+	preview_handling_note.add_theme_constant_override("shadow_offset_y", 1)
+
+	preview_difficulty_badge_box = diff_row.get_node_or_null("DifficultyBadgeBox") as PanelContainer
+	if preview_difficulty_badge_box == null:
+		preview_difficulty_badge_box = PanelContainer.new()
+		preview_difficulty_badge_box.name = "DifficultyBadgeBox"
+		diff_row.add_child(preview_difficulty_badge_box)
+
+	preview_difficulty_badge = preview_difficulty_badge_box.get_node_or_null("DifficultyBadge") as Label
+	if preview_difficulty_badge == null:
+		preview_difficulty_badge = Label.new()
+		preview_difficulty_badge.name = "DifficultyBadge"
+		preview_difficulty_badge_box.add_child(preview_difficulty_badge)
+	preview_difficulty_badge.text = "FÁCIL"
+	preview_difficulty_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preview_difficulty_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	preview_difficulty_badge.add_theme_font_override("font", _Tokens.get_font("subtitle"))
+	preview_difficulty_badge.add_theme_font_size_override("font_size", 13)
+	_apply_difficulty_badge_style("FÁCIL", "status_success")
 
 	var badge_box := title_bar.get_node_or_null("LayoutBadgeBox") as PanelContainer
 	if badge_box == null:
@@ -424,7 +473,7 @@ func _ensure_nodes() -> void:
 	btn_confirm.pressed.connect(func() -> void: confirm_pressed.emit())
 
 
-func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array) -> void:
+func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array, difficulty_tiers: Array = []) -> void:
 	_ensure_nodes()
 	_car_header.visible = false
 	_car_sub.visible = false
@@ -432,20 +481,123 @@ func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array) ->
 		_cars_vbox.remove_child(child)
 		child.queue_free()
 	car_buttons.clear()
+
+	var tiers: Array = difficulty_tiers if not difficulty_tiers.is_empty() else _DEFAULT_DIFFICULTY_TIERS
+	var sorted_tiers: Array = tiers.duplicate()
+	sorted_tiers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("order", 99)) < int(b.get("order", 99))
+	)
+
+	var grouped: Dictionary = {}
+	for t in sorted_tiers:
+		grouped[str(t.get("id", ""))] = []
+	var fallback_tier := str(sorted_tiers[0].get("id", "medium")) if not sorted_tiers.is_empty() else "medium"
+
 	for car_key in vehicles:
 		if cdi_mode and car_key not in cdi_cars:
 			continue
 		var v_data: Dictionary = vehicles[car_key]
-		var btn := Button.new()
-		btn.text = str(v_data.get("DisplayName", car_key))
-		btn.set_meta("car_key", str(car_key))
-		btn.custom_minimum_size = Vector2(0, 46)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var k := str(car_key)
-		btn.pressed.connect(func() -> void: car_pressed.emit(k))
-		_cars_vbox.add_child(btn)
-		car_buttons.append(btn)
+		var tid := str(v_data.get("DifficultyTier", fallback_tier))
+		if not grouped.has(tid):
+			tid = fallback_tier
+		(grouped[tid] as Array).append({
+			"key": str(car_key),
+			"rank": int(v_data.get("DifficultyRank", 999)),
+			"data": v_data,
+		})
+
+	var first_group := true
+	for t in sorted_tiers:
+		var tid := str(t.get("id", ""))
+		var entries: Array = grouped.get(tid, [])
+		if entries.is_empty():
+			continue
+		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.get("rank", 999)) < int(b.get("rank", 999))
+		)
+		var tier_label := str(t.get("label", tid.to_upper()))
+		var tier_color := _Tokens.get_color(str(t.get("color_token", "accent_rally")))
+		_cars_vbox.add_child(_make_tier_header(tier_label, tier_color, first_group))
+		first_group = false
+
+		for entry in entries:
+			var k := str(entry.get("key", ""))
+			var v_data: Dictionary = entry.get("data", {})
+			var btn := Button.new()
+			btn.text = str(v_data.get("DisplayName", k))
+			btn.set_meta("car_key", k)
+			btn.set_meta("difficulty_tier", tid)
+			btn.set_meta("difficulty_color", tier_color)
+			btn.custom_minimum_size = Vector2(0, 42)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.pressed.connect(func() -> void: car_pressed.emit(k))
+
+			var strip := ColorRect.new()
+			strip.name = "TierStrip"
+			strip.color = Color(tier_color, 0.65)
+			strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			strip.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+			strip.offset_left = 0.0
+			strip.offset_right = 3.0
+			strip.offset_top = 6.0
+			strip.offset_bottom = -6.0
+			btn.add_child(strip)
+
+			_cars_vbox.add_child(btn)
+			car_buttons.append(btn)
+
+
+func _make_tier_header(label_text: String, tier_color: Color, is_first: bool) -> Control:
+	var margin := MarginContainer.new()
+	margin.name = "TierHeader_" + label_text
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_top", 2 if is_first else 10)
+	margin.add_theme_constant_override("margin_bottom", 2)
+	margin.add_theme_constant_override("margin_left", 2)
+	margin.add_theme_constant_override("margin_right", 2)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	margin.add_child(row)
+
+	var bar := ColorRect.new()
+	bar.custom_minimum_size = Vector2(4, 13)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.color = tier_color
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(bar)
+
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", _Tokens.get_font("subtitle"))
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", tier_color)
+	row.add_child(lbl)
+
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(0, 1)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.color = Color(tier_color, 0.30)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(line)
+	return margin
+
+
+func _apply_difficulty_badge_style(label_text: String, color_token: String) -> void:
+	if preview_difficulty_badge == null or preview_difficulty_badge_box == null:
+		return
+	var tier_color := _Tokens.get_color(color_token)
+	preview_difficulty_badge.text = label_text
+	preview_difficulty_badge.add_theme_color_override("font_color", tier_color)
+	preview_difficulty_badge_box.add_theme_stylebox_override(
+		"panel",
+		_Tokens.get_flat_stylebox(Color(tier_color, 0.16), Color(tier_color, 0.75), 1, _Tokens.get_radius("pill"), 10, 3)
+	)
 
 
 func populate_liveries(liveries: Array) -> void:
@@ -481,6 +633,10 @@ func update_car_list_visuals(selected_car_key: String) -> void:
 		btn.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 		if is_sel:
 			btn.add_theme_font_size_override("font_size", 19)
+		var strip := btn.get_node_or_null("TierStrip") as ColorRect
+		if strip != null:
+			var c: Color = btn.get_meta("difficulty_color", _Tokens.get_color("accent_rally"))
+			strip.color = c if is_sel else Color(c, 0.50)
 
 
 func update_livery_visuals(selected_livery_id: String, livery_entry: Dictionary) -> void:
@@ -514,6 +670,13 @@ func update_specs(display_name: String, specs: Dictionary) -> void:
 		preview_car_category.text = "HISTORIC RALLY SPECIFICATION · " + str(specs.get("layout_name", "")).to_upper()
 	if preview_layout_badge != null:
 		preview_layout_badge.text = str(specs.get("layout_code", "FR"))
+	if preview_handling_note != null:
+		preview_handling_note.text = str(specs.get("handling_note", ""))
+	if preview_difficulty_badge != null:
+		_apply_difficulty_badge_style(
+			str(specs.get("difficulty_label", "INTERMEDIO")),
+			str(specs.get("difficulty_color_token", "status_warning"))
+		)
 	if spec_power_val != null:
 		var raw_power := str(specs.get("power_str", "---"))
 		var paren_idx := raw_power.find("(")

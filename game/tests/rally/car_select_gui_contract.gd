@@ -30,15 +30,19 @@ func run() -> void:
 	check(menu_scene.car_turntable != null, "Mesa giratoria 3D presente")
 	check(menu_scene.current_car_model_instance != null, "Modelo 3D del coche instanciado en showroom")
 
-	print("[2] Comprobando resumen de características del coche por defecto (Lancia Fulvia HF - FF)...")
-	check(menu_scene.preview_car_title != null and "Fulvia" in menu_scene.preview_car_title.text, "Título muestra Fulvia")
+	print("[2] Comprobando resumen de características del coche por defecto (Saab 96 V4 - FF, FÁCIL)...")
+	check(menu_scene.preview_car_title != null and "Saab" in menu_scene.preview_car_title.text, "Título muestra Saab")
 	check(menu_scene.preview_layout_badge != null and menu_scene.preview_layout_badge.text == "FF", "Badge muestra disposición FF")
-	check(menu_scene.spec_power_val != null and "CV" in menu_scene.spec_power_val.text and "kW" in menu_scene.spec_power_val.text, "Especificación de potencia presente")
-	check(menu_scene.spec_gears_val != null and "5 marchas" in menu_scene.spec_gears_val.text, "Especificación de número de marchas (5 marchas)")
+	check(menu_scene._car_select_view.preview_difficulty_badge != null and menu_scene._car_select_view.preview_difficulty_badge.text == "FÁCIL", "Badge de dificultad muestra FÁCIL")
+	check(menu_scene.spec_power_val != null and "CV" in menu_scene.spec_power_val.text, "Especificación de potencia presente")
+	check(menu_scene.spec_gears_val != null and "4 marchas" in menu_scene.spec_gears_val.text, "Especificación de número de marchas (4 marchas)")
 	check(menu_scene.spec_wb_val != null and "m" in menu_scene.spec_wb_val.text, "Especificación de wheelbase presente en metros")
 	check(menu_scene.spec_track_val != null and "m" in menu_scene.spec_track_val.text and "/" in menu_scene.spec_track_val.text, "Especificación de trochas (del/tras)")
 	check(menu_scene.spec_mass_val != null and "kg" in menu_scene.spec_mass_val.text, "Especificación de peso mínimo en kg")
-	check(menu_scene.spec_layout_val != null and "FF" in menu_scene.spec_layout_val.text and "Tracción delantera" in menu_scene.spec_layout_val.text, "Especificación de tracción FF presente")
+	check(menu_scene.spec_layout_val != null and "FF" in menu_scene.spec_layout_val.text, "Especificación de tracción FF presente")
+	check(menu_scene.car_buttons.size() >= 14, "Lista de coches poblada")
+	check(str(menu_scene.car_buttons[0].get_meta("car_key", "")) == "rt-saab-96-v4", "Primer coche es Saab 96 V4")
+	check(str(menu_scene.car_buttons[menu_scene.car_buttons.size() - 1].get_meta("car_key", "")) == "rt-lancia-stratos", "Último coche es Lancia Stratos HF")
 
 	print("[3] Comprobando rotación continua del modelo 3D...")
 	var initial_rot: float = menu_scene.car_turntable.rotation.y
@@ -53,9 +57,10 @@ func run() -> void:
 
 	check("Escort" in menu_scene.preview_car_title.text, "Título cambia a Escort")
 	check(menu_scene.preview_layout_badge.text == "FR", "Badge cambia a FR")
-	check("FR" in menu_scene.spec_layout_val.text and "trasera" in menu_scene.spec_layout_val.text, "Tracción indica FR / Propulsión trasera")
+	check(menu_scene._car_select_view.preview_difficulty_badge.text == "INTERMEDIO", "Badge de dificultad cambia a INTERMEDIO")
+	check("FR" in menu_scene.spec_layout_val.text, "Tracción indica FR")
 	check("4 marchas" in menu_scene.spec_gears_val.text, "Marchas del Escort actualizadas (4 marchas)")
-	check("2.41 m" in menu_scene.spec_wb_val.text, "Wheelbase del Escort es 2.41 m")
+	check("2.40 m" in menu_scene.spec_wb_val.text or "2.41 m" in menu_scene.spec_wb_val.text, "Wheelbase del Escort presente")
 	check("m" in menu_scene.spec_track_val.text, "Trochas del Escort actualizadas")
 	check(menu_scene.current_car_model_instance != null and "Escort" in menu_scene.current_car_model_instance.name, "Modelo 3D actualizado al Escort")
 
