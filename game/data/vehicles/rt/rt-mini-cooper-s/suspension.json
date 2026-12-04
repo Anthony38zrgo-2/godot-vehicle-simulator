@@ -5,7 +5,7 @@
     "front": {
       "spring_architecture": "double_wishbone",
       "spring_can_unseat": true,
-      "arb_ratio": 0.16,
+      "arb_ratio": 0.14,
       "bump_damp_multiplier": 1.0,
       "bump_stop_multiplier": 1.0,
       "camber": -0.01745,
@@ -16,7 +16,7 @@
       "spring_length": 0.28,
       "toe": 0.001745,
       "toe_gain_rad_per_m": 0.01,
-      "ride_frequency_hz": 1.68,
+      "ride_frequency_hz": 1.48,
       "anti_dive_ratio": 0.14
     },
     "geometry_physical": {
@@ -26,27 +26,27 @@
         "bump_stop_law": "cubic",
         "bump_stop_mult": 1.0,
         "bump_stop_travel_m": 0.02,
-        "damper_bump_Ns_per_m": 1800.0,
+        "damper_bump_Ns_per_m": 1600.0,
         "damper_fast_factor": 0.5,
         "damper_knee_blend_m_per_s": 0.02,
         "damper_knee_m_per_s": 0.15,
         "damper_max_m": 0.45,
         "damper_min_m": 0.15,
-        "damper_rebound_Ns_per_m": 2400.0,
+        "damper_rebound_Ns_per_m": 2150.0,
         "hard_stop_compliance_m": 0.001,
         "hard_stop_damper_Ns_per_m": 2500.0,
         "hard_stop_overtravel_m": 0.005,
         "hard_stop_stiffness_N_per_m": 8000000.0,
         "spring_free_length_m": 0.28,
         "spring_installed_length_m": 0.24,
-        "spring_rate_N_per_m": 28000.0,
+        "spring_rate_N_per_m": 22000.0,
         "wheel_bump_m": 0.145,
-        "wheel_droop_m": 0.115,
+        "wheel_droop_m": 0.14,
         "anti_dive_ratio": 0.14
       },
       "front_arb": {
         "mode": "legacy_ratio",
-        "ratio": 0.16
+        "ratio": 0.14
       },
       "rear": {
         "arb_damper_Ns_per_m": 80.0,
@@ -69,11 +69,11 @@
         "spring_installed_length_m": 0.24,
         "spring_rate_N_per_m": 24000.0,
         "wheel_bump_m": 0.145,
-        "wheel_droop_m": 0.115
+        "wheel_droop_m": 0.135
       },
       "rear_arb": {
         "mode": "legacy_ratio",
-        "ratio": 0.16
+        "ratio": 0.2
       },
       "version": 1
     },
@@ -82,7 +82,7 @@
     "rear": {
       "spring_architecture": "trailing_arm_torsion",
       "spring_can_unseat": true,
-      "arb_ratio": 0.16,
+      "arb_ratio": 0.2,
       "bump_damp_multiplier": 1.0,
       "bump_stop_multiplier": 1.0,
       "camber": 0,

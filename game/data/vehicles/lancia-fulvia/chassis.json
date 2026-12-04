@@ -3,7 +3,7 @@
     "vehicle_name": "Lancia Fulvia 1.6 HF (historic rally reconstruction)",
     "vehicle_mass": 898,
     "vehicle_mass_excludes_wheel_assemblies": true,
-    "front_weight_distribution": 0.589951,
+    "front_weight_distribution": 0.62,
     "center_of_gravity_height_offset": -0.12,
     "inertia_multipliers": {
       "x": 1.0,
@@ -35,7 +35,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.483964,
-            "z": 0.067758
+            "z": -0.16
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [

@@ -3,7 +3,7 @@
     "vehicle_name": "Mini Cooper S",
     "vehicle_mass": 751.5,
     "vehicle_mass_excludes_wheel_assemblies": true,
-    "front_weight_distribution": 0.595235,
+    "front_weight_distribution": 0.63,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
@@ -34,7 +34,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.445462,
-            "z": -0.130093
+            "z": -0.35
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [

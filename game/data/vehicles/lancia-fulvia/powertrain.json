@@ -50,10 +50,10 @@
       "clutch_friction_coefficient": 0.1,
       "clutches": 4.0,
       "coast_ramp_angle_deg": 85.0,
-      "power_ramp_angle_deg": 55.0,
-      "preload_nm": 25.0,
+      "power_ramp_angle_deg": 46.0,
+      "preload_nm": 38.0,
       "slip_transition_threshold_rad_s": 4.0,
-      "lock_pct_power": 35.0,
+      "lock_pct_power": 44.0,
       "lock_pct_coast": 0.0,
       "coast_friction_coefficient": 0.03,
       "lock_stiffness_nm_per_rad": 3200.0,
@@ -100,7 +100,7 @@
       "snubber_stiffness_factor": 6.0,
       "transaxle_pitch_fraction": 1.0
     },
-    "final_drive": 4.78,
+    "final_drive": 4.5,
     "front_torque_split": 1.0,
     "gear_inertia": 0.025,
     "gear_ratios": [
