@@ -126,8 +126,23 @@
   "engineering_estimates": [
     "Mass decomposition, crew, CG and inertia tensor",
     "Equivalent suspension rates and damping; no measured linkage reconstruction",
-    "Aero, thermal, damage, tire force and filter template calibration"
+    "Aero, thermal, damage, tire force and filter template calibration",
+    "CDI rally tune: approximately 106 hp at 5688 rpm and 139 Nm peak, based on the game-derived torque curve",
+    "Brake pedal free travel, pedal exponent, and service response by axle are simulation calibration values"
   ],
+  "brake_fitment_reference": {
+    "front": "Solid 7.50-inch discs",
+    "rear": "Drums",
+    "source": "https://motorsport.org.nz/wp-content/uploads/2025-26-Sch-SMC-Approved-17-10-2025.pdf#page=15"
+  },
+  "installed_geometry_reference": {
+    "rim_width_in": 4.5,
+    "wheelbase_m": 2.036,
+    "front_track_m": 1.233,
+    "rear_track_m": 1.202,
+    "source": "https://sd0d1cc7aeff5f989.jimcontent.com/download/version/1601209067/module/12815555887/name/Mini%20Cooper%20Workshop%20Manual%201971_compressed.pdf#page=24",
+    "locator": "General Data, Mini-Cooper S Mk I, II and III; dimensions for 4.5-inch rims"
+  },
   "game_derived_fields": [
     "vehicle dry mass",
     "gear ratios",
@@ -139,13 +154,13 @@
   ],
   "profile_json_sha256": {
     "aerodynamics.json": "a2c8b476064ac986d1b9dfce26e596752c1956c0fcdd490645603b66c0dbadd9",
-    "brakes.json": "b33003ce90c1b6ba571f064165a7c20465ab29d4443593145bd55231a3a346dc",
-    "chassis.json": "5e4a5b7d9df3d7562d84f7b7d17ad462ad5bfb4f990c4d8e28f486b665d81000",
+    "brakes.json": "a1cfd701c448bbe3d04d4a22a774a19f9e4af29f5dbd43308e518cd6e1347ff2",
+    "chassis.json": "d41619a2ad1666d111097592ea94799bf4965630a08310b77c5b0283f1bfe7e2",
     "coupled_world.json": "5eba1457fa8d9d19522eec9a3af879c35fddadba802311a47cc9e04ffe0940b6",
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",
     "driving_assistance.json": "a4bb646be31d17d11207e4a0286896753ae802776abf4a7da08e424d35118835",
     "fuel.json": "2e785394e37ee829514c77cfc31ecd67c22e7e5e1976fbfaf8e0d6931bd595e2",
-    "powertrain.json": "22ea43592de4cc2c880e78dd48ec76fe8b29c993c005f2905b94b7f5ef12d43b",
+    "powertrain.json": "8780867d988f9a40b2e2b3c77f18aa8d0264d457e63e39b3292e04d284b8be04",
     "steering.json": "a7b98c70c72e7489b8289dea0db3c0d3370cad9739f49f06642373ac096f5566",
     "suspension.json": "39df8df0ca195c75bab299a33af220dea07a224aa9ca66db7b464b81dfb87df6",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",

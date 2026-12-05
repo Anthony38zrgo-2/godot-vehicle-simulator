@@ -13,10 +13,10 @@
   },
   "geometry": {
     "wheelbase": 2.036,
-    "front_axle_z": -1.018,
-    "rear_axle_z": 1.018,
-    "front_track": 1.235,
-    "rear_track": 1.21
+    "front_axle_z": -0.9805,
+    "rear_axle_z": 1.0555,
+    "front_track": 1.233,
+    "rear_track": 1.202
   },
   "physical_mass_inventory": {
     "schema_version": 2,
@@ -495,7 +495,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.29,
-            "z": -1.018
+            "z": -0.9805
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -542,7 +542,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.29,
-            "z": 1.018
+            "z": 1.0555
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [

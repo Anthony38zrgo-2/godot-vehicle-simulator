@@ -71,47 +71,47 @@
   "wheel_pivots": {
     "front_left": {
       "center_metres": {
-        "x": -0.6000000238418579,
+        "x": -0.6165,
         "y": 0.24999991059303284,
-        "z": -0.9750000834465027
+        "z": -0.9805
       },
       "radius_metres": 0.2499999925494194,
       "width_metres": 0.1499999761581421
     },
     "front_right": {
       "center_metres": {
-        "x": 0.6000000238418579,
+        "x": 0.6165,
         "y": 0.24999994039535522,
-        "z": -0.9750000238418579
+        "z": -0.9805
       },
       "radius_metres": 0.2500000074505806,
       "width_metres": 0.14999991655349731
     },
     "rear_left": {
       "center_metres": {
-        "x": -0.6000000238418579,
+        "x": -0.601,
         "y": 0.2500000596046448,
-        "z": 1.0500000715255737
+        "z": 1.0555
       },
       "radius_metres": 0.2499999850988388,
       "width_metres": 0.1499999761581421
     },
     "rear_right": {
       "center_metres": {
-        "x": 0.6000000238418579,
+        "x": 0.601,
         "y": 0.2500000596046448,
-        "z": 1.0499999523162842
+        "z": 1.0555
       },
       "radius_metres": 0.2499999850988388,
       "width_metres": 0.14999991655349731
     }
   },
   "geometry": {
-    "wheelbase": 2.0250001549720764,
-    "front_axle_z": -0.9750000834465027,
-    "rear_axle_z": 1.0500000715255737,
-    "front_track": 1.2000000476837158,
-    "rear_track": 1.2000000476837158
+    "wheelbase": 2.036,
+    "front_axle_z": -0.9805,
+    "rear_axle_z": 1.0555,
+    "front_track": 1.233,
+    "rear_track": 1.202
   },
   "collision": {
     "path": "collision.json",
@@ -146,7 +146,7 @@
     ]
   },
   "measurement": {
-    "geometry_policy": "native",
+    "geometry_policy": "historical_cooper_s_4_5_in_rims",
     "uniform_scale": 1.0,
     "native_wheelbase_m": 2.0250001549720764
   },

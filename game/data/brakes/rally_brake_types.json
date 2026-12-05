@@ -1,0 +1,29 @@
+{
+  "format_version": 1,
+  "units": {
+    "response_time": "seconds"
+  },
+  "fitment": "per_axle",
+  "brake_types": {
+    "solid_disc": {
+      "label": "Disco macizo",
+      "short_label": "D-MAC",
+      "hardware": "disc",
+      "response": {
+        "apply_tau_s": 0.015,
+        "release_tau_s": 0.015,
+        "bite_exponent": 1.0
+      }
+    },
+    "self_energizing_drum": {
+      "label": "Tambor autoenergizante",
+      "short_label": "T-AUTO",
+      "hardware": "drum",
+      "response": {
+        "apply_tau_s": 0.070,
+        "release_tau_s": 0.035,
+        "bite_exponent": 0.85
+      }
+    }
+  }
+}

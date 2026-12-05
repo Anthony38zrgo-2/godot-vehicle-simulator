@@ -2149,6 +2149,7 @@ func solve_rotation(
 	spin_damping: Array[float] = [],
 	chassis_omega_local: Vector3 = Vector3.ZERO,
 ) -> Dictionary:
+	var initial_spins := Vector4(spins[0], spins[1], spins[2], spins[3])
 	var h := maxf(delta, 0.000001)
 	var ie := maxf(engine_inertia_kg_m2, 0.000001)
 	var engine_omega := engine_rpm * TAU / 60.0
@@ -2225,7 +2226,7 @@ func solve_rotation(
 		var out: PackedFloat64Array = _rust_solver.call("solve_rotation", _rust_inp58, step_flags)
 		for i in 4:
 			spins[i] = out[i]
-			_rust_brake_work[i] = out[4 + i]
+			_rust_brake_work[i] = _brake_sliding_work(out[4 + i], initial_spins[i], spins[i])
 		engine_rpm = out[8]
 		input_shaft_omega_rad_s = out[9]
 		output_shaft_omega_rad_s = out[10]
@@ -3168,7 +3169,7 @@ func solve_rotation(
 	_mount_prev_chassis_omega_local = chassis_omega_local
 	_mount_chassis_omega_initialized = true
 	for i in 4:
-		brake_work[i] = maxf(brake_work[i], 0.0)
+		brake_work[i] = _brake_sliding_work(brake_work[i], initial_spins[i], spins[i])
 	var overrev_result := _evaluate_mechanical_overrev_and_missgear(
 		h,
 		spins,
@@ -3445,6 +3446,14 @@ static func _evaluate_mount_spring(
 		sgn * (k_base * a + k_extra * (ex - 0.5 * band)),
 		k_base + k_extra,
 	)
+
+
+static func _brake_sliding_work(work_j: float, initial_spin: float, final_spin: float) -> float:
+	# A wheel held stationary across the step does no rotor work. Intermediate
+	# speeds from applying external impulses separately are solver artifacts.
+	if maxf(absf(initial_spin), absf(final_spin)) <= 1.0e-5:
+		return 0.0
+	return maxf(work_j, 0.0)
 
 
 func _evaluate_torque_curve(normalized_rpm: float) -> float:

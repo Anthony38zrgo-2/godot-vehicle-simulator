@@ -24,6 +24,12 @@
       ]
     },
     {
+      "url": "https://www.fulviaclub.it/le-auto/la-tecnica/impianto-frenante/",
+      "facts": [
+        "First-series Rallye 1.6 HF: thin solid discs front and rear, without brake servo or rear brake limiter."
+      ]
+    },
+    {
       "url": "https://www.heritagehubitaly.com/en-uk/heritage/stories/lancia-fulvia",
       "facts": [
         "V4, front engine/front drive, competition power over 160 hp"
@@ -34,6 +40,7 @@
     "Approx. 160 CV competition torque curve, gearing and LSD settings; no claim to reproduce a particular works chassis",
     "Crew 150 kg + tools 15 kg added to homologated 780 kg vehicle mass",
     "Component masses, inertias, CG, damping, rates, tire force/thermal coefficients, cooling, aero and damage calibration",
+    "Brake pedal free travel, pedal exponent, and solid-disc response times are simulation calibration values.",
     "Suspension kinematics are a four-hub solver proxy; no mechanically coupled rear beam or transverse leaf",
     "120 Hz minimum Jolt world step for the lighter 19 kg hub assemblies; numerical stability setting.",
     "Nominal 610.2 mm tyre diameter from 175/80 R13 sizing; road height is unloaded mesh geometry."
@@ -49,7 +56,7 @@
   ],
   "profile_json_sha256": {
     "aerodynamics.json": "a2c8b476064ac986d1b9dfce26e596752c1956c0fcdd490645603b66c0dbadd9",
-    "brakes.json": "a0a602784c55364081d7ef1c6b65675bd9fe9675ece14a8ec32c75b865717a7e",
+    "brakes.json": "c39af65f4f4757d478e2bb5b4cd2d9d5f4424d63356ebb06d11873a34031986c",
     "chassis.json": "1cd43ae5fe13c206c8668c54f29b6de9f772f5c42817df9b68d5d61b0dcc2dd5",
     "coupled_world.json": "5eba1457fa8d9d19522eec9a3af879c35fddadba802311a47cc9e04ffe0940b6",
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",

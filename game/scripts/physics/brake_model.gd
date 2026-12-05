@@ -1,15 +1,23 @@
 class_name VehicleBrakeModel
 extends RefCounted
 
+const BRAKE_TYPES_PATH := "res://data/brakes/rally_brake_types.json"
+
 var maximum_brake_torque_nm: float = 0.0
 var front_brake_bias: float = 0.5
 var handbrake_torque_fraction: float = 0.0
 var handbrake_rear_only: bool = true
 var pedal_exponent: float = 1.32
+var pedal_free_travel: float = 0.0
 var proportioning_knee: float = 0.68
 var proportioning_slope: float = 0.55
 var smoothed_service_input: float = 0.0
 var smoothed_handbrake_input: float = 0.0
+var _has_axle_fitment := false
+var _apply_tau_s := Vector2.ZERO
+var _release_tau_s := Vector2.ZERO
+var _bite_exponent := Vector2.ONE
+var _axle_service := Vector2.ZERO
 
 
 func configure(domains: Dictionary) -> void:
@@ -23,10 +31,56 @@ func configure(domains: Dictionary) -> void:
 	)
 	handbrake_rear_only = bool(aids.get("handbrake_rear_only", true))
 	pedal_exponent = clampf(float(brakes.get("pedal_exponent", 1.32)), 1.0, 2.2)
+	pedal_free_travel = clampf(float(brakes.get("pedal_free_travel", 0.0)), 0.0, 0.2)
 	proportioning_knee = clampf(float(brakes.get("proportioning_knee", 0.68)), 0.35, 1.0)
 	proportioning_slope = clampf(float(brakes.get("proportioning_slope", 0.55)), 0.2, 1.0)
+	var chassis: Dictionary = domains.get("chassis", {}).get("chassis", {})
+	_configure_axle_fitment(brakes, str(chassis.get("vehicle_name", "vehicle")))
+	reset()
+
+
+func _configure_axle_fitment(brakes: Dictionary, vehicle_name: String) -> void:
+	_has_axle_fitment = false
+	if not brakes.has("fitment"):
+		return
+	var fitment: Variant = brakes["fitment"]
+	if not fitment is Dictionary:
+		push_error("%s: brake fitment must specify front and rear brake types" % vehicle_name)
+		return
+	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string(BRAKE_TYPES_PATH))
+	if not catalog is Dictionary or catalog.get("format_version") != 1:
+		push_error("%s: could not load brake types catalog v1" % vehicle_name)
+		return
+	var brake_types: Dictionary = catalog.get("brake_types", {})
+	var axle_bite_exponents: Dictionary = brakes.get("axle_bite_exponent", {})
+	for axle in 2:
+		var axle_name := "front" if axle == 0 else "rear"
+		var type_id := str(fitment.get(axle_name, ""))
+		if not brake_types.has(type_id):
+			push_error("%s: unknown %s brake type '%s'" % [vehicle_name, axle_name, type_id])
+			return
+		var response: Dictionary = brake_types[type_id].get("response", {})
+		_apply_tau_s[axle] = maxf(float(response.get("apply_tau_s", 0.0)), 0.0)
+		_release_tau_s[axle] = maxf(float(response.get("release_tau_s", 0.0)), 0.0)
+		var default_bite := float(response.get("bite_exponent", 1.0))
+		_bite_exponent[axle] = clampf(float(axle_bite_exponents.get(axle_name, default_bite)), 0.5, 2.0)
+	_has_axle_fitment = true
+
+
+func reset() -> void:
 	smoothed_service_input = 0.0
 	smoothed_handbrake_input = 0.0
+	_axle_service = Vector2.ZERO
+
+
+func _update_axle_service(axle: int, demand: float, delta: float) -> float:
+	var target := pow(demand, _bite_exponent[axle])
+	var current := _axle_service[axle]
+	var tau := _apply_tau_s[axle] if target > current else _release_tau_s[axle]
+	var response := 1.0 - exp(-delta / tau) if tau > 0.0 else 1.0
+	current = lerpf(current, target, response)
+	_axle_service[axle] = 0.0 if target == 0.0 and current < 0.0001 else current
+	return _axle_service[axle]
 
 
 func evaluate(
@@ -35,7 +89,9 @@ func evaluate(
 	fade_factors: Array[float],
 	delta: float = 1.0 / 120.0,
 ) -> Array[float]:
-	var target_service := pow(clampf(brake_input, 0.0, 1.0), pedal_exponent)
+	var pedal_position := clampf(brake_input, 0.0, 1.0)
+	var pedal_demand := maxf(pedal_position - pedal_free_travel, 0.0) / (1.0 - pedal_free_travel)
+	var target_service := pow(pedal_demand, pedal_exponent)
 	var target_handbrake := clampf(handbrake_input, 0.0, 1.0)
 	var service_rate := 0.38 if target_service > smoothed_service_input else 0.65
 	var handbrake_rate := 0.55 if target_handbrake > smoothed_handbrake_input else 0.75
@@ -53,7 +109,11 @@ func evaluate(
 	if rear_effective_input > proportioning_knee:
 		rear_effective_input = proportioning_knee + (rear_effective_input - proportioning_knee) * proportioning_slope
 
-	var front_total := smoothed_service_input * maximum_brake_torque_nm * front_brake_bias
+	var front_effective_input := smoothed_service_input
+	if _has_axle_fitment:
+		front_effective_input = _update_axle_service(0, front_effective_input, delta)
+		rear_effective_input = _update_axle_service(1, rear_effective_input, delta)
+	var front_total := front_effective_input * maximum_brake_torque_nm * front_brake_bias
 	var rear_service_total := rear_effective_input * maximum_brake_torque_nm * (
 		1.0 - front_brake_bias
 	)
@@ -68,6 +128,9 @@ func evaluate(
 			maximum_brake_torque_nm * (1.0 - front_brake_bias) * 0.65,
 			hb_wheel * 1.15,
 		)
+		if _has_axle_fitment:
+			# Limit the handbrake contribution without clipping service torque.
+			max_rear_cap = maxf(max_rear_cap, rear_torque)
 		result[2] = minf(maxf(result[2], hb_wheel) + minf(result[2], hb_wheel) * 0.25, max_rear_cap)
 		result[3] = minf(maxf(result[3], hb_wheel) + minf(result[3], hb_wheel) * 0.25, max_rear_cap)
 	else:

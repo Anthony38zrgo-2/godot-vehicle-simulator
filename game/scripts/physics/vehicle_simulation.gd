@@ -185,6 +185,10 @@ var carcass_torsional_damping_ratio: float = 0.55
 var carcass_belt_inertia_fraction: float = 0.25
 var _carcass_belt_i: PackedFloat64Array = PackedFloat64Array([0.2, 0.2, 0.2, 0.2])
 var _carcass_c_t: PackedFloat64Array = PackedFloat64Array([92.0, 92.0, 92.0, 92.0])
+var _carcass_rotation_inertia: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _carcass_rotation_torque: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _carcass_belt_bias := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var _carcass_belt_gain := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 var _carcass_cache_valid: bool = false
 # Acoplamiento dinámico de masa de combustible (slosh) al chasis.
 var fuel_slosh_enabled: bool = true
@@ -1891,6 +1895,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	for _substep_index in count:
 		var run_tangential_step := (_substep_index % tire_stride) == 0
 		var pred_V: Vector3 = unsprung_rig.V_pred
+		var pred_speed := pred_V.length()
 		var pred_R: Basis = unsprung_rig.R_pred
 		var pred_C: Vector3 = unsprung_rig.C_pred
 		var pred_up: Vector3 = (pred_R * Vector3.UP).normalized()
@@ -1910,9 +1915,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			T_body += slosh_reaction["torque"] as Vector3
 		if powertrain_model.chassis_reaction_enabled and powertrain_model.chassis_reaction_torque_local_nm.length_squared() > 0.0:
 			T_body += pred_R * powertrain_model.chassis_reaction_torque_local_nm
-		if pred_V.length_squared() > 0.01:
-			var spd := pred_V.length()
-			var drag_mag := aero_model.drag_force(spd) + thermal_model.cooling_drag_force_n
+		if pred_speed > 0.1:
+			var drag_mag := aero_model.drag_force(pred_speed) + thermal_model.cooling_drag_force_n
 			F_body += -pred_V.normalized() * drag_mag
 			for wing_effect in aero_model.wing_forces(pred_V, pred_R):
 				var Fw: Vector3 = wing_effect.force
@@ -1995,10 +1999,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_substep_cached_valid[i] = false
 				_substep_cached_fz_n[i] = 0.0
 				_substep_cached_load_scale[i] = 0.0
-				if carcass_windup_enabled:
-					tire_reactions[i] = _step_carcass_windup_1dof(i, h, 0.0)
-				else:
-					tire_belt_spins[i] = wheel_spins[i]
 				if run_tangential_step:
 					if batch_tires or tire_model.is_wheel_unloaded_settled(i):
 						wheel_slips[i] = Vector2.ZERO
@@ -2029,7 +2029,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 							profile_solver_us += elapsed_us
 							profile_air_solver_us += elapsed_us
 				tire_powers[i] = 0.0
-				thermal_speeds[i] = pred_V.length()
+				thermal_speeds[i] = pred_speed
 				thermal_slip_speeds[i] = 0.0
 				thermal_surfaces[i] = "Gravel"
 				thermal_vx[i] = 0.0
@@ -2065,12 +2065,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				substep_cg_h[i] = clampf(-r_patch.dot(pred_up), 0.15, 1.5)
 				tire_powers[i] = _substep_cached_tire_power[i] * load_scale
 				spin_damping[i] = _substep_cached_spin_damp[i] * load_scale
-				var raw_tire_torque := _substep_cached_raw_tire_torque[i] * load_scale
-				if carcass_windup_enabled:
-					tire_reactions[i] = _step_carcass_windup_1dof(i, h, raw_tire_torque)
-				else:
-					tire_reactions[i] = raw_tire_torque
-					tire_belt_spins[i] = wheel_spins[i]
+				tire_reactions[i] = _substep_cached_raw_tire_torque[i] * load_scale
 				continue
 			var kinematics := _tire_step_kinematics[i] if batch_tires else _prepare_tire_kinematics(
 				i, contact, point, r_patch, normal, pred_R, pred_up, steering_input,
@@ -2082,6 +2077,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var wheel_camber := kinematics.wheel_camber
 			var longitudinal_speed := kinematics.longitudinal_speed
 			var lateral_speed := kinematics.lateral_speed
+			var contact_spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
 			var surf_i := str(contact["surface"])
 			var profile_loaded_start := Time.get_ticks_usec() if profile_start else 0
 			var fast_out: PackedFloat64Array
@@ -2093,7 +2089,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				var press_i := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0
 				var carc_i := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0))
 				var grip_i := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
-				var belt_or_rim_spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
 				fast_out = tire_model.evaluate_fast_with_frame(
 					i,
 					forward,
@@ -2103,7 +2098,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					surf_i,
 					longitudinal_speed,
 					lateral_speed,
-					belt_or_rim_spin,
+					contact_spin,
 					wheel_radii[i],
 					camber,
 					grip_i,
@@ -2153,6 +2148,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					surf_i,
 					longitudinal_speed,
 					lateral_speed,
+					contact_spin,
 					camber,
 					thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0,
 					thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0)),
@@ -2284,14 +2280,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_substep_cached_lat_n[i] = substep_lat_n[i]
 				_substep_cached_lon_n[i] = substep_lon_n[i]
 				_substep_cached_load_scale[i] = 1.0
-			if carcass_windup_enabled:
-				tire_reactions[i] = _step_carcass_windup_1dof(i, h, raw_tire_torque)
-			else:
-				tire_reactions[i] = raw_tire_torque
-				tire_belt_spins[i] = wheel_spins[i]
+			tire_reactions[i] = raw_tire_torque
 			thermal_speeds[i] = point_velocity.length()
 			thermal_cambers[i] = wheel_camber
-			thermal_slip_speeds[i] = (tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]) * eff_radius - longitudinal_speed
+			thermal_slip_speeds[i] = contact_spin * eff_radius - longitudinal_speed
 			thermal_surfaces[i] = str(contact["surface"])
 			thermal_vx[i] = longitudinal_speed
 			thermal_fy[i] = fy
@@ -2352,10 +2344,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				var frac := float(_pt_i + 1) / float(pt_substeps)
 				var interp_chassis_omega := start_chassis_omega_local.lerp(curr_chassis_omega_local, frac)
 				_prepare_powertrain(h_pt, inputs)
-				var rotation := powertrain_model.solve_rotation(
+				var rotation := _solve_wheel_rotation(
 					h_pt,
-					wheel_spins,
-					mass_model.wheel_spin_inertia,
 					tire_reactions,
 					brake_torques,
 					spin_damping,
@@ -2402,10 +2392,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_powertrain_step_samples = 0
 				_prepare_powertrain(h_pt, inputs)
 				var chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
-				var rotation := powertrain_model.solve_rotation(
+				var rotation := _solve_wheel_rotation(
 					h_pt,
-					wheel_spins,
-					mass_model.wheel_spin_inertia,
 					pt_tire_reactions,
 					pt_brake_torques,
 					pt_spin_damping,
@@ -2854,27 +2842,53 @@ func _rebuild_carcass_windup_cache() -> void:
 	_carcass_cache_valid = true
 
 
-func _step_carcass_windup_1dof(index: int, h: float, tire_torque_nm: float) -> float:
-	var dt_s := maxf(h, 0.00001)
+func _solve_wheel_rotation(
+	h: float,
+	road_torques: Array[float],
+	brake_torques: Array[float],
+	spin_damping: Array[float],
+	chassis_omega: Vector3,
+) -> Dictionary:
+	var wheel_inertias := mass_model.wheel_spin_inertia
+	if not carcass_windup_enabled:
+		var direct := powertrain_model.solve_rotation(
+			h, wheel_spins, wheel_inertias, road_torques, brake_torques, spin_damping, chassis_omega,
+		)
+		for i in 4:
+			tire_belt_spins[i] = wheel_spins[i]
+		return direct
 	if not _carcass_cache_valid:
 		_rebuild_carcass_windup_cache()
-	var belt_i := _carcass_belt_i[index]
-	var k_t := maxf(carcass_torsional_stiffness_nm_per_rad, 100.0)
-	var c_t := _carcass_c_t[index]
-	var rim_spin := wheel_spins[index]
-	var belt_spin := tire_belt_spins[index]
-	var twist := tire_windup_rad[index]
-	# Par de carcasa desde llanta hacia banda: T_carcass = k*(theta_rim - theta_belt) + c*(omega_rim - omega_belt)
-	# Sin c_spin en el denominador para no frenar artificialmente la banda respecto al suelo.
-	var rel_spin := rim_spin - belt_spin
-	var denom := belt_i + dt_s * c_t + dt_s * dt_s * k_t
-	var net_belt_torque := k_t * twist + c_t * rel_spin - tire_torque_nm
-	var d_belt_spin := (dt_s * net_belt_torque) / maxf(denom, 1.0e-6)
-	belt_spin += d_belt_spin
-	twist = clampf(twist + (rim_spin - belt_spin) * dt_s, -0.08, 0.08)
-	tire_belt_spins[index] = belt_spin
-	tire_windup_rad[index] = twist
-	return k_t * twist + c_t * (rim_spin - belt_spin)
+	var stiffness := maxf(carcass_torsional_stiffness_nm_per_rad, 100.0)
+	for i in 4:
+		var belt_inertia := _carcass_belt_i[i]
+		var rim_inertia := wheel_inertias[i] - belt_inertia
+		var spring_torque := stiffness * tire_windup_rad[i]
+		var impedance := _carcass_c_t[i] + h * stiffness
+		var denominator := belt_inertia + h * impedance
+		var road_torque := road_torques[i] / (1.0 + h * spin_damping[i] / wheel_inertias[i])
+		# Implicit belt speed is bias + gain * final rim speed. Eliminate it
+		# from the rim equation so braking and carcass reaction share a solve.
+		_carcass_belt_bias[i] = (
+			belt_inertia * tire_belt_spins[i] + h * (spring_torque - road_torque)
+		) / denominator
+		_carcass_belt_gain[i] = h * impedance / denominator
+		var reflected_impedance := impedance * belt_inertia / denominator
+		_carcass_rotation_inertia[i] = rim_inertia + h * reflected_impedance
+		_carcass_rotation_torque[i] = (
+			spring_torque - impedance * _carcass_belt_bias[i]
+			+ reflected_impedance * wheel_spins[i]
+		)
+	var result := powertrain_model.solve_rotation(
+		h, wheel_spins, _carcass_rotation_inertia, _carcass_rotation_torque,
+		brake_torques, [], chassis_omega,
+	)
+	for i in 4:
+		tire_belt_spins[i] = _carcass_belt_bias[i] + _carcass_belt_gain[i] * wheel_spins[i]
+		tire_windup_rad[i] = clampf(
+			tire_windup_rad[i] + h * (wheel_spins[i] - tire_belt_spins[i]), -0.08, 0.08,
+		)
+	return result
 
 
 func _wheel_steer_angle(index: int, input_value: float) -> float:
@@ -3159,8 +3173,7 @@ func reset_dynamics() -> void:
 	contact_query_count = 0
 	contact_overlap_query_count = 0
 	_collider_surface_cache.clear()
-	brake_model.smoothed_service_input = 0.0
-	brake_model.smoothed_handbrake_input = 0.0
+	brake_model.reset()
 	for i in 4:
 		tire_model.reset_patch(i)
 		if i < wheel_visuals.size():
@@ -3199,6 +3212,7 @@ func _solve_contact_wheel(
 	surface: String,
 	vx: float,
 	vy: float,
+	spin: float,
 	camber: float,
 	pressure: float,
 	carcass_temperature_c: float,
@@ -3218,7 +3232,7 @@ func _solve_contact_wheel(
 		surface,
 		vx,
 		vy,
-		tire_belt_spins[index] if carcass_windup_enabled else wheel_spins[index],
+		spin,
 		wheel_radii[index],
 		camber,
 		thermal_model.cached_grip_factor[index] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(index),
