@@ -23,8 +23,20 @@ func _verify() -> void:
 			"CDI did not start on the Rally Inca main menu"):
 		return
 	menu.btn_race.pressed.emit()
+	if not _require(menu.current_screen == "cdi_day_intro", "CDI Race did not open the day intro"):
+		return
+	var skip := InputEventKey.new()
+	skip.keycode = KEY_SPACE
+	skip.pressed = true
+	Input.parse_input_event(skip)
+	await process_frame
+	await process_frame
+	var release := InputEventKey.new()
+	release.keycode = KEY_SPACE
+	Input.parse_input_event(release)
+	await process_frame
 	if not _require(menu.current_screen == "stage_select" and menu.stage_buttons.size() == 8,
-			"CDI Race did not open eight stages"):
+			"Skipping the CDI intro did not open eight stages"):
 		return
 	for i in range(8):
 		var stage_id := "cdi_stage%d" % (i + 1)

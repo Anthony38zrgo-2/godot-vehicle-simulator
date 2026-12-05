@@ -15,6 +15,7 @@ const _NoticeBannerScript := preload("res://ui/atoms/ui_notice_banner.gd")
 const _MainMenuViewScene := preload("res://ui/screens/main_menu/main_menu_view.tscn")
 const _CDIMainMenuViewScene := preload("res://ui/screens/main_menu/cdi_main_menu_view.tscn")
 const _StageSelectViewScene := preload("res://ui/screens/main_menu/stage_select_view.tscn")
+const _CDIDayIntro := preload("res://ui/screens/main_menu/cdi_day_intro.gd")
 const _CarSelectViewScene := preload("res://ui/screens/main_menu/car_select_view.tscn")
 const _WeatherSelectViewScene := preload("res://ui/screens/main_menu/weather_select_view.tscn")
 
@@ -851,6 +852,20 @@ func _on_weather_confirmed() -> void:
 
 func _on_mode_selected(mode: String) -> void:
 	selected_mode = mode
+	if _cdi_launch and current_screen == "menu":
+		var intro := _CDIDayIntro.new()
+		if intro.prepare():
+			current_screen = "cdi_day_intro"
+			screen_main_menu.hide()
+			add_child(intro)
+			intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			intro.finished.connect(func() -> void:
+				intro.queue_free()
+				selected_stage_id = ""
+				show_stage_select.call_deferred()
+			)
+			return
+		intro.free()
 	show_stage_select()
 
 

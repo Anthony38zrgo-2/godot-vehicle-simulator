@@ -1,10 +1,11 @@
 class_name StageSelectView
 extends VBoxContainer
-## Data-Driven stage selection view with country selector and 4-card carousel.
+## Data-driven stage selection view with country selector and carousel.
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _RoutePreviewScript := preload("res://ui/organisms/ui_route_preview.gd")
+const _STAGE_MAP_DIR := "res://ui/assets/stage_maps/"
 
 signal stage_selected(stage_id: String)
 signal country_selected(country: String)
@@ -23,6 +24,8 @@ var carousel_page_label: Label
 var btn_start_rally: Button
 var btn_stage_back: Button
 var carousel_scroll_index: int = 0
+var _carousel_tween: Tween
+var _map_credit: Label
 
 var _stage_header: HBoxContainer
 var _stage_count: int = 10
@@ -176,6 +179,14 @@ func _ensure_nodes() -> void:
 		bottom_bar.add_child(carousel_page_label)
 	carousel_page_label.hide()
 
+	_map_credit = Label.new()
+	_map_credit.name = "MapCredit"
+	_map_credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_map_credit.add_theme_font_size_override("font_size", 9)
+	_map_credit.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	_map_credit.hide()
+	add_child(_map_credit)
+
 
 func populate(config: Dictionary) -> void:
 	_ensure_nodes()
@@ -187,6 +198,9 @@ func populate(config: Dictionary) -> void:
 	var stage_metadata: Dictionary = config.get("stage_metadata", {})
 	var cdi_stages: Dictionary = config.get("cdi_stages", {})
 	var routes_cache: Dictionary = config.get("routes_cache", {})
+	var maps := _load_stage_map_manifest()
+	_map_credit.text = str(maps.get("attribution", ""))
+	_map_credit.hide()
 	_stage_count = stage_ids.size()
 
 	_stage_header.visible = false
@@ -221,6 +235,8 @@ func populate(config: Dictionary) -> void:
 	update_country_buttons(_selected_country)
 
 	# Rebuild stage cards
+	if _carousel_tween != null:
+		_carousel_tween.kill()
 	for child in stage_strip.get_children():
 		stage_strip.remove_child(child)
 		child.queue_free()
@@ -313,6 +329,8 @@ func populate(config: Dictionary) -> void:
 		route_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card_vbox.add_child(route_preview)
 		stage_previews.append(route_preview)
+		if _apply_stage_map(route_preview, sid, maps):
+			_map_credit.visible = not _map_credit.text.is_empty()
 
 		var sep2 := ColorRect.new()
 		sep2.custom_minimum_size = Vector2(0, 1)
@@ -375,30 +393,70 @@ func update_country_buttons(selected_country: String) -> void:
 		_apply_minimal_tab_style(b, 22, 24, 8, is_sel)
 
 
+func _load_stage_map_manifest() -> Dictionary:
+	var path := _STAGE_MAP_DIR + "manifest.json"
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
+
+
+func _apply_stage_map(preview: UIRoutePreview, stage_id: String, manifest: Dictionary) -> bool:
+	var stages: Dictionary = manifest.get("stages", {})
+	var stage: Dictionary = stages.get(stage_id, {})
+	var routes: Dictionary = manifest.get("routes", {})
+	var route: Dictionary = routes.get(stage.get("route", ""), {})
+	var coordinates: Array = route.get("points", [])
+	var filename := str(route.get("texture", ""))
+	if coordinates.size() < 2 or filename.is_empty():
+		return false
+	var texture_path := _STAGE_MAP_DIR + filename
+	if not ResourceLoader.exists(texture_path, "Texture2D"):
+		return false
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		return false
+
+	var uv := PackedVector2Array()
+	uv.resize(coordinates.size())
+	for i in coordinates.size():
+		var pair: Array = coordinates[i]
+		uv[i] = Vector2(float(pair[0]), float(pair[1]))
+	if bool(stage.get("reverse", false)):
+		uv.reverse()
+	preview.set_satellite_map(texture, uv)
+	return true
+
+
 func update_card_widths(viewport_width: float) -> void:
 	if stage_scroll == null or stage_buttons.is_empty():
 		return
 	var vp_w := viewport_width if viewport_width > 100.0 else 1280.0
 	var avail_w := vp_w - 96.0 - 80.0 - 20.0
-	var gap := 16.0
-	var card_w := maxf(floorf((avail_w - 3.0 * gap) / 4.0), 230.0)
-	stage_scroll.custom_minimum_size.x = card_w * 4.0 + gap * 3.0
+	var visible_count := _visible_card_count()
+	var total_gap := (visible_count - 1) * stage_strip.get_theme_constant("separation")
+	var card_w := maxf(floorf((avail_w - total_gap) / visible_count), 230.0)
+	stage_scroll.custom_minimum_size.x = card_w * visible_count + total_gap
 	for btn in stage_buttons:
 		btn.custom_minimum_size.x = card_w
 
 
+func _visible_card_count() -> int:
+	return 2 if _cdi_mode else 4
+
+
 func carousel_max_index() -> int:
-	return maxi(0, _stage_count - 4)
+	return maxi(0, _stage_count - _visible_card_count())
 
 
 func scroll_prev() -> void:
 	if carousel_scroll_index > 0:
-		scroll_to_index(carousel_scroll_index - 1)
+		scroll_to_index(carousel_scroll_index - (2 if _cdi_mode else 1))
 
 
 func scroll_next() -> void:
 	if carousel_scroll_index < carousel_max_index():
-		scroll_to_index(carousel_scroll_index + 1)
+		scroll_to_index(carousel_scroll_index + (2 if _cdi_mode else 1))
 
 
 func scroll_to_index(idx: int) -> void:
@@ -406,21 +464,28 @@ func scroll_to_index(idx: int) -> void:
 	if stage_scroll == null or stage_buttons.is_empty():
 		return
 	var card_w: float = stage_buttons[0].custom_minimum_size.x
-	var gap: float = 16.0
+	var gap := stage_strip.get_theme_constant("separation")
 	var target_x: int = int(carousel_scroll_index * (card_w + gap))
+	if _carousel_tween != null:
+		_carousel_tween.kill()
 	if is_inside_tree():
-		var tw := create_tween()
-		tw.tween_property(stage_scroll, "scroll_horizontal", target_x, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_carousel_tween = create_tween()
+		_carousel_tween.tween_property(stage_scroll, "scroll_horizontal", target_x, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
 		stage_scroll.scroll_horizontal = target_x
 	update_carousel_ui()
 
 
 func sync_carousel_on_focus(card_index: int) -> void:
+	if _cdi_mode:
+		var page_start := card_index - posmod(card_index, _visible_card_count())
+		if page_start != carousel_scroll_index:
+			scroll_to_index(page_start)
+		return
 	if card_index < carousel_scroll_index:
 		scroll_to_index(card_index)
-	elif card_index > carousel_scroll_index + 3:
-		scroll_to_index(card_index - 3)
+	elif card_index >= carousel_scroll_index + _visible_card_count():
+		scroll_to_index(card_index - _visible_card_count() + 1)
 
 
 func update_carousel_ui() -> void:
@@ -432,7 +497,7 @@ func update_carousel_ui() -> void:
 		btn_carousel_next.modulate.a = 0.35 if btn_carousel_next.disabled else 1.0
 	if carousel_page_label != null:
 		var total := maxi(1, _stage_count)
-		carousel_page_label.text = "ETAPAS %d-%d DE %d" % [carousel_scroll_index + 1, mini(carousel_scroll_index + 4, total), total]
+		carousel_page_label.text = "ETAPAS %d-%d DE %d" % [carousel_scroll_index + 1, mini(carousel_scroll_index + _visible_card_count(), total), total]
 
 
 func _style_arrow_button(btn: Button) -> void:

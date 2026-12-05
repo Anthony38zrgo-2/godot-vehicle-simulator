@@ -15,6 +15,8 @@ var is_highlighted: bool = false
 var sector_colors: Array[Color] = []
 var elevations_m: PackedFloat32Array = PackedFloat32Array()
 var title_overlay: String = ""
+var _map_texture: Texture2D
+var _map_uv: PackedVector2Array
 
 
 func _init(pts: PackedVector2Array = PackedVector2Array(), asp: float = 1.0) -> void:
@@ -40,10 +42,19 @@ func set_highlight(val: bool) -> void:
 		queue_redraw()
 
 
+func set_satellite_map(texture: Texture2D, uv: PackedVector2Array) -> void:
+	_map_texture = texture
+	_map_uv = uv
+	queue_redraw()
+
+
 func _draw() -> void:
 	if show_background_well:
 		var sb := _Tokens.get_flat_stylebox(_Tokens.get_color("bg_well"), _Tokens.get_color("border_subtle"), 1, _Tokens.get_radius("technical"))
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+	if _map_texture != null and _map_uv.size() >= 2:
+		_draw_satellite_map()
+		return
 	if normalized_points.size() < 2:
 		return
 
@@ -90,13 +101,38 @@ func _draw() -> void:
 		var core_col := Color("#f8df9e") if is_highlighted else Color("#c4d7e6")
 		draw_polyline(screen_pts, core_col, 2.2, true)
 
-	draw_circle(screen_pts[0], 4.5, _Tokens.get_color("status_success"))
-	draw_circle(screen_pts[0], 2.0, Color.WHITE)
-	draw_circle(screen_pts[-1], 4.5, _Tokens.get_color("status_danger"))
-	draw_circle(screen_pts[-1], 2.0, Color.WHITE)
+	_draw_endpoints(screen_pts)
 
 	if elev_h > 0.0:
 		_draw_elevation_strip(Rect2(pad, size.y - elev_h - 4.0, avail_w, elev_h - 4.0))
+
+
+func _draw_satellite_map() -> void:
+	var texture_size := _map_texture.get_size()
+	var fit := minf(size.x / texture_size.x, size.y / texture_size.y)
+	if fit <= 0.0:
+		return
+	var fitted_size := texture_size * fit
+	var map_rect := Rect2((size - fitted_size) * 0.5, fitted_size)
+	draw_texture_rect(_map_texture, map_rect, false, Color(0.82, 0.82, 0.82))
+
+	var points := PackedVector2Array()
+	points.resize(_map_uv.size())
+	for i in _map_uv.size():
+		points[i] = map_rect.position + _map_uv[i] * map_rect.size
+	draw_polyline(points, Color(0.04, 0.05, 0.06, 0.95), 5.0, true)
+	var route_color := Color("#f8df9e") if is_highlighted else Color("#f1f6fc")
+	draw_polyline(points, route_color, 2.5, true)
+	draw_circle(points[0], 6.0, Color("#141619"), true, -1.0, true)
+	draw_circle(points[-1], 6.0, Color("#141619"), true, -1.0, true)
+	_draw_endpoints(points)
+
+
+func _draw_endpoints(points: PackedVector2Array) -> void:
+	draw_circle(points[0], 4.5, _Tokens.get_color("status_success"))
+	draw_circle(points[0], 2.0, Color.WHITE)
+	draw_circle(points[-1], 4.5, _Tokens.get_color("status_danger"))
+	draw_circle(points[-1], 2.0, Color.WHITE)
 
 
 func _draw_elevation_strip(rect: Rect2) -> void:
