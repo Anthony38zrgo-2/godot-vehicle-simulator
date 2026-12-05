@@ -81,7 +81,6 @@ func _verify() -> void:
 			and strategy_board._compound_short_label("asphalt_mixed") == "MIXTO",
 			"CDI strategy screen must expose only Grava, Asfalto, and Mixto"):
 		return
-	strategy.set_step(1)
 	strategy._on_confirm()
 	for i in range(180):
 		await process_frame

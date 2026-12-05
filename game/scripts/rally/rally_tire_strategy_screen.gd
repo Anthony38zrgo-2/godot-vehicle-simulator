@@ -1,8 +1,6 @@
 extends Control
 class_name RallyTireStrategyScreen
-## Pantalla inicial en 2 pasos para configurar el pool de 10 neumáticos del evento.
-## Migrada de _draw() inmediato a árbol real de nodos Control (TireStrategyStep1View + TireStrategyStep2View)
-## manteniendo sincronización exacta con StrategyBoard3D.
+## Selección inicial de los 10 neumáticos del evento.
 
 signal strategy_confirmed(initial_inventory_data: Dictionary)
 
@@ -11,6 +9,8 @@ const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Step1ViewScene := preload("res://ui/screens/strategy/tire_strategy_step1_view.tscn")
 const _Step2ViewScene := preload("res://ui/screens/strategy/tire_strategy_step2_view.tscn")
+
+const _DaySummary := preload("res://ui/screens/strategy/tire_day_summary.gd")
 
 const LOGICAL_SIZE := Vector2(1280.0, 800.0)
 const POOL_SIZE := 10
@@ -22,7 +22,6 @@ var vehicle_name: String = ""
 var allowed_compounds: Array = []
 var compound_labels: Dictionary = {}
 
-var step: int = 0
 var mounted_compounds: Array = ["gravel_normal", "gravel_normal", "gravel_normal", "gravel_normal"]
 var carried_spares_count: int = 2
 var spare_compounds: Array = ["gravel_normal", "gravel_normal"]
@@ -34,16 +33,14 @@ var forecast_stage2 := {}
 var _canvas_scale := 1.0
 var _canvas_offset := Vector2.ZERO
 var _focus_id := "mounted:0"
+var _confirmed := false
 var _board_3d: StrategyBoard3DScript = null
 
 # Real Control node tree
 var _logical_root: Control
-var _pill1_btn: Button
-var _pill2_btn: Button
 var _step1_view: Control
 var _step2_view: Control
 var _footer_hint_lbl: Label
-var _btn_back: Button
 var _btn_reset: Button
 var _btn_primary: Button
 
@@ -115,24 +112,6 @@ func _build_ui_tree() -> void:
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	_logical_root.add_child(title_lbl)
 
-	_pill1_btn = Button.new()
-	_pill1_btn.position = Vector2(LOGICAL_SIZE.x - 30.0 - 364.0, 42.0)
-	_pill1_btn.size = Vector2(164.0, 34.0)
-	_pill1_btn.text = "1 · COCHE (4)"
-	_pill1_btn.focus_mode = Control.FOCUS_NONE
-	_pill1_btn.pressed.connect(func() -> void: set_step(0))
-	_pill1_btn.hide()
-	_logical_root.add_child(_pill1_btn)
-
-	_pill2_btn = Button.new()
-	_pill2_btn.position = Vector2(LOGICAL_SIZE.x - 30.0 - 190.0, 42.0)
-	_pill2_btn.size = Vector2(164.0, 34.0)
-	_pill2_btn.text = "2 · RESERVA (6)"
-	_pill2_btn.focus_mode = Control.FOCUS_NONE
-	_pill2_btn.pressed.connect(func() -> void: set_step(1))
-	_pill2_btn.hide()
-	_logical_root.add_child(_pill2_btn)
-
 	var header_line := ColorRect.new()
 	header_line.position = Vector2(56, 90)
 	header_line.size = Vector2(LOGICAL_SIZE.x - 112.0, 1)
@@ -140,7 +119,7 @@ func _build_ui_tree() -> void:
 	header_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_logical_root.add_child(header_line)
 
-	# Step views
+	# Forecast, presets and inventory controls share the board.
 	_step1_view = _Step1ViewScene.instantiate()
 	_step1_view.preset_selected.connect(func(cid: String) -> void: apply_compound_to_mounted_all(cid))
 	_logical_root.add_child(_step1_view)
@@ -149,21 +128,18 @@ func _build_ui_tree() -> void:
 	_step2_view.spare_count_selected.connect(_set_spare_count)
 	_logical_root.add_child(_step2_view)
 
+	var summary := _DaySummary.new()
+	summary.position = Vector2(866, 252)
+	summary.size = Vector2(358, 416)
+	_logical_root.add_child(summary)
+	summary.configure(manager)
+
 	# Footer controls
 	_footer_hint_lbl = Label.new()
 	_footer_hint_lbl.position = Vector2(62, 704)
-	_footer_hint_lbl.size = Vector2(530, 28)
+	_footer_hint_lbl.size = Vector2(710, 28)
 	_Theme.apply_label(_footer_hint_lbl, "muted", 10, false, false)
-	_footer_hint_lbl.hide()
 	_logical_root.add_child(_footer_hint_lbl)
-
-	_btn_back = Button.new()
-	_btn_back.position = Vector2(604.0, 690.0)
-	_btn_back.size = Vector2(168.0, 48.0)
-	_btn_back.text = "← PASO 1"
-	_btn_back.focus_mode = Control.FOCUS_NONE
-	_btn_back.pressed.connect(func() -> void: set_step(0))
-	_logical_root.add_child(_btn_back)
 
 	_btn_reset = Button.new()
 	_btn_reset.position = Vector2(786.0, 690.0)
@@ -179,9 +155,9 @@ func _build_ui_tree() -> void:
 	_btn_primary = Button.new()
 	_btn_primary.position = Vector2(970.0, 690.0)
 	_btn_primary.size = Vector2(254.0, 48.0)
-	_btn_primary.text = "SIGUIENTE"
+	_btn_primary.text = "CONFIRMAR"
 	_btn_primary.focus_mode = Control.FOCUS_NONE
-	_btn_primary.pressed.connect(_advance_or_confirm)
+	_btn_primary.pressed.connect(_on_confirm)
 	_logical_root.add_child(_btn_primary)
 
 
@@ -232,18 +208,7 @@ func _init_data() -> void:
 	service_extra_compounds.clear()
 	for i in _stock_count():
 		service_extra_compounds.append(alt_cid)
-	_focus_id = "mounted:0" if step == 0 else "count:%d" % carried_spares_count
-	_sync_all()
-
-
-func set_step(next_step: int) -> void:
-	step = clampi(next_step, 0, 1)
-	if step == 0:
-		if not (_focus_id.begins_with("mounted:") or _focus_id.begins_with("preset:") or _focus_id in ["reset", "next"]):
-			_focus_id = "mounted:0"
-	else:
-		if not (_focus_id.begins_with("count:") or _focus_id.begins_with("spare:") or _focus_id.begins_with("stock:") or _focus_id in ["back", "reset", "confirm"]):
-			_focus_id = "count:%d" % carried_spares_count
+	_focus_id = "mounted:0"
 	_sync_all()
 
 
@@ -268,45 +233,20 @@ func _refresh_control_views() -> void:
 	var c_focus := _Tokens.get_color("border_focus")
 	var c_bg := _Tokens.get_color("bg_base")
 	var c_text := _Tokens.get_color("text_primary")
-	var c_muted := _Tokens.get_color("text_muted")
 
-	# Step pills
-	for pair in [[_pill1_btn, step == 0], [_pill2_btn, step == 1]]:
-		var btn: Button = pair[0]
-		var active: bool = pair[1]
-		var sb := _Tokens.get_flat_stylebox(c_gold if active else c_card, Color("#f6c96e") if active else c_border, 1, r, 10, 4)
-		for st in ["normal", "hover", "pressed", "focus"]:
-			btn.add_theme_stylebox_override(st, sb)
-		btn.add_theme_font_override("font", _Tokens.get_font("button"))
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.add_theme_color_override("font_color", c_bg if active else c_muted)
-
-	_step1_view.visible = (step == 0)
-	_step2_view.visible = (step == 1)
-
-	if step == 0:
-		var prob_pct := 80
-		if manager != null and manager.has_method("_forecast_accuracy"):
-			prob_pct = int(round(float(manager.call("_forecast_accuracy")) * 100.0))
-		_step1_view.update_view({
-			"forecast_stage1": forecast_stage1,
-			"forecast_stage2": forecast_stage2,
-			"prob_pct": prob_pct,
-			"allowed_compounds": allowed_compounds,
-			"compound_labels": compound_labels,
-			"mounted_compounds": mounted_compounds,
-			"focus_id": _focus_id,
-		})
-	else:
-		_step2_view.update_view(carried_spares_count, _focus_id)
-
-	_footer_hint_lbl.text = "FLECHAS / D-PAD MOVER · ENTER / A CAMBIAR · R RESTAURAR · Y / F5 SIGUIENTE" if step == 0 else "ARRASTRA MALETERO ↔ RESERVA · ESC / B VOLVER · Y / F5 CONFIRMAR"
-	_btn_back.visible = (step == 1)
-	_btn_primary.text = "SIGUIENTE" if step == 0 else "CONFIRMAR"
-
-	_style_footer_btn(_btn_back, _focus_id == "back", false, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
+	var prob_pct := 80
+	if manager != null and manager.has_method("_forecast_accuracy"):
+		prob_pct = int(round(float(manager.call("_forecast_accuracy")) * 100.0))
+	_step1_view.update_view({
+		"forecast_stage1": forecast_stage1, "forecast_stage2": forecast_stage2,
+		"prob_pct": prob_pct, "allowed_compounds": allowed_compounds,
+		"compound_labels": compound_labels, "mounted_compounds": mounted_compounds,
+		"focus_id": _focus_id,
+	})
+	_step2_view.update_view(carried_spares_count, _focus_id)
+	_footer_hint_lbl.text = "FLECHAS / D-PAD MOVER · ENTER / A CAMBIAR · R / X RESTAURAR · F5 / Y CONFIRMAR"
 	_style_footer_btn(_btn_reset, _focus_id == "reset", false, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
-	_style_footer_btn(_btn_primary, _focus_id == ("next" if step == 0 else "confirm"), true, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
+	_style_footer_btn(_btn_primary, _focus_id == "confirm", true, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
 
 
 func _style_footer_btn(btn: Button, focused: bool, primary: bool, c_card: Color, c_hover: Color, c_border: Color, c_focus: Color, c_gold: Color, c_bg: Color, c_text: Color, r: int) -> void:
@@ -325,28 +265,20 @@ func _style_footer_btn(btn: Button, focused: bool, primary: bool, c_card: Color,
 
 
 func _nav_rows() -> Array:
-	var rows: Array = []
-	if step == 0:
-		rows.append(["mounted:0", "mounted:1", "mounted:2", "mounted:3"])
-		var preset_row: Array[String] = []
-		for i in mini(allowed_compounds.size(), 4):
-			preset_row.append("preset:%d" % i)
-		if not preset_row.is_empty():
-			rows.append(preset_row)
-		rows.append(["reset", "next"])
-		return rows
-
-	var r0: Array[String] = ["count:0", "count:1", "count:2"]
+	var rows: Array = [["mounted:0", "mounted:1"], ["mounted:2", "mounted:3"]]
+	var presets: Array[String] = []
+	for i in mini(allowed_compounds.size(), 4):
+		presets.append("preset:%d" % i)
+	if not presets.is_empty():
+		rows.push_front(presets)
+	rows.append(["count:0", "count:1", "count:2"])
+	var inventory: Array[String] = []
 	for i in carried_spares_count:
-		r0.append("spare:%d" % i)
-	rows.append(r0)
-	var stock_count := _stock_count()
-	if stock_count > 0:
-		var r1: Array[String] = []
-		for i in stock_count:
-			r1.append("stock:%d" % i)
-		rows.append(r1)
-	rows.append(["back", "reset", "confirm"])
+		inventory.append("spare:%d" % i)
+	for i in _stock_count():
+		inventory.append("stock:%d" % i)
+	rows.append(inventory)
+	rows.append(["reset", "confirm"])
 	return rows
 
 
@@ -386,12 +318,6 @@ func _activate_focused() -> void:
 		_cycle_compound(spare_compounds, int(_focus_id.trim_prefix("spare:")))
 	elif _focus_id.begins_with("stock:"):
 		_cycle_compound(service_extra_compounds, int(_focus_id.trim_prefix("stock:")))
-	elif _focus_id == "back":
-		set_step(0)
-		return
-	elif _focus_id == "next":
-		set_step(1)
-		return
 	elif _focus_id == "reset":
 		_init_data()
 	elif _focus_id == "confirm":
@@ -399,15 +325,8 @@ func _activate_focused() -> void:
 	_sync_all()
 
 
-func _advance_or_confirm() -> void:
-	if step == 0:
-		set_step(1)
-	else:
-		_on_confirm()
-
-
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not is_visible_in_tree() or _confirmed:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey
@@ -430,15 +349,11 @@ func _input(event: InputEvent) -> void:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				_activate_focused()
 				get_viewport().set_input_as_handled()
-			KEY_ESCAPE:
-				if step == 1:
-					set_step(0)
-					get_viewport().set_input_as_handled()
 			KEY_R:
 				_init_data()
 				get_viewport().set_input_as_handled()
 			KEY_F5:
-				_advance_or_confirm()
+				_on_confirm()
 				get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton and event.pressed:
 		var jb := event as InputEventJoypadButton
@@ -458,15 +373,11 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_A:
 				_activate_focused()
 				get_viewport().set_input_as_handled()
-			JOY_BUTTON_B:
-				if step == 1:
-					set_step(0)
-					get_viewport().set_input_as_handled()
 			JOY_BUTTON_X:
 				_init_data()
 				get_viewport().set_input_as_handled()
 			JOY_BUTTON_Y:
-				_advance_or_confirm()
+				_on_confirm()
 				get_viewport().set_input_as_handled()
 
 
@@ -594,6 +505,8 @@ func _reconcile_pool() -> void:
 
 
 func _on_confirm() -> void:
+	if _confirmed:
+		return
 	_reconcile_pool()
 	var mounted_out: Array = mounted_compounds.duplicate()
 	var spares_out: Array = []
@@ -604,6 +517,7 @@ func _on_confirm() -> void:
 		service_out.append(str(service_extra_compounds[i]) if i < service_extra_compounds.size() else str(allowed_compounds[0]))
 	if mounted_out.size() + spares_out.size() + service_out.size() != POOL_SIZE:
 		return
+	_confirmed = true
 	strategy_confirmed.emit({
 		"mounted_compounds": mounted_out,
 		"spares_compounds": spares_out,

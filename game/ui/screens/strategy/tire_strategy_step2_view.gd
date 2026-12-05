@@ -1,6 +1,6 @@
 class_name TireStrategyStep2View
 extends Control
-## Real Godot Control tree for Tire Strategy Step 2/2 (Palette backdrop, Weight rules, Trunk count selector, Stock bay).
+## Controles de maletero y reserva en el tablero de neumáticos.
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
@@ -27,45 +27,12 @@ func _ensure_nodes() -> void:
 	var c_surf := _Tokens.get_color("bg_surface")
 	var c_border := _Tokens.get_color("border_card")
 
-	# 1. Palette panel backdrop (56, 104, 552, 114)
-	var pal_panel := _make_box_panel(Rect2(56, 104, 552, 114), c_surf, c_border, r)
-	pal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(pal_panel)
-	var pal_title := Label.new()
-	pal_title.text = "Compuestos"
-	pal_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_Theme.apply_label(pal_title, "muted", 14, false, true)
-	pal_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pal_panel.add_child(pal_title)
-
-	# 2. Rules & weight notice panel (624, 104, 600, 114)
-	var rules_panel := _make_box_panel(Rect2(624, 104, 600, 114), c_surf, c_border, r)
-	rules_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rules_panel)
-	var rules_vbox := VBoxContainer.new()
-	rules_vbox.add_theme_constant_override("separation", 4)
-	rules_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rules_panel.add_child(rules_vbox)
-	var r_title := Label.new()
-	r_title.text = "PESO EN MALETERO"
-	_Theme.apply_label(r_title, "accent", 14, false, true)
-	rules_vbox.add_child(r_title)
-	for line_txt in [
-		"• Cada rueda en el maletero añade +18 KG sobre el eje trasero.",
-		"• Mueve repuestos al Inventario de Reserva si buscas aligerar el coche.",
-		"• Pinchazos/rines se reparan en servicio.",
-	]:
-		var l := Label.new()
-		l.text = line_txt
-		_Theme.apply_label(l, "primary", 10, false, false)
-		rules_vbox.add_child(l)
-
-	# 3. Trunk panel (56, 228, 552, 442)
-	var trunk_panel := _make_box_panel(Rect2(56, 228, 552, 442), c_surf, c_border, r)
+	## Trunk panel
+	var trunk_panel := _make_box_panel(Rect2(56, 430, 338, 238), c_surf, c_border, r)
 	trunk_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(trunk_panel)
 	var trunk_vbox := VBoxContainer.new()
-	trunk_vbox.add_theme_constant_override("separation", 10)
+	trunk_vbox.add_theme_constant_override("separation", 5)
 	trunk_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trunk_panel.add_child(trunk_vbox)
 
@@ -84,7 +51,7 @@ func _ensure_nodes() -> void:
 
 	var count_row := HBoxContainer.new()
 	count_row.add_theme_constant_override("separation", 10)
-	count_row.custom_minimum_size = Vector2(0, 34)
+	count_row.custom_minimum_size = Vector2(0, 32)
 	trunk_vbox.add_child(count_row)
 	_count_buttons.clear()
 	for c in [0, 1, 2]:
@@ -98,8 +65,8 @@ func _ensure_nodes() -> void:
 		count_row.add_child(btn)
 		_count_buttons.append(btn)
 
-	# 4. Stock bay backdrop (624, 228, 600, 442)
-	var stock_panel := _make_box_panel(Rect2(624, 228, 600, 442), c_surf, c_border, r)
+	## Stock bay
+	var stock_panel := _make_box_panel(Rect2(404, 430, 442, 238), c_surf, c_border, r)
 	stock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stock_panel)
 	var s_title := Label.new()
@@ -108,6 +75,12 @@ func _ensure_nodes() -> void:
 	_Theme.apply_label(s_title, "muted", 15, false, true)
 	s_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stock_panel.add_child(s_title)
+
+	var rules := Label.new()
+	rules.position = Vector2(72, 630)
+	rules.text = "+18 kg por rueda en el eje trasero.\nPinchazos y rines se reparan en servicio."
+	_Theme.apply_label(rules, "muted", 10, false, false)
+	add_child(rules)
 
 
 func update_view(carried_spares_count: int, focus_id: String) -> void:

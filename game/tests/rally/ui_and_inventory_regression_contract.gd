@@ -294,7 +294,6 @@ func _test_strategy_screen_nav_and_lossless_pool() -> void:
 	root.add_child(scr)
 	await process_frame
 
-	check(scr.step == 0 and scr._focus_id == "mounted:0", "initial strategy starts at step 0 mounted:0")
 	var key_right := InputEventKey.new()
 	key_right.keycode = KEY_RIGHT
 	key_right.pressed = true
@@ -305,20 +304,9 @@ func _test_strategy_screen_nav_and_lossless_pool() -> void:
 	dpad_down.button_index = JOY_BUTTON_DPAD_DOWN
 	dpad_down.pressed = true
 	scr._input(dpad_down)
-	check(scr._focus_id == "preset:1", "DPAD_DOWN moves focus from mounted row to quick compound presets")
-
-	var joy_y := InputEventJoypadButton.new()
-	joy_y.button_index = JOY_BUTTON_Y
-	joy_y.pressed = true
-	scr._input(joy_y)
-	check(scr.step == 1 and scr._focus_id == "count:2", "JOY_BUTTON_Y advances from step 1/2 to step 2/2")
-
-	var joy_b := InputEventJoypadButton.new()
-	joy_b.button_index = JOY_BUTTON_B
-	joy_b.pressed = true
-	scr._input(joy_b)
-	check(scr.step == 0, "JOY_BUTTON_B returns from step 2/2 to step 1/2")
-	scr._input(joy_y)
+	check(scr._focus_id == "mounted:3", "DPAD_DOWN moves focus to the rear mounted row")
+	scr._input(dpad_down)
+	check(scr._focus_id == "count:1", "DPAD_DOWN moves from the mounted row to the trunk controls")
 
 	# Test lossless spare <-> stock transfer across 2 -> 0 -> 2 spares
 	scr.carried_spares_count = 2
@@ -337,13 +325,19 @@ func _test_strategy_screen_nav_and_lossless_pool() -> void:
 	check(multiset_after == multiset_before, "_reconcile_pool preserves exact compound multiset across 2->0->2")
 
 	var emitted := {}
-	scr.strategy_confirmed.connect(func(payload: Dictionary): emitted.merge(payload, true))
+	var confirmations: Array[Dictionary] = []
+	scr.strategy_confirmed.connect(func(payload: Dictionary):
+		emitted.merge(payload, true)
+		confirmations.append(payload)
+	)
 	scr._focus_id = "confirm"
 	var joy_a := InputEventJoypadButton.new()
 	joy_a.button_index = JOY_BUTTON_A
 	joy_a.pressed = true
 	scr._input(joy_a)
+	scr._input(joy_a)
 	check(int(emitted.get("mounted_compounds", []).size()) + int(emitted.get("spares_compounds", []).size()) + int(emitted.get("service_compounds", []).size()) == 10, "JOY_BUTTON_A on confirm emits 10-tire pool")
+	check(confirmations.size() == 1, "Repeating confirm emits the selection only once")
 
 	scr.queue_free()
 	await process_frame
@@ -501,13 +495,11 @@ func _test_strategy_screen_3d_board_drag_and_drop() -> void:
 
 	var board := scr.get_node_or_null("StrategyBoard3D")
 	check(board != null and board.visible, "StrategyScreen creates visible StrategyBoard3D")
-	check(scr.step == 0, "StrategyScreen opens on Step 1/2 (step == 0)")
-	check(board._car_view != null and board._car_view.visible and board._car_view.get_child(0) is SubViewport, "Step 1/2 spawns visible central car SubViewport")
-	check(board._chassis_drop_zone != null and board._chassis_drop_zone.visible, "Step 1/2 shows chassis bulk drop zone")
-	check(board._mounted_slots.size() == 4 and board._mounted_slots[0].visible, "Step 1/2 renders 4 visible mounted 3D slots")
-	check(board._mounted_slots[0].title_lbl.text == "FL" and board._mounted_slots[1].title_lbl.text == "FR" and board._mounted_slots[2].title_lbl.text == "RL" and board._mounted_slots[3].title_lbl.text == "RR", "Step 1/2 mounted slot titles use clean codes without parentheses")
-	check(board._palette_step1_cards.size() == scr.allowed_compounds.size() and board._palette_step1_cards[0].visible, "Step 1/2 renders visible draggable compound palette cards")
-	check(not board._spare_slots[0].visible and not board._reserva_drop_zone.visible, "Step 1/2 hides Maletero and Reserva widgets")
+	check(board._car_view != null and board._car_view.visible and board._car_view.get_child(0) is SubViewport, "spawns visible central car SubViewport")
+	check(board._chassis_drop_zone != null and board._chassis_drop_zone.visible, "shows chassis bulk drop zone")
+	check(board._mounted_slots.size() == 4 and board._mounted_slots[0].visible, "renders 4 visible mounted 3D slots")
+	check(board._mounted_slots[0].title_lbl.text == "FL" and board._mounted_slots[1].title_lbl.text == "FR" and board._mounted_slots[2].title_lbl.text == "RL" and board._mounted_slots[3].title_lbl.text == "RR", "mounted slot titles use clean codes without parentheses")
+	check(board._palette_cards.size() == scr.allowed_compounds.size() and board._palette_cards[0].visible, "renders visible draggable compound palette cards")
 
 	var preview: Control = board._make_drag_preview(0, "gravel_wet")
 	check(preview != null and preview.get("model_view") != null, "StrategyScreen 3D board builds held wheel drag preview")
@@ -516,7 +508,7 @@ func _test_strategy_screen_3d_board_drag_and_drop() -> void:
 
 	# Step 1/2: Drag gravel_wet brush onto FL mounted slot
 	var wet_brush := {"drag_type": "strategy_compound_brush", "compound_id": "gravel_wet", "slot_kind": "palette", "slot_index": -1}
-	check(board._mounted_slots[0]._can_drop_data(Vector2.ZERO, wet_brush), "Step 1/2 mounted 3D slot accepts compound brush drop")
+	check(board._mounted_slots[0]._can_drop_data(Vector2.ZERO, wet_brush), "mounted 3D slot accepts compound brush drop")
 	board._mounted_slots[0]._drop_data(Vector2.ZERO, wet_brush)
 	check(scr.mounted_compounds[0] == "gravel_wet" and board._mounted_slots[0].compound_id == "gravel_wet", "Compound brush drop assigns gravel_wet to FL")
 
@@ -529,16 +521,11 @@ func _test_strategy_screen_3d_board_drag_and_drop() -> void:
 	scr._cycle_slot("mounted", 1)
 	check(scr.mounted_compounds[1] == "gravel_normal", "_cycle_slot cycles mounted FR back to gravel_normal")
 
-	# Advance to Step 2/2 (Maletero y Reserva)
-	scr.set_step(1)
 	await process_frame
-	check(scr.step == 1, "StrategyScreen transitions cleanly to Step 2/2")
-	check(not board._car_view.visible and not board._mounted_slots[0].visible and not board._chassis_drop_zone.visible, "Step 2/2 hides Step 1 car and mounted controls")
-	check(board._palette_step2_cards.size() == scr.allowed_compounds.size() and board._palette_step2_cards[0].visible, "Step 2/2 shows compound palette cards")
-	check(board._spare_slots.size() == 2 and board._spare_slots[0].visible and board._spare_slots[0].slot_active, "Step 2/2 shows 2 active spare slots by default")
-	check(board._reserva_drop_zone != null and board._reserva_drop_zone.visible, "Step 2/2 shows Reserva drop zone")
-	check(board._stock_slots.size() == 6 and board._stock_slots[0].visible and not board._stock_slots[4].visible, "Step 2/2 renders 4 visible and 2 hidden stock slots initially")
-	check(board._spare_slots[0].title_lbl.text == "MALETERO #1" and board._stock_slots[0].title_lbl.text == "RESERVA #1", "Step 2/2 spare and stock titles omit redundant weight suffixes")
+	check(board._spare_slots.size() == 2 and board._spare_slots[0].visible and board._spare_slots[0].slot_active, "shows 2 active spare slots by default")
+	check(board._reserva_drop_zone != null and board._reserva_drop_zone.visible, "shows Reserva drop zone")
+	check(board._stock_slots.size() == 6 and board._stock_slots[0].visible and not board._stock_slots[4].visible, "renders 4 visible and 2 hidden stock slots initially")
+	check(board._spare_slots[0].title_lbl.text == "MALETERO #1" and board._stock_slots[0].title_lbl.text == "RESERVA #1", "spare and stock titles omit redundant weight suffixes")
 
 	# Step 2/2: Drag gravel_normal brush onto Reserva drop zone -> assigns all stock tires
 	var dry_brush := {"drag_type": "strategy_compound_brush", "compound_id": "gravel_normal", "slot_kind": "palette", "slot_index": -1}
@@ -548,18 +535,18 @@ func _test_strategy_screen_3d_board_drag_and_drop() -> void:
 
 	# Step 2/2: Swap spare[0] with stock[0]
 	board._spare_slots[0]._drop_data(Vector2.ZERO, wet_brush)
-	check(scr.spare_compounds[0] == "gravel_wet", "Step 2/2 spare slot accepts compound brush drop")
+	check(scr.spare_compounds[0] == "gravel_wet", "spare slot accepts compound brush drop")
 	var stock_swap := {"drag_type": "strategy_pool_slot", "compound_id": "gravel_normal", "slot_kind": "stock", "slot_index": 0}
-	check(board._spare_slots[0]._can_drop_data(Vector2.ZERO, stock_swap), "Step 2/2 spare slot accepts stock swap drop")
+	check(board._spare_slots[0]._can_drop_data(Vector2.ZERO, stock_swap), "spare slot accepts stock swap drop")
 	board._spare_slots[0]._drop_data(Vector2.ZERO, stock_swap)
-	check(scr.spare_compounds[0] == "gravel_normal" and scr.service_extra_compounds[0] == "gravel_wet", "Step 2/2 swap exchanges compounds between spare and stock")
+	check(scr.spare_compounds[0] == "gravel_normal" and scr.service_extra_compounds[0] == "gravel_wet", "swap exchanges compounds between spare and stock")
 
 	# Step 2/2: Drag spare[0] onto Reserva drop zone -> moves spare to stock (-18 kg)
 	var spare_drag := {"drag_type": "strategy_pool_slot", "compound_id": str(scr.spare_compounds[0]), "slot_kind": "spare", "slot_index": 0}
 	check(board._reserva_drop_zone._can_drop_data(Vector2.ZERO, spare_drag), "Reserva drop zone accepts spare tire unload drag")
 	board._reserva_drop_zone._drop_data(Vector2.ZERO, spare_drag)
 	check(scr.carried_spares_count == 1 and scr.service_extra_compounds.size() == 5, "Dragging spare to Reserva unloads spare into stock (-18 kg)")
-	check(board._stock_slots[4].visible and board._spare_slots[0].slot_active and not board._spare_slots[1].slot_active, "Step 2/2 updates stock=5 visible and 1 remaining active spare slot")
+	check(board._stock_slots[4].visible and board._spare_slots[0].slot_active and not board._spare_slots[1].slot_active, "updates stock=5 visible and 1 remaining active spare slot")
 
 	# Step 2/2: Clicking MOVER A RESERVA (-18 KG) button moves last spare to stock
 	check(board._spare_slots[0].action_btn != null and board._spare_slots[0].action_btn.visible, "Active spare slot exposes unload button")

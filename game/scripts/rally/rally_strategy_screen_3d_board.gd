@@ -1,26 +1,17 @@
 class_name RallyStrategyScreen3DBoard
 extends Control
-## Tablero 3D interactivo en 2 pasos para la estrategia previa de neumáticos:
-## Paso 1/2: Clima + selector de compuestos + montaje 3D del coche (4 ruedas).
-## Paso 2/2: Maletero (peso extra) + inventario de reserva móvil mediante arrastrar y soltar.
+## Tablero interactivo para neumáticos montados, maletero y reserva.
 
 const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
 
-const RECT_CAR_STEP1 := Rect2(832.0, 166.0, 188.0, 484.0)
-const MOUNTED_STEP1_RECTS: Array[Rect2] = [
-	Rect2(640.0, 166.0, 184.0, 230.0),
-	Rect2(1026.0, 166.0, 184.0, 230.0),
-	Rect2(640.0, 420.0, 184.0, 230.0),
-	Rect2(1026.0, 420.0, 184.0, 230.0),
+const CAR_RECT := Rect2(365, 222, 172, 193)
+const MOUNTED_RECTS: Array[Rect2] = [
+	Rect2(72, 230, 276, 84), Rect2(554, 230, 275, 84),
+	Rect2(72, 323, 276, 84), Rect2(554, 323, 275, 84),
 ]
-const PALETTE_STEP1_BOUNDS := Rect2(74.0, 434.0, 516.0, 126.0)
-
-const PALETTE_STEP2_BOUNDS := Rect2(70.0, 142.0, 524.0, 62.0)
-const SPARE_STEP2_RECTS: Array[Rect2] = [
-	Rect2(70.0, 316.0, 524.0, 164.0),
-	Rect2(70.0, 492.0, 524.0, 164.0),
-]
-const RESERVA_DROP_ZONE_RECT := Rect2(634.0, 276.0, 580.0, 386.0)
+const PALETTE_BOUNDS := Rect2(72, 132, 757, 49)
+const SPARE_RECTS: Array[Rect2] = [Rect2(70, 502, 310, 61), Rect2(70, 568, 310, 61)]
+const RESERVA_DROP_ZONE_RECT := Rect2(416, 470, 414, 193)
 
 const FONT_TITLE: Font = RallyUITheme.FONT_SUBTITLE
 const FONT_BUTTON: Font = RallyUITheme.FONT_BUTTON
@@ -35,8 +26,7 @@ var _built_allowed_sig: String = ""
 var _car_view: SubViewportContainer = null
 var _chassis_drop_zone: BulkDropZone = null
 var _reserva_drop_zone: BulkDropZone = null
-var _palette_step1_cards: Array[CompoundBrushCard3D] = []
-var _palette_step2_cards: Array[CompoundBrushCard3D] = []
+var _palette_cards: Array[CompoundBrushCard3D] = []
 var _mounted_slots: Array[StrategySlot3D] = []
 var _spare_slots: Array[StrategySlot3D] = []
 var _stock_slots: Array[StrategySlot3D] = []
@@ -98,8 +88,7 @@ func clear_board() -> void:
 	_car_view = null
 	_chassis_drop_zone = null
 	_reserva_drop_zone = null
-	_palette_step1_cards.clear()
-	_palette_step2_cards.clear()
+	_palette_cards.clear()
 	_mounted_slots.clear()
 	_spare_slots.clear()
 	_stock_slots.clear()
@@ -127,49 +116,23 @@ func sync_from_screen() -> void:
 	):
 		_build_board(vehicle, has_vehicle, allowed, allowed_sig)
 
-	var current_step := int(screen.get("step"))
-	var step1 := current_step == 0
-	var step2 := current_step == 1
-
 	var mounted: Array = screen.get("mounted_compounds")
 	var spares: Array = screen.get("spare_compounds")
 	var stock: Array = screen.get("service_extra_compounds")
 	var spare_cap := clampi(int(screen.get("carried_spares_count")), 0, 2)
 	var stock_cap := maxi(0, 6 - spare_cap)
 
-	if is_instance_valid(_car_view):
-		_car_view.visible = step1
-	if is_instance_valid(_chassis_drop_zone):
-		_chassis_drop_zone.visible = step1
-	for card in _palette_step1_cards:
-		card.visible = step1
-		if step1:
-			card.refresh_visual_style()
-	for i in 4:
-		_mounted_slots[i].visible = step1
-		if step1:
-			var cid := str(mounted[i]) if i < mounted.size() else ""
-			_mounted_slots[i].update_slot(cid, true, i)
-
-	if is_instance_valid(_reserva_drop_zone):
-		_reserva_drop_zone.visible = step2
-		if step2:
-			_reserva_drop_zone.queue_redraw()
-	for card in _palette_step2_cards:
-		card.visible = step2
-		if step2:
-			card.refresh_visual_style()
-	for s in _spare_slots.size():
-		_spare_slots[s].visible = step2
-		if step2:
-			var active := s < spare_cap
-			var cid := str(spares[s]) if (active and s < spares.size()) else ""
-			_spare_slots[s].update_slot(cid, active, 0)
-	for k in _stock_slots.size():
-		var visible_slot := step2 and k < stock_cap and k < stock.size()
-		_stock_slots[k].visible = visible_slot
+	for i in _mounted_slots.size():
+		var cid := str(mounted[i]) if i < mounted.size() else ""
+		_mounted_slots[i].update_slot(cid, true, i)
+	for i in _spare_slots.size():
+		var active := i < spare_cap
+		_spare_slots[i].update_slot(str(spares[i]) if active and i < spares.size() else "", active, 0)
+	for i in _stock_slots.size():
+		var visible_slot := i < stock_cap and i < stock.size()
+		_stock_slots[i].visible = visible_slot
 		if visible_slot:
-			_stock_slots[k].update_slot(str(stock[k]), true, 0)
+			_stock_slots[i].update_slot(str(stock[i]), true, 0)
 
 	_refresh_highlights()
 
@@ -198,53 +161,48 @@ func _build_board(vehicle: Node3D, has_vehicle: bool, allowed: Array, allowed_si
 	_built_allowed_sig = allowed_sig
 
 	if has_vehicle:
-		_car_view = Tire3DViewScript.create_vehicle_top_view(vehicle, RECT_CAR_STEP1.size, true, [], SubViewport.UPDATE_ONCE)
-		_car_view.position = RECT_CAR_STEP1.position
-		_car_view.size = RECT_CAR_STEP1.size
+		_car_view = Tire3DViewScript.create_vehicle_top_view(vehicle, CAR_RECT.size, true, [], SubViewport.UPDATE_ONCE)
+		_car_view.position = CAR_RECT.position
+		_car_view.size = CAR_RECT.size
 		add_child(_car_view)
 
 	_chassis_drop_zone = BulkDropZone.new()
-	_chassis_drop_zone.setup(self, "mounted_all", RECT_CAR_STEP1)
+	_chassis_drop_zone.setup(self, "mounted_all", CAR_RECT)
 	add_child(_chassis_drop_zone)
 
 	_reserva_drop_zone = BulkDropZone.new()
 	_reserva_drop_zone.setup(self, "reserva_zone", RESERVA_DROP_ZONE_RECT)
 	add_child(_reserva_drop_zone)
 
-	var pal_count := clampi(allowed.size(), 1, 4)
-	_build_palette_strip(_palette_step1_cards, PALETTE_STEP1_BOUNDS, pal_count, allowed, vehicle if has_vehicle else null, false)
-	_build_palette_strip(_palette_step2_cards, PALETTE_STEP2_BOUNDS, pal_count, allowed, vehicle if has_vehicle else null, true)
+	_build_palette_strip(allowed, vehicle if has_vehicle else null)
 
 	for i in 4:
 		var m_slot := StrategySlot3D.new()
-		m_slot.setup(self, "mounted", i, MOUNTED_STEP1_RECTS[i], Vector3(0.14, 0.0, 0.0), vehicle if has_vehicle else null)
+		m_slot.setup(self, "mounted", i, MOUNTED_RECTS[i], Vector3(0.14, 0.0, 0.0), vehicle if has_vehicle else null)
 		add_child(m_slot)
 		_mounted_slots.append(m_slot)
 
 	for s in 2:
 		var sp_slot := StrategySlot3D.new()
-		sp_slot.setup(self, "spare", s, SPARE_STEP2_RECTS[s], Vector3(0.24, 0.34, -0.10), vehicle if has_vehicle else null)
+		sp_slot.setup(self, "spare", s, SPARE_RECTS[s], Vector3(0.24, 0.34, -0.10), vehicle if has_vehicle else null)
 		add_child(sp_slot)
 		_spare_slots.append(sp_slot)
 
 	for k in 6:
 		var col := k % 2
-		var row := k / 2
-		var rect := Rect2(642.0 + float(col) * 288.0, 282.0 + float(row) * 130.0, 276.0, 116.0)
+		var row := k >> 1
+		var rect := Rect2(418.0 + float(col) * 207.0, 474.0 + float(row) * 54.0, 201.0, 49.0)
 		var st_slot := StrategySlot3D.new()
 		st_slot.setup(self, "stock", k, rect, Vector3(0.26, 0.36, -0.10), vehicle if has_vehicle else null)
 		add_child(st_slot)
 		_stock_slots.append(st_slot)
 
 
-func _build_palette_strip(
-	target_list: Array[CompoundBrushCard3D],
-	bounds: Rect2,
-	count: int,
-	allowed: Array,
-	vehicle: Node3D,
-	compact: bool
-) -> void:
+func _build_palette_strip(allowed: Array, vehicle: Node3D) -> void:
+	var bounds := PALETTE_BOUNDS
+	var count := mini(allowed.size(), 4)
+	if count == 0:
+		return
 	var gap := 10.0
 	var width := floorf((bounds.size.x - gap * float(count - 1)) / float(count))
 	for i in count:
@@ -256,9 +214,9 @@ func _build_palette_strip(
 			bounds.size.y
 		)
 		var card := CompoundBrushCard3D.new()
-		card.setup(self, cid, rect, vehicle, compact)
+		card.setup(self, cid, rect, vehicle)
 		add_child(card)
-		target_list.append(card)
+		_palette_cards.append(card)
 
 
 func _slot_for(slot_kind: String, slot_index: int) -> StrategySlot3D:
@@ -284,10 +242,7 @@ func _refresh_highlights() -> void:
 	for slot in _all_slots():
 		if is_instance_valid(slot) and slot.visible:
 			slot.refresh_visual_style()
-	for card in _palette_step1_cards:
-		if is_instance_valid(card) and card.visible:
-			card.refresh_visual_style()
-	for card in _palette_step2_cards:
+	for card in _palette_cards:
 		if is_instance_valid(card) and card.visible:
 			card.refresh_visual_style()
 	if is_instance_valid(_chassis_drop_zone) and _chassis_drop_zone.visible:
@@ -393,7 +348,7 @@ class BulkDropZone extends Control:
 			var fill_alpha := 0.14 if _hovered_drag else 0.06
 			draw_rect(r, Color(border_col, fill_alpha))
 			draw_rect(r, Color(border_col, 0.9 if _hovered_drag else 0.65), false, 2.0)
-			var msg := "SOLTAR EN ZONA LIBRE → MOVER DE MALETERO A RESERVA (-18 KG)" if spare_drag else ("SOLTAR AQUÍ → APLICAR %s A TODA LA RESERVA" % board._compound_short_label(board._drag_compound_id))
+			var msg := "MOVER A RESERVA (-18 KG)" if spare_drag else ("APLICAR %s A TODA LA RESERVA" % board._compound_short_label(board._drag_compound_id))
 			var text_col := Color("#86efac") if spare_drag else Color("#f0f4f8")
 			draw_string(FONT_TITLE, Vector2(10.0, size.y - 10.0), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x - 20.0, 12, text_col)
 
@@ -401,24 +356,20 @@ class BulkDropZone extends Control:
 class CompoundBrushCard3D extends Control:
 	var board: RallyStrategyScreen3DBoard
 	var compound_id: String = ""
-	var compact: bool = false
 	var panel_bg: Panel
 	var wheel_view: SubViewportContainer
 	var badge_dot: Panel
 	var name_lbl: Label
-	var hint_lbl: Label
 	var _hovered: bool = false
 
 	func setup(
 		parent_board: RallyStrategyScreen3DBoard,
 		cid: String,
 		rect: Rect2,
-		vehicle: Node3D,
-		is_compact: bool
+		vehicle: Node3D
 	) -> void:
 		board = parent_board
 		compound_id = cid
-		compact = is_compact
 		position = rect.position
 		size = rect.size
 		custom_minimum_size = rect.size
@@ -431,7 +382,7 @@ class CompoundBrushCard3D extends Control:
 		add_child(panel_bg)
 
 		var has_vehicle := is_instance_valid(vehicle)
-		var wdim := Vector2(46.0, 46.0) if compact else Vector2(86.0, 86.0)
+		var wdim := Vector2(42.0, 42.0)
 		if has_vehicle:
 			wheel_view = Tire3DViewScript.create_wheel_view(
 				vehicle,
@@ -442,12 +393,12 @@ class CompoundBrushCard3D extends Control:
 				true,
 				SubViewport.UPDATE_ONCE
 			)
-			wheel_view.position = Vector2(8.0 if compact else 12.0, (size.y - wdim.y) * 0.5)
+			wheel_view.position = Vector2(8.0, (size.y - wdim.y) * 0.5)
 			add_child(wheel_view)
 		else:
 			badge_dot = Panel.new()
-			var dot_sz := 20.0 if compact else 32.0
-			badge_dot.position = Vector2(14.0 if compact else 18.0, (size.y - dot_sz) * 0.5)
+			var dot_sz := 20.0
+			badge_dot.position = Vector2(14.0, (size.y - dot_sz) * 0.5)
 			badge_dot.size = Vector2(dot_sz, dot_sz)
 			badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			badge_dot.add_theme_stylebox_override(
@@ -461,27 +412,16 @@ class CompoundBrushCard3D extends Control:
 			)
 			add_child(badge_dot)
 
-		var text_x := (wdim.x + (14.0 if compact else 20.0)) if has_vehicle else (46.0 if compact else 60.0)
+		var text_x := (wdim.x + 14.0) if has_vehicle else 46.0
 		name_lbl = Label.new()
 		name_lbl.position = Vector2(text_x, roundf(size.y * 0.5 - 12.0))
 		name_lbl.size = Vector2(size.x - text_x - 8.0, 24.0)
 		name_lbl.add_theme_font_override("font", FONT_TITLE)
-		name_lbl.add_theme_font_size_override("font_size", 15 if compact else 18)
+		name_lbl.add_theme_font_size_override("font_size", 15)
 		name_lbl.text = board._compound_short_label(compound_id)
 		name_lbl.add_theme_color_override("font_color", Tire3DViewScript.compound_ring_color(compound_id))
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(name_lbl)
-
-		hint_lbl = Label.new()
-		hint_lbl.position = Vector2(text_x, roundf(size.y * 0.5 + 2.0) if compact else roundf(size.y * 0.5 + 4.0))
-		hint_lbl.size = Vector2(size.x - text_x - 8.0, 26.0)
-		hint_lbl.add_theme_font_override("font", FONT_BODY)
-		hint_lbl.add_theme_font_size_override("font_size", 9 if compact else 10)
-		hint_lbl.text = ""
-		hint_lbl.visible = false
-		hint_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
-		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(hint_lbl)
 
 		mouse_entered.connect(_on_mouse_entered)
 		mouse_exited.connect(_on_mouse_exited)
@@ -529,7 +469,6 @@ class StrategySlot3D extends Control:
 	var badge_dot: Panel
 	var title_lbl: Label
 	var compound_lbl: Label
-	var sub_lbl: Label
 	var action_btn: Button
 
 	var _hovered: bool = false
@@ -582,96 +521,45 @@ class StrategySlot3D extends Control:
 		add_child(panel_bg)
 
 		var has_vehicle := is_instance_valid(vehicle)
-		var wheel_dim := Vector2(106.0, 106.0) if slot_kind == "mounted" else (Vector2(104.0, 104.0) if slot_kind == "spare" else Vector2(78.0, 78.0))
+		var diameter := 62.0 if slot_kind == "mounted" else (42.0 if slot_kind == "spare" else 38.0)
 		if has_vehicle:
 			wheel_view = Tire3DViewScript.create_wheel_view(
-				vehicle,
-				slot_index if slot_kind == "mounted" else 0,
-				{},
-				wheel_dim,
-				base_model_rotation,
-				true,
-				SubViewport.UPDATE_ONCE
+				vehicle, slot_index if slot_kind == "mounted" else 0, {},
+				Vector2.ONE * diameter, base_model_rotation, true, SubViewport.UPDATE_ONCE
 			)
-			if slot_kind == "mounted":
-				wheel_view.position = Vector2((size.x - wheel_dim.x) * 0.5, 44.0)
-			else:
-				wheel_view.position = Vector2(14.0 if slot_kind == "spare" else 12.0, (size.y - wheel_dim.y) * 0.5)
+			wheel_view.position = Vector2(8.0, (size.y - diameter) * 0.5)
 			add_child(wheel_view)
 		else:
 			badge_dot = Panel.new()
-			badge_dot.size = Vector2(32.0, 32.0) if slot_kind == "mounted" else Vector2(28.0, 28.0)
-			if slot_kind == "mounted":
-				badge_dot.position = Vector2((size.x - badge_dot.size.x) * 0.5, 82.0)
-			else:
-				badge_dot.position = Vector2(18.0, (size.y - 28.0) * 0.5)
+			badge_dot.size = Vector2(22, 22)
+			badge_dot.position = Vector2(14.0, (size.y - 22.0) * 0.5)
 			badge_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(badge_dot)
 
+		var text_x := 18.0 + diameter if has_vehicle else 48.0
+		var top := floorf((size.y - 38.0) * 0.5)
 		title_lbl = Label.new()
-		title_lbl.add_theme_font_override("font", FONT_TITLE)
+		title_lbl.position = Vector2(text_x, top)
 		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_lbl.add_theme_font_override("font", FONT_TITLE)
+		title_lbl.add_theme_font_size_override("font_size", 14)
 		add_child(title_lbl)
 
 		compound_lbl = Label.new()
-		compound_lbl.add_theme_font_override("font", FONT_NUM)
+		compound_lbl.position = Vector2(text_x, top + 19.0)
 		compound_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		compound_lbl.add_theme_font_override("font", FONT_NUM)
+		compound_lbl.add_theme_font_size_override("font_size", 12)
 		add_child(compound_lbl)
 
-		sub_lbl = Label.new()
-		sub_lbl.add_theme_font_override("font", FONT_BODY)
-		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(sub_lbl)
-
-		if slot_kind == "mounted":
-			title_lbl.position = Vector2(10.0, 14.0)
-			title_lbl.size = Vector2(size.x - 20.0, 20.0)
-			title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			title_lbl.add_theme_font_size_override("font_size", 15)
-
-			compound_lbl.position = Vector2(10.0, 160.0)
-			compound_lbl.size = Vector2(size.x - 20.0, 24.0)
-			compound_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			compound_lbl.add_theme_font_size_override("font_size", 11)
-
-			sub_lbl.position = Vector2(10.0, 188.0)
-			sub_lbl.size = Vector2(size.x - 20.0, 20.0)
-			sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sub_lbl.add_theme_font_size_override("font_size", 9)
-		elif slot_kind == "spare":
-			var tx := 130.0 if has_vehicle else 58.0
-			title_lbl.position = Vector2(tx, 16.0)
-			title_lbl.size = Vector2(size.x - tx - 16.0, 20.0)
-			title_lbl.add_theme_font_size_override("font_size", 14)
-
-			compound_lbl.position = Vector2(tx, 44.0)
-			compound_lbl.size = Vector2(size.x - tx - 16.0, 24.0)
-			compound_lbl.add_theme_font_size_override("font_size", 12)
-
-			sub_lbl.position = Vector2(tx, 74.0)
-			sub_lbl.size = Vector2(size.x - tx - 16.0, 34.0)
-			sub_lbl.add_theme_font_size_override("font_size", 10)
-
+		if slot_kind == "spare":
 			action_btn = Button.new()
-			action_btn.position = Vector2(tx, size.y - 40.0)
-			action_btn.size = Vector2(174.0, 28.0)
+			action_btn.position = Vector2(size.x - 119.0, 17.0)
+			action_btn.custom_minimum_size = Vector2(110, 27)
 			action_btn.focus_mode = Control.FOCUS_NONE
-			RallyUITheme.style_tone_button(action_btn, "chrome", 13, 8, 4, RallyUITheme.CORNER_RADIUS, FONT_BUTTON)
+			RallyUITheme.style_tone_button(action_btn, "chrome", 12, 7, 3, RallyUITheme.CORNER_RADIUS, FONT_BUTTON)
 			action_btn.pressed.connect(_on_action_btn_pressed)
 			add_child(action_btn)
-		else:
-			var sx := 100.0 if has_vehicle else 58.0
-			title_lbl.position = Vector2(sx, 16.0)
-			title_lbl.size = Vector2(size.x - sx - 10.0, 20.0)
-			title_lbl.add_theme_font_size_override("font_size", 14)
-
-			compound_lbl.position = Vector2(sx, 44.0)
-			compound_lbl.size = Vector2(size.x - sx - 10.0, 24.0)
-			compound_lbl.add_theme_font_size_override("font_size", 11)
-
-			sub_lbl.position = Vector2(sx, 74.0)
-			sub_lbl.size = Vector2(size.x - sx - 10.0, 22.0)
-			sub_lbl.add_theme_font_size_override("font_size", 9)
 
 	func update_slot(next_compound_id: String, active: bool, wheel_idx_hint: int) -> void:
 		compound_id = next_compound_id
@@ -683,14 +571,12 @@ class StrategySlot3D extends Control:
 				wheel_view.visible = false
 			if badge_dot != null:
 				badge_dot.visible = false
-			title_lbl.text = "MALETERO #%d (LIBRE)" % (slot_index + 1)
+			title_lbl.text = "MALETERO #%d" % (slot_index + 1)
 			title_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 			compound_lbl.text = "SIN RUEDA CARGADA"
 			compound_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
-			sub_lbl.text = "Arrastra desde Reserva aquí para llevar repuesto (+18 kg)"
-			sub_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
 			if action_btn != null:
-				action_btn.text = "CARGAR DESDE RESERVA (+18 KG)"
+				action_btn.text = "CARGAR +18 KG"
 				action_btn.visible = true
 			_rendered_signature = "inactive"
 			refresh_visual_style()
@@ -713,24 +599,17 @@ class StrategySlot3D extends Control:
 		var corner_names := ["FL", "FR", "RL", "RR"]
 		if slot_kind == "mounted":
 			title_lbl.text = corner_names[clampi(slot_index, 0, 3)]
-			sub_lbl.text = ""
-			sub_lbl.visible = false
 		elif slot_kind == "spare":
 			title_lbl.text = "MALETERO #%d" % (slot_index + 1)
-			sub_lbl.text = ""
-			sub_lbl.visible = false
 			if action_btn != null:
-				action_btn.text = "MOVER A RESERVA (-18 KG)"
+				action_btn.text = "A RESERVA"
 				action_btn.visible = true
 		else:
 			title_lbl.text = "RESERVA #%d" % (slot_index + 1)
-			sub_lbl.text = ""
-			sub_lbl.visible = false
 
 		title_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 		compound_lbl.text = board._compound_short_label(compound_id)
 		compound_lbl.add_theme_color_override("font_color", ring_col)
-		sub_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 		refresh_visual_style()
 
 	func refresh_visual_style() -> void:
