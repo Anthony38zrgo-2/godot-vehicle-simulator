@@ -88,18 +88,23 @@ static func prepare_coefficients(
 # Extraído de prepare_coefficients/evaluate para que ambos compartan
 # exactamente la misma clave y el mismo merged.
 static func _model_for(tires: Dictionary, axle: String, axle_dict: Dictionary) -> Dictionary:
-	var axle_radial_hash := 0
-	if axle_dict.has("radial_model") and (axle_dict.get("radial_model", {}) is Dictionary):
-		axle_radial_hash = (axle_dict.get("radial_model", {}) as Dictionary).hash()
-	var cache_key := axle + ":" + str((tires.get("radial_model", {}) as Dictionary).hash()) + ":" + str(axle_radial_hash)
-	var model: Dictionary = _model_cache.get(cache_key, {})
-	if model.is_empty():
-		var model_global: Dictionary = tires.get("radial_model", { })
-		var model_axle: Dictionary = axle_dict.get("radial_model", { }) if axle_dict.get("radial_model", { }) is Dictionary else { }
-		model = _merged(model_global, model_axle)
-		_model_cache[cache_key] = model
-		if _model_cache.size() > 32:
-			_model_cache.clear()
+	var model_global: Dictionary = tires.get("radial_model", {})
+	var axle_value: Variant = axle_dict.get("radial_model", {})
+	var model_axle: Dictionary = axle_value if axle_value is Dictionary else {}
+	var cache_key := axle + ":" + str(model_global.hash()) + ":" + str(model_axle.hash())
+	var entry: Dictionary = _model_cache.get(cache_key, {})
+	if not entry.is_empty() and entry["global"] == model_global and entry["axle"] == model_axle:
+		return entry["model"]
+
+	var model := _merged(model_global, model_axle)
+	if entry.is_empty() and _model_cache.size() >= 32:
+		# Dictionaries preserve insertion order. Evict the oldest entry.
+		_model_cache.erase(_model_cache.keys()[0])
+	_model_cache[cache_key] = {
+		"global": model_global.duplicate(true),
+		"axle": model_axle.duplicate(true),
+		"model": model,
+	}
 	return model
 
 
@@ -567,3 +572,63 @@ static func _merged(global_dict: Dictionary, axle_dict: Dictionary) -> Dictionar
 	for k in axle_dict:
 		out[k] = axle_dict[k]
 	return out
+
+
+## Inversión rápida de F_elástica(δ) = Fz mediante Newton-Raphson salvaguardado con bracket [lo, hi].
+static func invert_packed_elastic_fast(
+	p: Array[float],
+	load_n: float,
+	max_deflection_m: float,
+	seed_m: float = -1.0,
+) -> float:
+	if load_n <= 0.0:
+		return 0.0
+	var hi := maxf(max_deflection_m, 0.001)
+	var k := p[P_STIFFNESS]
+	var s := p[P_SEATING_BAND]
+	var inv_s := p[P_INV_SEATING]
+	var start := p[P_RIM_START]
+	var band := p[P_RIM_BAND]
+	var inv_band := p[P_INV_RIM_BAND]
+	var ks := p[P_RIM_STOP_K]
+
+	var over_hi := maxf(hi - start, 0.0)
+	var stop_hi := (
+		0.5 * ks * over_hi * over_hi * inv_band
+		if over_hi < band
+		else ks * (over_hi - 0.5 * band)
+	)
+	var f_hi := k * (hi - 0.35 * s * (1.0 - exp(-hi * inv_s))) + stop_hi
+	if load_n >= f_hi:
+		return hi
+
+	var lo := 0.0
+	var d := (
+		clampf(seed_m, 0.0, hi)
+		if seed_m > 0.0
+		else minf(load_n / maxf(k * 0.65, 1.0), hi)
+	)
+	for _i in 6:
+		var over := maxf(d - start, 0.0)
+		var stop := (
+			0.5 * ks * over * over * inv_band
+			if over < band
+			else ks * (over - 0.5 * band)
+		)
+		var e := exp(-d * inv_s)
+		var f := k * (d - 0.35 * s * (1.0 - e)) + stop
+		var err := f - load_n
+		if absf(err) <= 1.0e-4:
+			return d
+		if err > 0.0:
+			hi = d
+		else:
+			lo = d
+		var df := k * (1.0 - 0.35 * e)
+		if over > 0.0:
+			df += ks * minf(over * inv_band, 1.0)
+		var next := d - err / maxf(df, 1.0)
+		if next <= lo or next >= hi:
+			next = (lo + hi) * 0.5
+		d = next
+	return d

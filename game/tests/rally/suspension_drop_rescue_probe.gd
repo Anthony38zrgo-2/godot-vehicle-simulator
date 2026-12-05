@@ -68,6 +68,11 @@ var opt_repeats := 1
 var opt_out_dir := "user://suspension_60hz"
 var opt_diag := "base"
 var opt_settle120 := false
+var opt_profile_tires := false
+var opt_compare_tire_batch := false
+var opt_tire_batch_substeps := 0
+var opt_profile_road := false
+var profile_frame_times := PackedInt64Array()
 var baseline_traces := {}
 
 
@@ -129,6 +134,16 @@ func _parse_args() -> void:
 			var dv := s.trim_prefix("--diag=").strip_edges().to_lower()
 			if dv in ["base", "novisc"]:
 				opt_diag = dv
+		elif s.begins_with("--tire-batch-substeps="):
+			opt_tire_batch_substeps = clampi(int(s.trim_prefix("--tire-batch-substeps=")), 1, 4)
+		elif s == "--compare-tire-batch":
+			opt_profile_tires = true
+			opt_compare_tire_batch = true
+		elif s == "--profile-tires":
+			opt_profile_tires = true
+		elif s == "--profile-road":
+			opt_profile_tires = true
+			opt_profile_road = true
 		elif s == "--settle120":
 			opt_settle120 = true
 		elif s.begins_with("--out-dir="):
@@ -408,6 +423,12 @@ func _run_profile_campaign(profile_key: String, scene_path: String, _global: Dic
 		await process_frame
 		return
 	var vehicle = scene.vehicle
+	if opt_profile_road:
+		for node in get_nodes_in_group("Gravel"):
+			if scene.is_ancestor_of(node) and node is StaticBody3D:
+				node.remove_from_group("Gravel")
+				node.add_to_group("Road")
+		vehicle.simulation._collider_surface_cache.clear()
 	var ctl = scene.input_controller
 	ctl.set_physics_process(false)
 	vehicle.throttle_input = 0.0
@@ -656,7 +677,8 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 			"settled_y": settled_pose.origin.y,
 		}))
 		effective_base = settled_pose
-	var pose := _pose_for_maneuver(effective_base, maneuver)
+	var road_release := opt_profile_road and maneuver == "drop"
+	var pose := effective_base if road_release else _pose_for_maneuver(effective_base, maneuver)
 	var bump_body: Node3D = null
 	if maneuver == "bump":
 		vehicle._reset_to_transform(pose)
@@ -678,6 +700,33 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 	var dt_max := 0.0
 	var monotonic := true
 	var last_tick_id := -1
+	var lowered_road: Array[Node3D] = []
+	if road_release:
+		# Open a drop under an already loaded tire, preserving its surface filter.
+		for step in 120:
+			await physics_frame
+		for node in get_nodes_in_group("Road"):
+			if scene.is_ancestor_of(node) and node is StaticBody3D:
+				node.position.y -= 0.5
+				lowered_road.append(node)
+	if road_release:
+		check(not lowered_road.is_empty(), "road release has movable support")
+	if opt_tire_batch_substeps > 0:
+		sim.configured_substeps_per_tick = opt_tire_batch_substeps
+		sim.configured_tangential_tire_hz = expected_physics_hz
+	if opt_compare_tire_batch:
+		var rep := int(run_label.get_slice("_r", 1))
+		sim.use_rust_tire_batch = rep % 4 in [1, 2]
+		if sim.use_rust_tire_batch:
+			var batch_available: bool = sim.tire_model.begin_rust_batch()
+			check(batch_available, "native tire batch available")
+			if batch_available:
+				sim.tire_model.finish_rust_batch()
+	var tire_samples: Array[PackedInt64Array] = []
+	if opt_profile_tires:
+		profile_frame_times.clear()
+		process_frame.connect(_sample_profile_frame)
+		sim.profile_tire_transients = true
 	for t in total:
 		var inp := _input_for_tick(maneuver, t, total)
 		vehicle.throttle_input = float(inp.get("throttle", 0.0))
@@ -685,6 +734,8 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		vehicle.steering_input = float(inp.get("steering", 0.0))
 		vehicle.handbrake_input = float(inp.get("handbrake", 0.0))
 		await physics_frame
+		if opt_profile_tires and not sim.tire_transient_sample.is_empty():
+			tire_samples.append(sim.tire_transient_sample)
 		var susp: Array = sim.sample_suspension_trace()
 		var ticks: Array = sim.sample_tick_trace()
 		var contacts: Array = sim.sample_contact_trace()
@@ -733,6 +784,13 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 				"yaw_rad": yaw,
 				"yaw_rate_rad_s": ang.y,
 			})
+	if opt_profile_tires:
+		sim.profile_tire_transients = false
+		await process_frame
+		process_frame.disconnect(_sample_profile_frame)
+		_write_tire_profile(profile_key, maneuver, run_label, tire_samples, sim.use_rust_tire_batch)
+	for road_body in lowered_road:
+		road_body.position.y += 0.5
 	if bump_body != null:
 		bump_body.queue_free()
 		await process_frame
@@ -757,7 +815,7 @@ func _run_single_maneuver(scene: Node, vehicle: Node, base_pose: Transform3D, pr
 		"contact_query_type": str((sim.domains.get("suspension", {}) as Dictionary).get("suspension", {}).get("contact_query_type", "")),
 		"contact_shape_count": int((sim.domains.get("suspension", {}) as Dictionary).get("suspension", {}).get("contact_shape_count", -1)),
 		"maximum_substep_s": float(sim.maximum_substep_seconds),
-		"tire_substeps_per_tick": maxi(1, ceili(avg_dt / maxf(float(sim.maximum_substep_seconds), 0.0005))),
+		"tire_substeps_per_tick": tire_samples[0][5] if not tire_samples.is_empty() else maxi(1, ceili(avg_dt / maxf(float(sim.maximum_substep_seconds), 0.0005))),
 		"compound": str(sim.active_compound_id),
 		"setup_is_factory_reference": true,
 	}
@@ -947,3 +1005,25 @@ func _write_csv(profile_key: String, maneuver: String, run_label: String, fuel_k
 			float(r["bump_n"]), float(r["bar_travel_m"]), float(r["radial_deflection_m"]), float(r["contact_distance_m"]),
 		])
 	f.close()
+
+
+func _sample_profile_frame() -> void:
+	profile_frame_times.append(Time.get_ticks_usec())
+
+
+func _write_tire_profile(profile_key: String, maneuver: String, label: String, samples: Array[PackedInt64Array], batch_enabled: bool) -> void:
+	var path := opt_out_dir.path_join("%s_%s_%s_timing.json" % [profile_key, maneuver, label])
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		check(false, "write timing profile %s" % path)
+		return
+	file.store_string(JSON.stringify({
+		"display": DisplayServer.get_name(),
+		"audio": AudioServer.get_driver_name(),
+		"tire_batch": batch_enabled,
+		"surface_override": "Road" if opt_profile_road else "",
+		"max_physics_steps_per_frame": Engine.max_physics_steps_per_frame,
+		"tick_columns": ["end_us", "step_us", "contact_us", "solver_us", "air_solver_us", "substeps", "airborne_wheels", "sweeps", "overlaps", "inversions", "batch_calls", "batch_prep_and_eval_us"],
+		"tick_rows": samples,
+		"process_frame_us": profile_frame_times,
+	}))

@@ -40,6 +40,27 @@ var wheel_visuals: Array[Node3D] = []
 var wheel_rotation_angles: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var contact_query_count: int = 0
 var contact_overlap_query_count: int = 0
+class TireStepKinematics:
+	var point: Vector3
+	var point_velocity: Vector3
+	var forward: Vector3
+	var right: Vector3
+	var camber: float
+	var wheel_camber: float
+	var longitudinal_speed: float
+	var lateral_speed: float
+
+
+var use_rust_tire_batch := false
+var _tire_step_kinematics: Array[TireStepKinematics] = [
+	TireStepKinematics.new(), TireStepKinematics.new(),
+	TireStepKinematics.new(), TireStepKinematics.new(),
+]
+var _tire_step_loads := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var profile_tire_transients := false
+# Timestamp, total step, contact preparation, tire solver, airborne solver,
+# internal substeps, wheels unloaded at tick end, sweeps, overlaps, radial inversions.
+var tire_transient_sample := PackedInt64Array()
 var presentation_build_count: int = 0
 var wheel_contact_casts: Array[ShapeCast3D] = []
 var _overlap_query := PhysicsShapeQueryParameters3D.new()
@@ -1465,8 +1486,7 @@ func _query_tandem_contact(
 	var up := state.transform.basis.y.normalized()
 	var forward := (state.transform.basis * Vector3.FORWARD.rotated(Vector3.UP, steer)).normalized()
 	var center := state.transform * wheel_positions_local[index]
-	tire_model.sync_rust_state_to_dict(index)
-	var patch := float(tire_model.states[index].get("dynamic_contact_patch_m", tire_model.base_contact_patch_m[index]))
+	var patch := tire_model.dynamic_contact_patch_m(index)
 	var supports := tandem_cam_supports(patch, tandem_cam_patch_scale)
 	var excluded: Array[RID] = [body.get_rid()]
 	var hits: Array[Dictionary] = []
@@ -1504,10 +1524,61 @@ func _query_tandem_contact(
 	return {"position": position, "normal": normal, "collider": dominant.collider, "distance": -float(envelope.height)}
 
 
+func _tire_step_load(index: int, low_confidence: bool) -> float:
+	var load_n := maxf(float(unsprung_rig.s_Fz[index]), 0.0)
+	if low_confidence:
+		var reference := 3000.0
+		if index < tire_model.static_wheel_load_n.size():
+			reference = maxf(float(tire_model.static_wheel_load_n[index]), 100.0)
+		load_n = minf(load_n, reference * RECOVERY_FZ_CAP_MULT)
+	return load_n
+
+
+func _prepare_tire_kinematics(
+	i: int, contact: Dictionary, point: Vector3, r_patch: Vector3, normal: Vector3,
+	pred_R: Basis, pred_up: Vector3, steering_input: float,
+) -> TireStepKinematics:
+	var road_velocity := Vector3.ZERO
+	var collider: Object = contact.get("collider")
+	if collider is RigidBody3D:
+		var road_body := collider as RigidBody3D
+		road_velocity = road_body.linear_velocity + road_body.angular_velocity.cross(
+			point - road_body.to_global(road_body.center_of_mass)
+		)
+	var point_velocity := unsprung_rig.V_pred + unsprung_rig.omega_pred.cross(r_patch) - road_velocity
+	var steer_angle := _wheel_steer_angle(i, steering_input)
+	var toe := _effective_toe(i)
+	var camber := suspension_model.dynamic_camber(i)
+	var wheel_camber := suspension_model.dynamic_wheel_camber(i)
+	var heading := (-pred_R.z).rotated(pred_up, steer_angle + toe)
+	var forward := (heading - normal * heading.dot(normal)).normalized()
+	if forward.length_squared() < 0.5:
+		forward = (-pred_R.z).normalized()
+	var right := forward.cross(normal).normalized()
+	var longitudinal_speed := point_velocity.dot(forward)
+	var lateral_speed := point_velocity.dot(right)
+	var result := _tire_step_kinematics[i]
+	result.point = point
+	result.point_velocity = point_velocity
+	result.forward = forward
+	result.right = right
+	result.camber = camber
+	result.wheel_camber = wheel_camber
+	result.longitudinal_speed = longitudinal_speed
+	result.lateral_speed = lateral_speed
+	return result
+
+
 func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary) -> void:
 	var dt := state.step
 	if dt <= 0.0 or wheel_positions_local.size() != 4 or wheel_contact_casts.size() != 4:
 		return
+	var profile_start := Time.get_ticks_usec() if profile_tire_transients else 0
+	var profile_solver_us := 0
+	var profile_batch_us := 0
+	var profile_batch_calls := 0
+	var profile_air_solver_us := 0
+	var profile_radial_start := tire_model.fast_deflection_fallback_count if profile_start else 0
 	last_step_seconds = dt
 	_sync_ambient_air_temperature()
 	if contact_frequency_samples < 120:
@@ -1532,6 +1603,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	if debug_overlap_signature_requested:
 		debug_overlap_signature_requested = false
 		_run_overlap_signature_diagnostic(body, state, chassis_up)
+	var profile_contact_start := Time.get_ticks_usec() if profile_start else 0
 	var contacts: Array[Dictionary] = []
 	contact_query_count = 0
 	contact_overlap_query_count = 0
@@ -1639,6 +1711,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			}
 		)
 
+	var profile_contact_us := Time.get_ticks_usec() - profile_contact_start if profile_start else 0
 	last_contacts = contacts
 	var fade_factors: Array[float] = []
 	for i in 4:
@@ -1866,17 +1939,57 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var front_road_torque_nm := 0.0
 		var F_patch := Vector3.ZERO
 		var T_patch := Vector3.ZERO
+		var steering_input := float(inputs.get("steering", 0.0))
+		var batch_tires := use_rust_tire_batch and tire_model.begin_rust_batch()
+		if batch_tires:
+			# Gather solver inputs before any wheel changes its carcass reaction.
+			var batch_started := Time.get_ticks_usec() if profile_start else 0
+			for i in 4:
+				var contact: Dictionary = contacts[i]
+				var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
+				tire_model.publish_radial_deflection(i, unsprung_rig.s_defl[i])
+				tire_model._fast_recovery_low_conf[i] = low_conf
+				var normal_load := _tire_step_load(i, low_conf)
+				_tire_step_loads[i] = normal_load
+				var loaded_contact := bool(contact.get("hit", false)) and normal_load > 0.0
+				if loaded_contact:
+					if not run_tangential_step and _substep_cached_valid[i] and _substep_cached_fz_n[i] > 1.0:
+						continue
+				elif not run_tangential_step or tire_model.is_wheel_unloaded_settled(i):
+					continue
+				var press := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("pressure_bar_gauge", 1.8)) * 100.0
+				var carc := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("carcass_c", 25.0))
+				var grip := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
+				if not loaded_contact:
+					tire_model.evaluate_fast_with_frame(
+						i, Vector3.ZERO, Vector3.ZERO, false,
+						0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
+						grip, press, dt_tire, carc,
+					)
+					continue
+				var point := unsprung_rig.contact_patch_position(i, contact["position"])
+				var normal: Vector3 = contact["normal"]
+				var kin := _prepare_tire_kinematics(i, contact, point, point - pred_C, normal, pred_R, pred_up, steering_input)
+				var spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
+				tire_model.evaluate_fast_with_frame(
+					i, kin.forward, kin.right, true, normal_load, str(contact["surface"]),
+					kin.longitudinal_speed, kin.lateral_speed, spin, wheel_radii[i],
+					kin.camber, grip, press, dt_tire if run_tangential_step else h, carc,
+					background_water[i], thermal_snow[i], thermal_ground[i], str(contact.get("winter_layer_id", "")),
+					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i],
+				)
+			tire_model.finish_rust_batch()
+			if profile_start:
+				profile_batch_us += Time.get_ticks_usec() - batch_started
+				if tire_model._batch_active_mask != 0:
+					profile_batch_calls += 1
 		for i in 4:
 			var contact: Dictionary = contacts[i]
 			var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
-			tire_model._fast_radial_deflection[i] = unsprung_rig.s_defl[i]
-			tire_model._fast_recovery_low_conf[i] = low_conf
-			var normal_load := maxf(float(unsprung_rig.s_Fz[i]), 0.0)
-			if low_conf:
-				var _ref := 3000.0
-				if i < tire_model.static_wheel_load_n.size():
-					_ref = maxf(float(tire_model.static_wheel_load_n[i]), 100.0)
-				normal_load = minf(normal_load, _ref * RECOVERY_FZ_CAP_MULT)
+			if not batch_tires:
+				tire_model.publish_radial_deflection(i, unsprung_rig.s_defl[i])
+				tire_model._fast_recovery_low_conf[i] = low_conf
+			var normal_load := _tire_step_loads[i] if batch_tires else _tire_step_load(i, low_conf)
 			effective_load_impulses[i] += normal_load * h
 			if not bool(contact.get("hit", false)) or normal_load <= 0.0:
 				_substep_cached_valid[i] = false
@@ -1887,12 +2000,13 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				else:
 					tire_belt_spins[i] = wheel_spins[i]
 				if run_tangential_step:
-					if tire_model.is_wheel_unloaded_settled(i):
+					if batch_tires or tire_model.is_wheel_unloaded_settled(i):
 						wheel_slips[i] = Vector2.ZERO
 					else:
 						var free_grip := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
 						var free_press := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("pressure_bar_gauge", 1.8)) * 100.0
 						var free_carc := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("carcass_c", 25.0))
+						var profile_air_start := Time.get_ticks_usec() if profile_start else 0
 						var free_out := tire_model.evaluate_fast_with_frame(
 							i, Vector3.ZERO, Vector3.ZERO, false,
 							0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
@@ -1901,7 +2015,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 						if free_out.size() >= 43:
 							wheel_slips[i] = Vector2(free_out[8], free_out[9])
 						else:
-							tire_model.states[i].radial_deflection_m = unsprung_rig.s_defl[i]
 							tire_model.states[i]["recovery_low_confidence"] = low_conf
 							var free_result := tire_model.evaluate(
 								i, 0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
@@ -1911,6 +2024,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 								float(free_result.get("slip_ratio", 0.0)),
 								float(free_result.get("slip_angle_rad", 0.0)),
 							)
+						if profile_start:
+							var elapsed_us := Time.get_ticks_usec() - profile_air_start
+							profile_solver_us += elapsed_us
+							profile_air_solver_us += elapsed_us
 				tire_powers[i] = 0.0
 				thermal_speeds[i] = pred_V.length()
 				thermal_slip_speeds[i] = 0.0
@@ -1919,10 +2036,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				thermal_fy[i] = 0.0
 				continue
 			var normal: Vector3 = contact["normal"]
-			var point := unsprung_rig.contact_patch_position(i, contact["position"])
+			var eval_wheel_full := run_tangential_step or (not _substep_cached_valid[i]) or _substep_cached_fz_n[i] <= 1.0
+			var point := _tire_step_kinematics[i].point if batch_tires and eval_wheel_full else unsprung_rig.contact_patch_position(i, contact["position"])
 			var r_patch := point - pred_C
 			var raw_tire_state: Dictionary = thermal_model.tire_states[i]
-			var eval_wheel_full := run_tangential_step or (not _substep_cached_valid[i]) or _substep_cached_fz_n[i] <= 1.0
 			if not eval_wheel_full:
 				var load_scale := clampf(normal_load / _substep_cached_fz_n[i], 0.0, 2.0)
 				_substep_cached_load_scale[i] = load_scale
@@ -1955,61 +2072,54 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					tire_reactions[i] = raw_tire_torque
 					tire_belt_spins[i] = wheel_spins[i]
 				continue
-			var road_velocity := Vector3.ZERO
-			var collider: Object = contact.get("collider")
-			if collider is RigidBody3D:
-				var road_body := collider as RigidBody3D
-				road_velocity = road_body.linear_velocity + road_body.angular_velocity.cross(
-					point - road_body.to_global(road_body.center_of_mass)
-				)
-			var point_velocity := unsprung_rig.V_pred + unsprung_rig.omega_pred.cross(r_patch) - road_velocity
-			var steer_angle := _wheel_steer_angle(i, float(inputs.get("steering", 0.0)))
-			var toe := _effective_toe(i)
-			var camber := suspension_model.dynamic_camber(i)
-			var wheel_camber := suspension_model.dynamic_wheel_camber(i)
-			var heading := (-pred_R.z).rotated(pred_up, steer_angle + toe)
-			var forward := (heading - normal * heading.dot(normal)).normalized()
-			if forward.length_squared() < 0.5:
-				forward = (-pred_R.z).normalized()
-			var right := forward.cross(normal).normalized()
-			var longitudinal_speed := point_velocity.dot(forward)
-			var lateral_speed := point_velocity.dot(right)
-			var local_water := background_water[i]
-			var local_snow := thermal_snow[i]
-			var local_ground := thermal_ground[i]
-			var dt_eval := dt_tire if run_tangential_step else h
-			var surf_i := str(contact["surface"])
-			var press_i := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0
-			var carc_i := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0))
-			var grip_i := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
-			var belt_or_rim_spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
-			var winter_i := str(contact.get("winter_layer_id", ""))
-			var fast_out := tire_model.evaluate_fast_with_frame(
-				i,
-				forward,
-				right,
-				true,
-				normal_load,
-				surf_i,
-				longitudinal_speed,
-				lateral_speed,
-				belt_or_rim_spin,
-				wheel_radii[i],
-				camber,
-				grip_i,
-				press_i,
-				dt_eval,
-				carc_i,
-				local_water,
-				local_snow,
-				local_ground,
-				winter_i,
-				thermal_ice[i],
-				thermal_snow_cov[i],
-				thermal_ice_cov[i],
-				thermal_loose_gravel_cov[i],
-				thermal_mud_factor[i],
+			var kinematics := _tire_step_kinematics[i] if batch_tires else _prepare_tire_kinematics(
+				i, contact, point, r_patch, normal, pred_R, pred_up, steering_input,
 			)
+			var point_velocity := kinematics.point_velocity
+			var forward := kinematics.forward
+			var right := kinematics.right
+			var camber := kinematics.camber
+			var wheel_camber := kinematics.wheel_camber
+			var longitudinal_speed := kinematics.longitudinal_speed
+			var lateral_speed := kinematics.lateral_speed
+			var surf_i := str(contact["surface"])
+			var profile_loaded_start := Time.get_ticks_usec() if profile_start else 0
+			var fast_out: PackedFloat64Array
+			var output_base := 0
+			if batch_tires:
+				fast_out = tire_model._last_rust_out[i]
+				output_base = tire_model._rust_out_base[i]
+			else:
+				var press_i := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0
+				var carc_i := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0))
+				var grip_i := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
+				var belt_or_rim_spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
+				fast_out = tire_model.evaluate_fast_with_frame(
+					i,
+					forward,
+					right,
+					true,
+					normal_load,
+					surf_i,
+					longitudinal_speed,
+					lateral_speed,
+					belt_or_rim_spin,
+					wheel_radii[i],
+					camber,
+					grip_i,
+					press_i,
+					dt_tire if run_tangential_step else h,
+					carc_i,
+					background_water[i],
+					thermal_snow[i],
+					thermal_ground[i],
+					str(contact.get("winter_layer_id", "")),
+					thermal_ice[i],
+					thermal_snow_cov[i],
+					thermal_ice_cov[i],
+					thermal_loose_gravel_cov[i],
+					thermal_mud_factor[i],
+				)
 			var fx := 0.0
 			var fy := 0.0
 			var mz := 0.0
@@ -2021,36 +2131,35 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var wf_bg_val := 1.0
 			var util_val := 0.0
 			var relax_val := 0.25
-			if fast_out.size() >= 43:
-				fx = fast_out[0]
-				rolling_f = fast_out[1]
-				fy = fast_out[2]
-				mz = fast_out[3]
-				fric_power = fast_out[4]
-				eff_radius = fast_out[6]
-				slip_r = fast_out[8]
-				slip_a = fast_out[9]
-				util_val = fast_out[12]
-				relax_val = fast_out[27]
-				wf_bg_val = fast_out[29]
+			if fast_out.size() >= output_base + TireModel.RUST_OUTPUT_STRIDE:
+				fx = fast_out[output_base + 0]
+				rolling_f = fast_out[output_base + 1]
+				fy = fast_out[output_base + 2]
+				mz = fast_out[output_base + 3]
+				fric_power = fast_out[output_base + 4]
+				eff_radius = fast_out[output_base + 6]
+				slip_r = fast_out[output_base + 8]
+				slip_a = fast_out[output_base + 9]
+				util_val = fast_out[output_base + 12]
+				relax_val = fast_out[output_base + 27]
+				wf_bg_val = fast_out[output_base + 29]
 			else:
-				tire_model.states[i].radial_deflection_m = unsprung_rig.s_defl[i]
 				tire_model.states[i]["recovery_low_confidence"] = low_conf
 				tire_model.rotate_patch_frame(i, forward, right)
 				var tire_result := _solve_contact_wheel(
 					i,
-					dt_eval,
+					dt_tire if run_tangential_step else h,
 					normal_load,
 					surf_i,
 					longitudinal_speed,
 					lateral_speed,
 					camber,
-					press_i,
-					carc_i,
-					local_water,
-					local_snow,
-					local_ground,
-					winter_i,
+					thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0,
+					thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0)),
+					background_water[i],
+					thermal_snow[i],
+					thermal_ground[i],
+					str(contact.get("winter_layer_id", "")),
 					thermal_ice[i],
 					thermal_snow_cov[i],
 					thermal_ice_cov[i],
@@ -2068,6 +2177,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				util_val = float(tire_model.states[i].get("combined_utilization", 0.0))
 				relax_val = float(tire_model.states[i].get("relaxation_length_m", 0.25))
 				wf_bg_val = float(tire_model.states[i].get("compound_water_factor", 1.0))
+			if profile_start:
+				profile_solver_us += Time.get_ticks_usec() - profile_loaded_start
 			var flat_drag := -clampf(longitudinal_speed, -1.0, 1.0) * normal_load * 0.045 * float(raw_tire_state.get("pressure_loss_fraction", 0.0))
 			var puddle_depth_here: float = float(last_local_conditions[i].get("puddle_depth_mm", 0.0))
 			var snow_patch_depth_here: float = float(last_local_conditions[i].get("snow_patch_depth_mm", 0.0))
@@ -2391,6 +2502,18 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	for i in 4:
 		_pub_brake_demand[i] = float(brake_demand[i])
 	_pub_missgear_event = powertrain_model.consume_missgear_event()
+	if profile_start:
+		var unloaded := 0
+		for load_n in normal_loads:
+			if load_n <= 1.0e-4:
+				unloaded += 1
+		var profile_end := Time.get_ticks_usec()
+		tire_transient_sample = PackedInt64Array([
+			profile_end, profile_end - profile_start, profile_contact_us, profile_solver_us,
+			profile_air_solver_us, count, unloaded, contact_query_count,
+			contact_overlap_query_count, tire_model.fast_deflection_fallback_count - profile_radial_start,
+			profile_batch_calls, profile_batch_us,
+		])
 
 
 func get_audio_tick_state() -> Dictionary:

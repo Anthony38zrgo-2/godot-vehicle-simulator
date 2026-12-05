@@ -1,6 +1,6 @@
 class_name MainMenuView
 extends VBoxContainer
-## Reusable main menu title & horizontal action dock view configured via main_menu.json.
+## Shared title, actions, and focus for the standard and CDI main menus.
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
@@ -13,7 +13,8 @@ var btn_race: Button
 var btn_options: Button
 var btn_exit: Button
 var btn_championship: Button
-var buttons_box: HBoxContainer
+var buttons_box: BoxContainer
+var video_player: VideoStreamPlayer
 var _bar_wrapper: Control
 var _bar_margin: MarginContainer
 
@@ -30,7 +31,8 @@ func _ensure_nodes() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", 10)
 
-	title_label = get_node_or_null("TitleLabel") as Label
+	video_player = get_node_or_null("%MenuVideo") as VideoStreamPlayer
+	title_label = get_node_or_null("%TitleLabel") as Label
 	if title_label == null:
 		title_label = Label.new()
 		title_label.name = "TitleLabel"
@@ -38,7 +40,7 @@ func _ensure_nodes() -> void:
 	title_label.text = "Rally Inca"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_override("font", _Tokens.get_font("logo_inline"))
-	title_label.add_theme_font_size_override("font_size", 76)
+	title_label.add_theme_font_size_override("font_size", 64 if video_player != null else 76)
 	title_label.add_theme_color_override("font_color", Color.WHITE)
 	title_label.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.01, 0.92))
 	title_label.add_theme_constant_override("outline_size", 5)
@@ -47,6 +49,11 @@ func _ensure_nodes() -> void:
 	title_label.add_theme_constant_override("shadow_offset_y", 4)
 	title_label.add_theme_constant_override("shadow_outline_size", 7)
 	_apply_gold_gradient_material(title_label)
+
+	if video_player != null:
+		buttons_box = get_node("%CDIActions") as VBoxContainer
+		_build_actions()
+		return
 
 	var line := get_node_or_null("AccentLine") as ColorRect
 	if line == null:
@@ -113,18 +120,7 @@ func _ensure_nodes() -> void:
 		buttons_box.add_theme_constant_override("separation", 8)
 		_bar_margin.add_child(buttons_box)
 
-	btn_race = _make_action_btn("Race", func() -> void: mode_selected.emit("championship"))
-	btn_championship = btn_race
-	buttons_box.add_child(btn_race)
-	buttons_box.add_child(_make_sep())
-	btn_options = _make_action_btn("Options", func() -> void: pass)
-	btn_options.disabled = true
-	btn_options.focus_mode = Control.FOCUS_NONE
-	btn_options.mouse_default_cursor_shape = Control.CURSOR_ARROW
-	buttons_box.add_child(btn_options)
-	buttons_box.add_child(_make_sep())
-	btn_exit = _make_action_btn("Exit", func() -> void: exit_requested.emit())
-	buttons_box.add_child(btn_exit)
+	_build_actions()
 
 	_bar_margin.resized.connect(func() -> void: _bar_wrapper.custom_minimum_size = _bar_margin.size)
 	_bar_wrapper.custom_minimum_size = _bar_margin.get_combined_minimum_size()
@@ -137,9 +133,29 @@ func _ensure_nodes() -> void:
 		add_child(spacer_bot)
 
 
+func _build_actions() -> void:
+	btn_race = _make_action_btn("Race", func() -> void: mode_selected.emit("championship"))
+	btn_championship = btn_race
+	buttons_box.add_child(btn_race)
+	if video_player == null:
+		buttons_box.add_child(_make_sep())
+	btn_options = _make_action_btn("Options", func() -> void: pass)
+	btn_options.disabled = true
+	btn_options.focus_mode = Control.FOCUS_NONE
+	btn_options.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	buttons_box.add_child(btn_options)
+	if video_player == null:
+		buttons_box.add_child(_make_sep())
+	btn_exit = _make_action_btn("Exit", func() -> void: exit_requested.emit())
+	buttons_box.add_child(btn_exit)
+
+
 func wire_focus() -> void:
 	_ensure_nodes()
-	_Focus.wire_horizontal_cycle([btn_race, btn_exit])
+	if video_player != null:
+		_Focus.wire_vertical_cycle([btn_race, btn_exit])
+	else:
+		_Focus.wire_horizontal_cycle([btn_race, btn_exit])
 
 
 func get_default_focus_control() -> Control:
@@ -161,6 +177,8 @@ func _make_action_btn(label_text: String, cb: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(0, 56)
 	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	apply_minimal_text_style(btn, 28, 34, 10, false)
+	if video_player != null:
+		btn.add_theme_color_override("font_focus_color", _Tokens.get_color("accent_rally"))
 	btn.pressed.connect(cb)
 	return btn
 

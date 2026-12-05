@@ -2,6 +2,10 @@ use godot::builtin::{PackedFloat64Array, Vector3};
 use godot::classes::RefCounted;
 use godot::prelude::*;
 
+const TIRE_WHEEL_COUNT: usize = 4;
+const TIRE_INPUT_STRIDE: usize = 24;
+const TIRE_OUTPUT_STRIDE: usize = 43;
+
 const STATIC_BLEND_FULL_M_S: f64 = 0.25;
 const STATIC_BLEND_FREE_M_S: f64 = 1.25;
 const STATIC_DAMPING_RATIO: f64 = 0.5;
@@ -408,15 +412,60 @@ impl RustTireSolver {
     #[func]
     fn evaluate_wheel(&mut self, wheel: i32, inp24: PackedFloat64Array, flags: i32) -> PackedFloat64Array {
         let mut out = PackedFloat64Array::new();
-        out.resize(43);
-        if !(0..4).contains(&wheel) {
+        out.resize(TIRE_OUTPUT_STRIDE);
+        if (0..TIRE_WHEEL_COUNT as i32).contains(&wheel) && inp24.len() >= TIRE_INPUT_STRIDE {
+            self.evaluate_row(wheel as usize, inp24.as_slice(), flags, out.as_mut_slice());
+        }
+        out
+    }
+
+    #[func]
+    fn evaluate_all(
+        &mut self,
+        inputs: PackedFloat64Array,
+        frames: PackedVector3Array,
+        flags: PackedInt32Array,
+        active_mask: i32,
+        frame_mask: i32,
+    ) -> PackedFloat64Array {
+        let mut out = PackedFloat64Array::new();
+        if inputs.len() != TIRE_WHEEL_COUNT * TIRE_INPUT_STRIDE
+            || frames.len() != TIRE_WHEEL_COUNT * 2
+            || flags.len() != TIRE_WHEEL_COUNT
+            || active_mask <= 0
+            || active_mask & !((1 << TIRE_WHEEL_COUNT) - 1) != 0
+            || frame_mask & !active_mask != 0
+        {
             return out;
         }
-        let s = inp24.as_slice();
-        if s.len() < 24 {
-            return out;
+        out.resize(TIRE_WHEEL_COUNT * TIRE_OUTPUT_STRIDE);
+        let inputs = inputs.as_slice();
+        let frames = frames.as_slice();
+        let flags = flags.as_slice();
+        let rows = out.as_mut_slice();
+        for (wheel, &wheel_flags) in flags.iter().enumerate() {
+            let bit = 1 << wheel;
+            if active_mask & bit == 0 {
+                continue;
+            }
+            if frame_mask & bit != 0 {
+                self.rotate_patch_frame(wheel as i32, frames[2 * wheel], frames[2 * wheel + 1]);
+            }
+            let input_base = TIRE_INPUT_STRIDE * wheel;
+            let output_base = TIRE_OUTPUT_STRIDE * wheel;
+            self.evaluate_row(
+                wheel,
+                &inputs[input_base..input_base + TIRE_INPUT_STRIDE],
+                wheel_flags,
+                &mut rows[output_base..output_base + TIRE_OUTPUT_STRIDE],
+            );
         }
-        let idx = wheel as usize;
+        out
+    }
+}
+
+impl RustTireSolver {
+    fn evaluate_row(&mut self, idx: usize, s: &[f64], flags: i32, o: &mut [f64]) {
         let cfg = self.configs[idx];
         let st = &mut self.states[idx];
 
@@ -527,7 +576,6 @@ impl RustTireSolver {
             st.post_peak_decay_lat *= release;
             st.post_peak_decay_lon *= release;
 
-            let o = out.as_mut_slice();
             o[6] = st.effective_radius_m;
             o[19] = st.liftoff_discard_j;
             o[20] = st.contact_work_j;
@@ -545,7 +593,7 @@ impl RustTireSolver {
             o[39] = st.surface_friction;
             o[40] = st.surface_stiffness;
             o[41] = st.surface_rolling;
-            return out;
+            return;
         }
 
         let planar_speed =
@@ -929,7 +977,6 @@ impl RustTireSolver {
         st.contact_work_j += contact_power * patch_dt;
         st.heat_work_j += friction_power * patch_dt;
 
-        let o = out.as_mut_slice();
         o[0] = fx;
         o[1] = rolling_force;
         o[2] = fy;
@@ -973,6 +1020,5 @@ impl RustTireSolver {
         o[40] = st.surface_stiffness;
         o[41] = st.surface_rolling;
         o[42] = previous_patch_energy;
-        out
     }
 }

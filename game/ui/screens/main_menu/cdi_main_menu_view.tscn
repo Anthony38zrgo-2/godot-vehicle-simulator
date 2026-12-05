@@ -1,0 +1,56 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/screens/main_menu/main_menu_view.gd" id="1_view"]
+[ext_resource type="VideoStreamTheora" path="res://assets/videos/cdi_menu.ogv" id="2_video"]
+
+[node name="CDIMainMenuView" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_view")
+
+[node name="Columns" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="MenuColumn" type="VBoxContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.35
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Columns/MenuColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="CDIActions" type="VBoxContainer" parent="Columns/MenuColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VideoPanel" type="ColorRect" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.65
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="VideoAspect" type="AspectRatioContainer" parent="Columns/VideoPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+ratio = 1.3611112
+
+[node name="MenuVideo" type="VideoStreamPlayer" parent="Columns/VideoPanel/VideoAspect"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+stream = ExtResource("2_video")
+expand = true
+loop = true

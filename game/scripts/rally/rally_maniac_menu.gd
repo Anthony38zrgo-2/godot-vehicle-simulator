@@ -13,6 +13,7 @@ const _ThemeBuilder := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _CatalogService := preload("res://scripts/ui/services/menu_catalog_service.gd")
 const _NoticeBannerScript := preload("res://ui/atoms/ui_notice_banner.gd")
 const _MainMenuViewScene := preload("res://ui/screens/main_menu/main_menu_view.tscn")
+const _CDIMainMenuViewScene := preload("res://ui/screens/main_menu/cdi_main_menu_view.tscn")
 const _StageSelectViewScene := preload("res://ui/screens/main_menu/stage_select_view.tscn")
 const _CarSelectViewScene := preload("res://ui/screens/main_menu/car_select_view.tscn")
 const _WeatherSelectViewScene := preload("res://ui/screens/main_menu/weather_select_view.tscn")
@@ -141,7 +142,7 @@ var screen_weather_select: VBoxContainer
 var weather_buttons: Array[Button] = []
 var btn_weather_back: Button
 var btn_weather_confirm: Button
-var _main_menu_view: Control = null
+var _main_menu_view: MainMenuView = null
 var _stage_select_view: Control = null
 var _car_select_view: Control = null
 var _weather_view: Control = null
@@ -190,11 +191,14 @@ func _ready() -> void:
 	_load_all_vehicle_specs()
 	_load_all_stage_routes()
 	_build_ui()
-	_ensure_menu_music()
+	if _cdi_launch:
+		_start_cdi_menu_video.call_deferred()
+	else:
+		_ensure_menu_music()
 	show_main_menu()
 
 
-func _ensure_menu_music() -> void:
+func _ensure_menu_music(video_active: bool = false) -> void:
 	var music := get_node_or_null("/root/RallyMusic")
 	if music == null and get_tree() != null and get_tree().root != null:
 		var music_script := load("res://scripts/audio/rally_music_manager.gd")
@@ -202,8 +206,9 @@ func _ensure_menu_music() -> void:
 			music = music_script.new()
 			music.name = "RallyMusic"
 			get_tree().root.add_child(music)
-	if music != null and music.has_method("play_menu_music"):
-		music.call("play_menu_music")
+	var action := &"on_enter_menu_video" if video_active else &"play_menu_music"
+	if music != null and music.has_method(action):
+		music.call(action)
 
 
 func _process(delta: float) -> void:
@@ -272,7 +277,8 @@ func _build_ui() -> void:
 	_setup_3d_preview_scene()
 
 	# 2b. Fondo de fotos históricas intercaladas para el menú principal
-	_setup_photo_background()
+	if not _cdi_launch:
+		_setup_photo_background()
 
 	# 3. Viñeteado suave sobre el fondo para garantizar contraste y legibilidad
 	vignette_rect = ColorRect.new()
@@ -445,9 +451,10 @@ func _refresh_footer_labels() -> void:
 # =============================================================================
 
 func _build_main_menu_screen() -> void:
-	_main_menu_view = _MainMenuViewScene.instantiate()
+	var view_scene := _CDIMainMenuViewScene if _cdi_launch else _MainMenuViewScene
+	_main_menu_view = view_scene.instantiate() as MainMenuView
 	content_container.add_child(_main_menu_view)
-	screen_main_menu = _main_menu_view as VBoxContainer
+	screen_main_menu = _main_menu_view
 	main_menu_title = _main_menu_view.title_label
 	btn_race = _main_menu_view.btn_race
 	btn_options = _main_menu_view.btn_options
@@ -456,6 +463,26 @@ func _build_main_menu_screen() -> void:
 	_main_menu_view.mode_selected.connect(_on_mode_selected)
 	_main_menu_view.exit_requested.connect(func() -> void: get_tree().quit())
 	_main_menu_view.wire_focus()
+	if _cdi_launch:
+		_main_menu_view.video_player.bus = &"Music"
+		_main_menu_view.visibility_changed.connect(_on_cdi_menu_visibility_changed)
+
+
+func _start_cdi_menu_video() -> void:
+	var video := _main_menu_view.video_player
+	if current_screen != "menu" or not _main_menu_view.is_visible_in_tree() or video.is_playing():
+		return
+	_ensure_menu_music(true)
+	video.play()
+
+
+func _on_cdi_menu_visibility_changed() -> void:
+	if _main_menu_view.is_visible_in_tree():
+		_start_cdi_menu_video.call_deferred()
+		return
+	_main_menu_view.video_player.stop()
+	if current_screen != "menu":
+		_ensure_menu_music()
 
 
 # =============================================================================
@@ -661,8 +688,6 @@ func show_main_menu() -> void:
 	RallyUITheme.transition_control(screen_main_menu, true)
 	_hide_status()
 
-	# La info tachada de la captura (cabecera sup. izq/der) se oculta en el principal;
-	# el título vive ahora en el centro (main_menu_title).
 	if header_hbox_ref != null:
 		header_hbox_ref.hide()
 	if header_line_ref != null:
@@ -670,7 +695,10 @@ func show_main_menu() -> void:
 	badge_top.text = "PANTALLA"
 	badge_bottom.text = "RALLY INCA"
 
-	_start_photo_slideshow()
+	if _cdi_launch:
+		_stop_photo_slideshow(false)
+	else:
+		_start_photo_slideshow()
 	call_deferred("_focus_mode_button")
 
 

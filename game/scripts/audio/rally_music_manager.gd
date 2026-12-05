@@ -243,6 +243,14 @@ func play_menu_music() -> void:
 	_enter_menu_context("menu")
 
 
+func on_enter_menu_video() -> void:
+	_kill_all_tweens()
+	_stop_immediate(menu_player)
+	_stop_immediate(garage_player)
+	_stop_immediate(results_player)
+	current_context = "menu_video"
+
+
 func stop_menu_music() -> void:
 	_kill_all_tweens()
 	_stop_immediate(menu_player)
