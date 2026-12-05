@@ -309,8 +309,10 @@ static func field_description(path: String) -> String:
 			return "Estabilizadora del.: más RÍGIDA reduce balanceo pero aumenta el subviraje al entrar."
 		"garage.rear_arb":
 			return "Estabilizadora tras.: más RÍGIDA ayuda a rotar el coche en curva (más sobreviraje)."
-		"brakes.front_brake_bias":
-			return "Frenada: más DELANTERA da estabilidad; más TRASERA mete el morro en horquillas."
+		"garage.brake_force_step":
+			return "Par total de servicio a fondo en las cuatro ruedas."
+		"garage.brake_balance_position":
+			return "Reparto del par a fondo, delantero / trasero."
 		"suspension.front.camber":
 			return "Caída del.: valores negativos mejoran apoyo en curva; cercanos a 0° mejoran frenada recta."
 		"suspension.rear.camber":
@@ -347,9 +349,6 @@ static func field_description(path: String) -> String:
 static func format_field(field: Dictionary, path: String, draft_values: Dictionary, fuel_density: float) -> String:
 	if path == "fuel.initial_kg":
 		return "%.1f L" % (float(draft_values.get(path, 0.0)) / maxf(fuel_density, 0.1))
-	if path == "brakes.front_brake_bias":
-		var f := roundi(float(draft_values.get(path, 0.55)) * 100.0)
-		return "%d/%d%%" % [f, 100 - f]
 	var value := float(draft_values.get(path, 0.0))
 	if path in ["garage.suspension", "garage.front_arb", "garage.rear_arb"]:
 		return RallySetupCatalog.POSITION_LABELS[clampi(int(value) - 1, 0, 4)]
@@ -377,15 +376,15 @@ static func get_surface_presets() -> Array[Dictionary]:
 		return out
 	return [
 		{
-			"id": "gravel", "title": "BASE GRAVA / MIXTO", "subtitle": "Equilibrada · +altura · 55% frenada",
-			"values": {"garage.suspension": 3.0, "garage.front_arb": 3.0, "garage.rear_arb": 3.0, "brakes.front_brake_bias": 0.55, "garage.cooling": 1.0}
+			"id": "gravel", "title": "BASE GRAVA / MIXTO", "subtitle": "Equilibrada · +altura",
+			"values": {"garage.suspension": 3.0, "garage.front_arb": 3.0, "garage.rear_arb": 3.0, "garage.cooling": 1.0}
 		},
 		{
-			"id": "tarmac", "title": "BASE ASFALTO LISO", "subtitle": "Rígida · barras firmes · 60% frenada",
-			"values": {"garage.suspension": 1.0, "garage.front_arb": 1.0, "garage.rear_arb": 2.0, "brakes.front_brake_bias": 0.60, "garage.cooling": 2.0}
+			"id": "tarmac", "title": "BASE ASFALTO LISO", "subtitle": "Rígida · barras firmes",
+			"values": {"garage.suspension": 1.0, "garage.front_arb": 1.0, "garage.rear_arb": 2.0, "garage.cooling": 2.0}
 		},
 		{
-			"id": "wet_rough", "title": "BASE LLUVIA / BACHES", "subtitle": "Blanda · tracción suave · 52% frenada",
-			"values": {"garage.suspension": 5.0, "garage.front_arb": 5.0, "garage.rear_arb": 5.0, "brakes.front_brake_bias": 0.52, "garage.cooling": 0.0}
+			"id": "wet_rough", "title": "BASE LLUVIA / BACHES", "subtitle": "Blanda · tracción suave",
+			"values": {"garage.suspension": 5.0, "garage.front_arb": 5.0, "garage.rear_arb": 5.0, "garage.cooling": 0.0}
 		},
 	]

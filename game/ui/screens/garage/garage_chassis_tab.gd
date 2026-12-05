@@ -47,12 +47,13 @@ func _ensure_nodes() -> void:
 	var brakes_panel := _make_group(Rect2(36, 464, 600, 210), "FRENOS", c_card, c_subtle, r)
 	add_child(brakes_panel)
 	var b_body := brakes_panel.get_meta("body") as VBoxContainer
-	_add_slider(b_body, "brakes.front_brake_bias", "Reparto de frenada (F/R)")
+	_add_slider(b_body, "garage.brake_force_step", "Fuerza de frenado")
+	_add_slider(b_body, "garage.brake_balance_position", "Reparto de frenada")
 	_add_segmented_row(b_body, "garage.front_brake_duct", "Conducto freno del.", ["Cerrado", "Medio", "Abierto", "100%"], [0.0, 1.0, 2.0, 3.0])
 	_add_segmented_row(b_body, "garage.rear_brake_duct", "Conducto freno tras.", ["Cerrado", "Medio", "Abierto", "100%"], [0.0, 1.0, 2.0, 3.0])
 
 	_brake_balance_lbl = Label.new()
-	_brake_balance_lbl.hide()
+	_Theme.apply_label(_brake_balance_lbl, "muted", 11, false, false)
 	b_body.add_child(_brake_balance_lbl)
 
 	# Top-right: Geometry (652, 156, 592, 296)
@@ -80,7 +81,7 @@ func _ensure_nodes() -> void:
 	bal_body.add_child(_balance_note)
 
 
-func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: Callable, selected_path: String, opening_values: Dictionary = {}) -> void:
+func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: Callable, selected_path: String, opening_values: Dictionary = {}, brake_preview: Callable = Callable()) -> void:
 	_ensure_nodes()
 	var r := _Tokens.get_radius("default")
 	var c_accent := _Tokens.get_color("accent_rally")
@@ -103,6 +104,7 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 			btn.add_theme_color_override("font_color", c_gold_hi if active else c_dim)
 			btn.add_theme_color_override("font_hover_color", Color.WHITE)
 
+	var full: Vector2 = brake_preview.call(1.0) if brake_preview.is_valid() else Vector2.ZERO
 	for path: String in _sliders:
 		var row: Control = _sliders[path]
 		var field: Dictionary = field_resolver.call(path)
@@ -111,6 +113,11 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 		var cur := float(draft_values.get(path, float(field.get("min", 0.0))))
 		var base_v := float(opening_values.get(path, cur))
 		var formatted := str(format_cb.call(field, path))
+		var fixed := float(field.min) == float(field.max)
+		if path == "garage.brake_force_step":
+			formatted = "%d Nm" % roundi(full.x + full.y)
+		elif path == "garage.brake_balance_position":
+			formatted = _format_brake_split(full)
 		row.custom_formatter = func(_v: float) -> String: return formatted
 		row.configure(
 			path,
@@ -119,16 +126,22 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 			float(field.get("max", 1.0)),
 			float(field.get("step", 0.01)),
 			cur,
-			base_v
+			base_v, "", 2, fixed
 		)
+		row.minus_button.visible = not fixed
+		row.plus_button.visible = not fixed
 		row.set_highlighted(path == selected_path)
 
 	var susp := float(draft_values.get("garage.suspension", 3.0))
 	var f_arb := float(draft_values.get("garage.front_arb", 3.0))
 	var r_arb := float(draft_values.get("garage.rear_arb", 3.0))
-	var f_bias := float(draft_values.get("brakes.front_brake_bias", 0.55))
-	var front_pct := roundi(f_bias * 100.0)
-	_brake_balance_lbl.text = "BALANCE ACTUAL: %d%% DELANTERO  /  %d%% TRASERO" % [front_pct, 100 - front_pct]
+	var f_bias := full.x / (full.x + full.y) if full.x + full.y > 0.0 else 0.55
+	var balance_field: Dictionary = field_resolver.call("garage.brake_balance_position")
+	var fixed_balance := float(balance_field.get("max", 0)) == 0.0
+	var half: Vector2 = brake_preview.call(0.5) if brake_preview.is_valid() else Vector2.ZERO
+	_brake_balance_lbl.text = "%s%s · Par a fondo" % [
+		"Fijo de fábrica · " if fixed_balance else "", "Medio pedal " + _format_brake_split(half)
+	]
 
 	var stiff_frac := clampf((5.0 - susp) / 4.0, 0.0, 1.0)
 	_stiff_chart.set_balance_meter("RIGIDEZ Y ALTURA", "Blanda · Baches", "Rígida · Asfalto", stiff_frac)
@@ -140,6 +153,14 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 		_balance_note.text = "Tendencia SOBREVIRADORA: morro ágil, zaga viva al soltar o frenar."
 	else:
 		_balance_note.text = "Balance EQUILIBRADO entre entrada en curva y tracción a la salida."
+
+
+func _format_brake_split(torque: Vector2) -> String:
+	var total := torque.x + torque.y
+	if total <= 0.0:
+		return "—"
+	var front := snappedf(100.0 * torque.x / total, 0.1)
+	return "%.1f / %.1f %%" % [front, 100.0 - front]
 
 
 func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, labels: Array, values: Array) -> void:

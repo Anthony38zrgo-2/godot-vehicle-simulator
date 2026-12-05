@@ -23,7 +23,8 @@ const CHASSIS_PATHS: Array[String] = [
 	"garage.suspension",
 	"garage.front_arb",
 	"garage.rear_arb",
-	"brakes.front_brake_bias",
+	"garage.brake_force_step",
+	"garage.brake_balance_position",
 	"garage.front_brake_duct",
 	"garage.rear_brake_duct",
 	"suspension.front.camber",
@@ -857,7 +858,7 @@ func _sync_ui() -> void:
 			"length_m": _effective_stage_length_m(),
 		})
 	elif page == 1:
-		_chassis_tab.sync_values(draft_values, _setup_field, _format_field, selected_field_path, opening_values)
+		_chassis_tab.sync_values(draft_values, _setup_field, _format_field, selected_field_path, opening_values, _brake_preview)
 	elif page == 2:
 		_powertrain_tab.sync_values(draft_values, vehicle, _setup_field, _format_field, selected_field_path, opening_values)
 	elif page == 3:
@@ -1352,7 +1353,7 @@ func _adjust_field(path: String, direction: float) -> void:
 func _setup_field(path: String) -> Dictionary:
 	if vehicle == null:
 		return RallySetupCatalog.field_for_path(path)
-	return RallySetupCatalog.field_for_vehicle(path, vehicle.simulation.setup_design_values)
+	return RallySetupCatalog.field_for_vehicle(path, vehicle.simulation.setup_design_values, vehicle.simulation.brake_model.balance_knees.size() - 1)
 
 
 func _update_value(path: String, value: float) -> void:
@@ -1780,6 +1781,13 @@ func _fuel_density() -> float:
 	if is_instance_valid(vehicle) and vehicle.simulation != null:
 		return maxf(vehicle.simulation.mass_model.fuel_density_kg_per_litre, 0.1)
 	return 0.74
+
+
+func _brake_preview(pedal: float) -> Vector2:
+	return vehicle.simulation.brake_model.preview_service(
+		pedal, int(draft_values.get("garage.brake_force_step", 20)),
+		int(draft_values.get("garage.brake_balance_position", 0))
+	)
 
 
 func _format_field(field: Dictionary, path: String) -> String:

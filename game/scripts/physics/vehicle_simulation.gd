@@ -346,7 +346,8 @@ func configure(asset_document: Dictionary, manifest_path: String = PROFILE_PATH)
 		setup_design_suspension[axle]["ride_frequency_hz"] = suspension_model.axle_parameters[axle_index * 2].ride_frequency_hz
 	setup_design_values = RallySetupCatalog.defaults(domains)
 	setup_design_values["powertrain.max_rpm"] = powertrain_model.maximum_rpm
-	setup_design_values["brakes.front_brake_bias"] = brake_model.front_brake_bias
+	setup_design_values["garage.brake_force_step"] = 20.0
+	setup_design_values["garage.brake_balance_position"] = float(brake_model.stock_balance_position)
 	setup_design_values["fuel.initial_kg"] = mass_model.fuel_initial_kg
 	setup_values = setup_design_values.duplicate()
 	set_compound(active_compound_id)
@@ -618,7 +619,7 @@ func current_setup_values() -> Dictionary:
 
 
 func apply_setup_values(values: Dictionary) -> Dictionary:
-	var validation := RallySetupCatalog.validate(values, setup_design_values, setup_design_suspension)
+	var validation := RallySetupCatalog.validate(values, setup_design_values, setup_design_suspension, brake_model)
 	if not bool(validation.get("ok", false)):
 		return validation
 	var effective_values: Dictionary = validation.values
@@ -702,10 +703,8 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 				var stock_open := float(bduct.get("opening", 0.20))
 				bduct["opening"] = RallySetupCatalog.brake_duct_opening_for_mode(duct_mode, stock_open)
 			thermal_model.brake_thermal_config[key] = bduct
-	brake_model.front_brake_bias = clampf(float(brakes.get("front_brake_bias", 0.5)), 0.0, 1.0)
-	brake_model.maximum_brake_torque_nm = float(
-		brakes.get("max_brake_torque", brake_model.maximum_brake_torque_nm)
-	)
+	brake_model.force_scale = float(effective_values["garage.brake_force_step"]) * 0.05
+	brake_model.balance_position = int(effective_values["garage.brake_balance_position"])
 	var powertrain: Dictionary = domains.get("powertrain", { }).get("powertrain", { })
 	powertrain_model.maximum_rpm = float(effective_values["powertrain.max_rpm"])
 	var stock_thermal: Dictionary = setup_design_powertrain.get("thermal", {})

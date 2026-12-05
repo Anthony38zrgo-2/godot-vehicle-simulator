@@ -1,5 +1,11 @@
 {
   "brakes": {
+    "setup": {
+      "balance_knees": [
+        0.8
+      ],
+      "stock_balance_position": 0
+    },
     "fitment": {
       "front": "self_energizing_drum",
       "rear": "self_energizing_drum"
@@ -72,7 +78,7 @@
       "optimal_min_temperature_c": 150.0,
       "rear": {
         "cooling_profile": "open_wheel_external_faces",
-        "installation_airflow_scale": 0.9,
+        "installation_airflow_scale": 0.45,
         "model": "scaled_two_node_v1",
         "rim_base_air_w_k": 7.0,
         "rim_heat_capacity_j_k": 3500.0,
@@ -82,7 +88,7 @@
         "rotor_mass_kg": 3.3,
         "rotor_material": "cast_iron",
         "rotor_outer_diameter_m": 0.257,
-        "rotor_radiation_ambient_view_factor": 0.3,
+        "rotor_radiation_ambient_view_factor": 0.2,
         "rotor_radiation_emissivity": 0.7,
         "rotor_to_rim_w_k": 10.0,
         "rotor_ventilation": "solid",

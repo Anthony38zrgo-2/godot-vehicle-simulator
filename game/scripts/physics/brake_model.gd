@@ -11,6 +11,11 @@ var pedal_exponent: float = 1.32
 var pedal_free_travel: float = 0.0
 var proportioning_knee: float = 0.68
 var proportioning_slope: float = 0.55
+var balance_knees: Array = []
+var force_scale := 1.0
+var balance_position := 0
+var stock_balance_position := 0
+var service_capacity_nm := Vector2.ZERO
 var smoothed_service_input: float = 0.0
 var smoothed_handbrake_input: float = 0.0
 var _has_axle_fitment := false
@@ -36,6 +41,15 @@ func configure(domains: Dictionary) -> void:
 	proportioning_slope = clampf(float(brakes.get("proportioning_slope", 0.55)), 0.2, 1.0)
 	var chassis: Dictionary = domains.get("chassis", {}).get("chassis", {})
 	_configure_axle_fitment(brakes, str(chassis.get("vehicle_name", "vehicle")))
+	var setup: Dictionary = brakes.get("setup", {})
+	balance_knees = setup.get("balance_knees", [proportioning_knee])
+	stock_balance_position = int(setup.get("stock_balance_position", 0))
+	balance_position = stock_balance_position
+	force_scale = 1.0
+	service_capacity_nm = Vector2(
+		float(setup.get("front_capacity_nm", maximum_brake_torque_nm * front_brake_bias)),
+		float(setup.get("rear_capacity_nm", maximum_brake_torque_nm * (1.0 - front_brake_bias)))
+	)
 	reset()
 
 
@@ -75,8 +89,46 @@ func reset() -> void:
 	_axle_service = Vector2.ZERO
 
 
-func _update_axle_service(axle: int, demand: float, delta: float) -> float:
-	var target := pow(demand, _bite_exponent[axle])
+func pedal_target(position: float) -> float:
+	var demand := maxf(clampf(position, 0.0, 1.0) - pedal_free_travel, 0.0) / (1.0 - pedal_free_travel)
+	return pow(demand, pedal_exponent)
+
+
+func _service_target(input: float, scale: float, knee: float) -> Vector2:
+	var front := input * scale
+	var rear := minf(front, knee) + maxf(front - knee, 0.0) * proportioning_slope
+	if _has_axle_fitment:
+		return Vector2(pow(front, _bite_exponent.x), pow(rear, _bite_exponent.y))
+	return Vector2(front, rear)
+
+
+func preview_service(pedal: float, step: int, position: int) -> Vector2:
+	return _service_target(pedal_target(pedal), step * 0.05, float(balance_knees[position])) * service_capacity_nm
+
+
+func migrate_service(values: Dictionary) -> Vector2i:
+	var bias := clampf(float(values.get("brakes.front_brake_bias", front_brake_bias)), 0.0, 1.0)
+	var total := maxf(float(values.get("brakes.max_brake_torque", maximum_brake_torque_nm)), 0.0)
+	var old := _service_target(1.0, 1.0, proportioning_knee) * Vector2(bias, 1.0 - bias) * total
+	var old_total := old.x + old.y
+	var old_split := old.x / maxf(old_total, 0.001)
+	var best := Vector2i(20, stock_balance_position)
+	var split_error := INF
+	var torque_error := INF
+	for position in balance_knees.size():
+		for step in range(16, 21):
+			var candidate := preview_service(1.0, step, position)
+			var candidate_total := candidate.x + candidate.y
+			var split := absf(candidate.x / maxf(candidate_total, 0.001) - old_split)
+			var torque := absf(candidate_total - old_total)
+			if split < split_error - 0.000001 or (is_equal_approx(split, split_error) and torque < torque_error):
+				best = Vector2i(step, position)
+				split_error = split
+				torque_error = torque
+	return best
+
+
+func _update_axle_service(axle: int, target: float, delta: float) -> float:
 	var current := _axle_service[axle]
 	var tau := _apply_tau_s[axle] if target > current else _release_tau_s[axle]
 	var response := 1.0 - exp(-delta / tau) if tau > 0.0 else 1.0
@@ -91,9 +143,7 @@ func evaluate(
 	fade_factors: Array[float],
 	delta: float = 1.0 / 120.0,
 ) -> Array[float]:
-	var pedal_position := clampf(brake_input, 0.0, 1.0)
-	var pedal_demand := maxf(pedal_position - pedal_free_travel, 0.0) / (1.0 - pedal_free_travel)
-	var target_service := pow(pedal_demand, pedal_exponent)
+	var target_service := pedal_target(brake_input)
 	var target_handbrake := clampf(handbrake_input, 0.0, 1.0)
 	var service_rate := 0.38 if target_service > smoothed_service_input else 0.65
 	var handbrake_rate := 0.55 if target_handbrake > smoothed_handbrake_input else 0.75
@@ -107,18 +157,13 @@ func evaluate(
 	if smoothed_handbrake_input < 0.001 and target_handbrake <= 0.0:
 		smoothed_handbrake_input = 0.0
 
-	var rear_effective_input := smoothed_service_input
-	if rear_effective_input > proportioning_knee:
-		rear_effective_input = proportioning_knee + (rear_effective_input - proportioning_knee) * proportioning_slope
-
-	var front_effective_input := smoothed_service_input
+	var service := _service_target(smoothed_service_input, force_scale, float(balance_knees[balance_position]))
 	if _has_axle_fitment:
-		front_effective_input = _update_axle_service(0, front_effective_input, delta)
-		rear_effective_input = _update_axle_service(1, rear_effective_input, delta)
-	var front_total := front_effective_input * maximum_brake_torque_nm * front_brake_bias
-	var rear_service_total := rear_effective_input * maximum_brake_torque_nm * (
-		1.0 - front_brake_bias
-	)
+		service.x = _update_axle_service(0, service.x, delta)
+		service.y = _update_axle_service(1, service.y, delta)
+	var axle_torque := service * service_capacity_nm
+	var front_total := axle_torque.x
+	var rear_service_total := axle_torque.y
 	var handbrake_total := smoothed_handbrake_input * maximum_brake_torque_nm * handbrake_torque_fraction
 	var front_torque := front_total * 0.5
 	var rear_torque := rear_service_total * 0.5

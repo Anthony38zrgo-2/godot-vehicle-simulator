@@ -30,12 +30,14 @@ const FIELDS: Array[Dictionary] = [
 	{"path": "powertrain.differential.clutches", "min": 2, "max": 8, "step": 2, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.power_ramp_angle_deg", "min": 45, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.coast_ramp_angle_deg", "min": 45, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
-	{"page": 1, "label": "Reparto de frenada delantero", "path": "brakes.front_brake_bias", "min": 0.30, "max": 0.80, "step": 0.005, "suffix": "%", "scale": 100.0, "digits": 1, "group": "FRENOS"},
+	{"page": 1, "label": "Fuerza de frenado", "path": "garage.brake_force_step", "min": 16, "max": 20, "step": 1, "group": "FRENOS"},
+	{"page": 1, "label": "Reparto de frenada", "path": "garage.brake_balance_position", "min": 0, "max": 0, "step": 1, "group": "FRENOS"},
 	{"page": 2, "label": "Relación final", "path": "powertrain.final_drive", "min": 2.0, "max": 6.0, "step": 0.01, "suffix": "", "scale": 1.0, "digits": 2, "group": "TRANSMISIÓN"},
 	{"page": 3, "label": "Combustible inicial", "path": "fuel.initial_kg", "min": 5.0, "max": 55.0, "step": 0.5, "suffix": " kg", "scale": 1.0, "digits": 1, "group": "ESTRATEGIA", "default": 25.0},
 ]
 
 const LEGACY_PATHS := [
+	"brakes.front_brake_bias",
 	"suspension.front.ride_frequency_hz",
 	"suspension.rear.ride_frequency_hz",
 	"suspension.front.resting_ratio",
@@ -113,7 +115,7 @@ static func brake_duct_opening_for_mode(mode: int, stock_opening: float) -> floa
 			return 1.0
 
 
-static func validate(values: Dictionary, design: Dictionary, stock_suspension: Dictionary) -> Dictionary:
+static func validate(values: Dictionary, design: Dictionary, stock_suspension: Dictionary, brake_model: VehicleBrakeModel = null) -> Dictionary:
 	for raw_key in values:
 		var key := str(raw_key)
 		if key == DIFFERENTIAL_PRESET_PATH:
@@ -125,13 +127,21 @@ static func validate(values: Dictionary, design: Dictionary, stock_suspension: D
 			return {"ok": false, "error": "Valor numérico inválido en " + key}
 	if not values.has("garage.suspension"):
 		values = _migrate_suspension(values, stock_suspension)
+	if brake_model != null and (values.has("brakes.front_brake_bias") or values.has("brakes.max_brake_torque")):
+		var migrated := brake_model.migrate_service(values)
+		values = values.duplicate()
+		if not values.has("garage.brake_force_step"):
+			values["garage.brake_force_step"] = migrated.x
+		if not values.has("garage.brake_balance_position"):
+			values["garage.brake_balance_position"] = migrated.y
+	var balance_max := brake_model.balance_knees.size() - 1 if brake_model != null else 0
 	var result := design.duplicate()
 	var has_old_preset := values.has(DIFFERENTIAL_PRESET_PATH)
 	for field in FIELDS:
 		var path: String = field.path
 		if not values.has(path) or (has_old_preset and path.begins_with(DIFFERENTIAL_PREFIX)):
 			continue
-		result[path] = clamp_field(field_for_vehicle(path, design), float(values[path]), design)
+		result[path] = clamp_field(field_for_vehicle(path, design, balance_max), float(values[path]), design)
 	for axle in ["front", "rear"]:
 		var path: String = "garage." + axle + "_pressure"
 		var prefix := "tires.pressure.cold_kpa_gauge." + ("F" if axle == "front" else "R")
@@ -205,12 +215,15 @@ static func field_for_path(path: String) -> Dictionary:
 	return {}
 
 
-static func field_for_vehicle(path: String, design: Dictionary) -> Dictionary:
+static func field_for_vehicle(path: String, design: Dictionary, balance_max: int = 0) -> Dictionary:
 	var field := field_for_path(path)
 	if path == "powertrain.max_rpm" and design.has(path):
 		field = field.duplicate()
 		field.max = float(design[path])
 		field.min = float(field.max) - floorf(float(field.max) * 0.10 / 50.0) * 50.0
+	if path == "garage.brake_balance_position":
+		field = field.duplicate()
+		field.max = float(balance_max)
 	return field
 
 
