@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "self_energizing_drum",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "356 A Carrera GT physics variant; period 356 A drums",
+      "source": "https://www.porsche.com/international/accessoriesandservice/classic/producthighlights/brakedrum356/",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.08,
+      "rear": 1.15
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.052,
+        "release_tau_s": 0.033
+      },
+      "rear": {
+        "apply_tau_s": 0.06,
+        "release_tau_s": 0.039
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

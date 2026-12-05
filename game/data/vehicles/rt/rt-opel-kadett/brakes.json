@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "Provisional Kadett Rallye disc/drum basis; profile variant unresolved",
+      "source": "https://historicdb.fia.com/sites/default/files/car_attachment/1601064901/homologation_form_number_5210_group_1.pdf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.27,
+      "rear": 1.22
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.029,
+        "release_tau_s": 0.023
+      },
+      "rear": {
+        "apply_tau_s": 0.066,
+        "release_tau_s": 0.038
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

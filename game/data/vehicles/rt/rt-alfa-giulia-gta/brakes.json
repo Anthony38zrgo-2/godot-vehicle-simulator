@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "solid_disc"
+    },
+    "fitment_reference": {
+      "basis": "1968 1750 GT Veloce physics variant",
+      "source": "https://motorsport.org.au/wp-content/uploads/2019/01/Alfa-Romeo-GTV-1750-105-Series-Sb.pdf#page=2",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.27,
+      "rear": 1.3
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.026,
+        "release_tau_s": 0.023
+      },
+      "rear": {
+        "apply_tau_s": 0.029,
+        "release_tau_s": 0.024
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

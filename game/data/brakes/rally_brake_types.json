@@ -15,6 +15,16 @@
         "bite_exponent": 1.0
       }
     },
+    "ventilated_disc": {
+      "label": "Disco ventilado",
+      "short_label": "D-VENT",
+      "hardware": "disc",
+      "response": {
+        "apply_tau_s": 0.02,
+        "release_tau_s": 0.018,
+        "bite_exponent": 1.15
+      }
+    },
     "self_energizing_drum": {
       "label": "Tambor autoenergizante",
       "short_label": "T-AUTO",

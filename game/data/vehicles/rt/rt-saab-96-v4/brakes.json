@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "FIA Group 2 form 1608",
+      "source": "https://historicdb.fia.com/sites/default/files/car_attachment/1601082001/homologation_form_number_1608_group_2.pdf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.27,
+      "rear": 1.18
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.028,
+        "release_tau_s": 0.023
+      },
+      "rear": {
+        "apply_tau_s": 0.062,
+        "release_tau_s": 0.034
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

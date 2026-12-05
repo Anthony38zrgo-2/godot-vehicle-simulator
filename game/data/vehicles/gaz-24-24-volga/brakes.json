@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "self_energizing_drum",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "GAZ-24 drum architecture used as proxy for 24-24",
+      "source": "https://s1.avtoclassika.com/uploads/docs/car/6/docs/overhaul-of-gas-24-doc.pdf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.14,
+      "rear": 1.22
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.078,
+        "release_tau_s": 0.043
+      },
+      "rear": {
+        "apply_tau_s": 0.088,
+        "release_tau_s": 0.047
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

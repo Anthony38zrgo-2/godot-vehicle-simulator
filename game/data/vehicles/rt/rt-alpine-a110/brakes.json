@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "solid_disc"
+    },
+    "fitment_reference": {
+      "basis": "A110 1600 period four-disc basis",
+      "source": "https://historicdb.fia.com/sites/default/files/car_attachment/1759327201/homologation_form_number_3035_group_3.pdf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.23,
+      "rear": 1.26
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.024,
+        "release_tau_s": 0.021
+      },
+      "rear": {
+        "apply_tau_s": 0.027,
+        "release_tau_s": 0.023
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

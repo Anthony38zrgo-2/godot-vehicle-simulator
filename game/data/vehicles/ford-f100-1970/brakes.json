@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "self_energizing_drum",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "F-250-based rally restomod; drum configuration from vehicle provenance",
+      "source": "https://xr793.com/wp-content/uploads/2020/11/1970-Ford-Light-Truck-Sales-Features.pdf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.12,
+      "rear": 1.25
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.074,
+        "release_tau_s": 0.042
+      },
+      "rear": {
+        "apply_tau_s": 0.085,
+        "release_tau_s": 0.046
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "self_energizing_drum"
+    },
+    "fitment_reference": {
+      "basis": "RS2000 Mk1 physics basis; selector label differs",
+      "source": "https://historicdb.fia.com/sites/default/files/car_attachment/1601033401/homologation_form_number_5566_group_1.pdf#page=7",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.23,
+      "rear": 1.21
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.024,
+        "release_tau_s": 0.02
+      },
+      "rear": {
+        "apply_tau_s": 0.058,
+        "release_tau_s": 0.033
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

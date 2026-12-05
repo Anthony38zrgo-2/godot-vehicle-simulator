@@ -53,6 +53,7 @@ func _configure_axle_fitment(brakes: Dictionary, vehicle_name: String) -> void:
 		return
 	var brake_types: Dictionary = catalog.get("brake_types", {})
 	var axle_bite_exponents: Dictionary = brakes.get("axle_bite_exponent", {})
+	var axle_response: Dictionary = brakes.get("axle_response", {})
 	for axle in 2:
 		var axle_name := "front" if axle == 0 else "rear"
 		var type_id := str(fitment.get(axle_name, ""))
@@ -60,8 +61,9 @@ func _configure_axle_fitment(brakes: Dictionary, vehicle_name: String) -> void:
 			push_error("%s: unknown %s brake type '%s'" % [vehicle_name, axle_name, type_id])
 			return
 		var response: Dictionary = brake_types[type_id].get("response", {})
-		_apply_tau_s[axle] = maxf(float(response.get("apply_tau_s", 0.0)), 0.0)
-		_release_tau_s[axle] = maxf(float(response.get("release_tau_s", 0.0)), 0.0)
+		var axle_override: Dictionary = axle_response.get(axle_name, {})
+		_apply_tau_s[axle] = maxf(float(axle_override.get("apply_tau_s", response.get("apply_tau_s", 0.0))), 0.0)
+		_release_tau_s[axle] = maxf(float(axle_override.get("release_tau_s", response.get("release_tau_s", 0.0))), 0.0)
 		var default_bite := float(response.get("bite_exponent", 1.0))
 		_bite_exponent[axle] = clampf(float(axle_bite_exponents.get(axle_name, default_bite)), 0.5, 2.0)
 	_has_axle_fitment = true

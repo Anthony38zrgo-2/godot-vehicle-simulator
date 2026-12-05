@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "ventilated_disc",
+      "rear": "ventilated_disc"
+    },
+    "fitment_reference": {
+      "basis": "Stratos HF period ventilated package",
+      "source": "https://historicdb.fia.com/car/lancia-stratos-hf",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.18,
+      "rear": 1.23
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.019,
+        "release_tau_s": 0.017
+      },
+      "rear": {
+        "apply_tau_s": 0.021,
+        "release_tau_s": 0.018
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

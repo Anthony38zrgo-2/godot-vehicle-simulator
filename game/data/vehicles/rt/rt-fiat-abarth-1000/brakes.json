@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "solid_disc",
+      "rear": "solid_disc"
+    },
+    "fitment_reference": {
+      "basis": "1000 Berlina Corsa competition brake option",
+      "source": "https://www.heritagehubitaly.com/en-uk/heritage/stories/abarth-conversions-of-the-fiat-600",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.25,
+      "rear": 1.28
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.026,
+        "release_tau_s": 0.021
+      },
+      "rear": {
+        "apply_tau_s": 0.028,
+        "release_tau_s": 0.023
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,

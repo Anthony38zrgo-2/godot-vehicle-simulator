@@ -119,7 +119,7 @@
   ],
   "profile_json_sha256": {
     "aerodynamics.json": "a2c8b476064ac986d1b9dfce26e596752c1956c0fcdd490645603b66c0dbadd9",
-    "brakes.json": "66c6557c3d1d27382271ff1bb5d4b438ad63dee33a2fcb65e49e07cbd8c89c35",
+    "brakes.json": "88c7ab5cdc19f7903d2887f4ae3c023d43a1676606a1580e84a64ab1333fa472",
     "chassis.json": "d9424f6fd21cb9e58965aab7e8a0a8c58fa98d6ad58cfb179329984029c7c13e",
     "coupled_world.json": "5eba1457fa8d9d19522eec9a3af879c35fddadba802311a47cc9e04ffe0940b6",
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",

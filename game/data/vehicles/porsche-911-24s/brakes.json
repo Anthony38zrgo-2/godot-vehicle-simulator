@@ -1,5 +1,28 @@
 {
   "brakes": {
+    "fitment": {
+      "front": "ventilated_disc",
+      "rear": "ventilated_disc"
+    },
+    "fitment_reference": {
+      "basis": "1972\u201373 2.4 S package documented in vehicle provenance",
+      "source": "Porsche factory specifications in HISTORICAL_PROVENANCE.json",
+      "response_basis": "Estimated in-game calibration"
+    },
+    "axle_bite_exponent": {
+      "front": 1.24,
+      "rear": 1.26
+    },
+    "axle_response": {
+      "front": {
+        "apply_tau_s": 0.023,
+        "release_tau_s": 0.019
+      },
+      "rear": {
+        "apply_tau_s": 0.025,
+        "release_tau_s": 0.021
+      }
+    },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
     "enable_abs": false,
