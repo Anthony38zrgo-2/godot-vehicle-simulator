@@ -5,11 +5,14 @@ uniform sampler2D bush_texture : source_color, filter_linear_mipmap_anisotropic,
 uniform vec4 bush_color : source_color = vec4(1.0);
 uniform vec3 card_center;
 uniform bool face_camera = false;
+uniform bool player_range_enabled = false;
 uniform float alpha_cutoff = 0.38;
 uniform float outline_width = 0.2;
 uniform vec3 outline_color : source_color = vec3(0.2745, 0.2510, 0.1647);
 varying float outline_fade;
 
+#include "res://shaders/lib/math/hash_noise.gdshaderinc"
+#include "res://shaders/lib/props/vegetation_range.gdshaderinc"
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
 
@@ -19,22 +22,45 @@ float tile_mask(vec2 uv) {
 }
 
 void vertex() {
-	if (face_camera) {
-		MODELVIEW_MATRIX = upright_billboard_y(MODEL_MATRIX, VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[0].xyz);
+	v_vegetation_visible = 1.0;
+	bool skip_vertex = false;
+	if (player_range_enabled) {
+		v_vegetation_visible = vegetation_instance_visible(MODEL_MATRIX[3].xz);
+		if (v_vegetation_visible < 0.5) {
+			skip_vertex = true;
+			outline_fade = 0.0;
+			v_vegetation_world_xz = MODEL_MATRIX[3].xz;
+			POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+		}
 	}
-	float distance_m = length((MODELVIEW_MATRIX * vec4(card_center, 1.0)).xyz);
-	outline_fade = 1.0 - smoothstep(18.0, 48.0, distance_m);
-	VERTEX = card_center + (VERTEX - card_center) * 1.6;
-	UV = (UV - vec2(0.5)) * 1.6 + vec2(0.5);
-	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	vec4 psx_pack = psx_affine_pack(clip, UV, 0.25, 1.25);
-	v_psx_uv_over_w = psx_pack.xy;
-	v_psx_w = psx_pack.z;
-	v_psx_affine_weight = psx_pack.w;
-	POSITION = psx_snap_clip_range(clip, 0.25, 1.25);
+	if (!skip_vertex) {
+		if (face_camera) {
+			MODELVIEW_MATRIX = upright_billboard_y(MODEL_MATRIX, VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[0].xyz);
+		}
+		float distance_m = length((MODELVIEW_MATRIX * vec4(card_center, 1.0)).xyz);
+		outline_fade = 1.0 - smoothstep(18.0, 48.0, distance_m);
+		if (outline_fade <= 0.001) {
+			v_vegetation_world_xz = MODEL_MATRIX[3].xz;
+			POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+		} else {
+			VERTEX = card_center + (VERTEX - card_center) * 1.6;
+			UV = (UV - vec2(0.5)) * 1.6 + vec2(0.5);
+			vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+			v_vegetation_world_xz = (INV_VIEW_MATRIX * view_position).xz;
+			vec4 clip = PROJECTION_MATRIX * view_position;
+			vec4 psx_pack = psx_affine_pack(clip, UV, 0.25, 1.25);
+			v_psx_uv_over_w = psx_pack.xy;
+			v_psx_w = psx_pack.z;
+			v_psx_affine_weight = psx_pack.w;
+			POSITION = psx_snap_clip_range(clip, 0.25, 1.25);
+		}
+	}
 }
 
 void fragment() {
+	if (player_range_enabled && vegetation_outside_range()) {
+		discard;
+	}
 	vec2 uv = psx_resolve_uv(UV);
 	vec2 gradient_x = dFdx(uv);
 	vec2 gradient_y = dFdy(uv);

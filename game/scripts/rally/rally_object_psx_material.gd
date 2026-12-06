@@ -13,7 +13,7 @@ const DEFAULT_PSX_SNAP_STRENGTH := 0.40
 const DEFAULT_PSX_AFFINE_STRENGTH := 0.45
 
 
-static func from_standard(source: Material) -> Material:
+static func from_standard(source: Material, shader_override: Shader = null) -> Material:
 	if not source is StandardMaterial3D:
 		return source
 	var base := source as StandardMaterial3D
@@ -32,6 +32,8 @@ static func from_standard(source: Material) -> Material:
 			material.shader = SURFACE_ALPHA_NO_FOG if base.disable_fog else SURFACE_ALPHA
 		_:
 			return source
+	if shader_override != null:
+		material.shader = shader_override
 	material.resource_name = source.resource_name
 	material.next_pass = source.next_pass
 	material.set_shader_parameter("psx_snap_resolution", DEFAULT_PSX_SNAP_RESOLUTION)

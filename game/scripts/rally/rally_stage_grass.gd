@@ -75,6 +75,22 @@ const MIN_SURFACE_UP := 0.72
 ## and dissolves the tufts with distance.
 const ALPHA_SCISSOR_THRESHOLD := 0.38
 const BACKLIGHT_COLOR := Color(0.65, 0.65, 0.65)
+const ICHU_CELL_M := 24.0
+const ICHU_PRELOAD_M := 82.0
+const ICHU_UNLOAD_M := 90.0
+const ICHU_VISIBLE_RANGE_M := 70.0
+const ICHU_CORRIDOR_MARGIN_S := 1.4
+const ICHU_CORRIDOR_MAX_M := 140.0
+const ICHU_CORRIDOR_STEP_M := 12.0
+const ICHU_CORRIDOR_LATERAL_M := 36.0
+const ICHU_STREAM_BUDGET_US := 200
+const ICHU_SHADER := preload("res://shaders/props/psx_ichu_cutout.gdshader")
+const ADDON_GRASS_SHADER := preload("res://shaders/props/stylized_ichu.gdshader")
+const ADDON_GRASS_PALETTE := preload("res://assets/rally/cdi_stage1/vegetacion/stylized_grass/ichu_palette.png")
+const ADDON_GRASS_SCENES := [
+	preload("res://assets/rally/cdi_stage1/vegetacion/stylized_grass/grass.glb"),
+	preload("res://assets/rally/cdi_stage1/vegetacion/stylized_grass/grass2.glb"),
+]
 
 var use_rust_backend := true
 var aged_only := false
@@ -84,6 +100,8 @@ var custom_variant_scales: Array[Vector2] = []
 var snowy_variants: Array[PackedScene] = []
 var use_standard_variant_profile := false
 var density_scale := 1.0
+var infill_density_scale := 0.0
+var addon_grass_share := 0.0
 var density_floor := DENSITY_FLOOR
 var instance_scale := 1.0
 var outer_offset_scale := 1.0
@@ -103,12 +121,867 @@ var outline_bush_cards := false
 var visual_range_m := 0.0
 var world_tint_strength := 0.0
 var world_tint_seed := Vector2.ZERO
+var use_precomputed_world_tint := true
+var merge_addon_palette_batches := true
 var reserved_points: Array[Vector3] = []
 var sector_stream: RallyVisualSectorStream
+var vegetation_player: Node3D
+var initial_stream_position := Vector3.INF
+var prediction_velocity_override_enabled: bool = false
+var prediction_velocity_override := Vector3.ZERO
+var ichu_stream_budget_us: int = ICHU_STREAM_BUDGET_US
+
+var _ichu_cells: Dictionary = {}
+var _ichu_prepared: Dictionary = {}
+var _ichu_active: Dictionary = {}
+var _ichu_entries: Array[Dictionary] = []
+var _ichu_pool_root: Node3D = null
+var _ichu_pool: Array[MultiMeshInstance3D] = []
+var _ichu_stage_generation: int = 0
+var _ichu_last_stream_xz := Vector2.INF
+var _ichu_last_player_xz := Vector2.INF
+var _ichu_cell_counts: Dictionary = {}
+var _ichu_active_instances: int = 0
+var _ichu_route_points: Array[Vector3] = []
+var _ichu_route_cumulative := PackedFloat64Array()
+var _ichu_route_cursor: int = 0
+var _ichu_pending_activations: Array[Dictionary] = []
+var _ichu_pending_unloads: Array[Vector2i] = []
+var _ichu_corridor_keep: Dictionary = {}
+var perf_telemetry_enabled: bool = false
+var _perf_frame: Dictionary = {}
 
 var _sample_position := Vector3.ZERO
 var _sample_base := Vector3.ZERO
 var _sample_sector := 0
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func set_active_route(points: Array[Vector3]) -> void:
+	_ichu_route_points.assign(points)
+	_ichu_route_cumulative = _cumulative_lengths(_ichu_route_points) if _ichu_route_points.size() >= 2 else PackedFloat64Array()
+	_ichu_route_cursor = 0
+
+
+func set_prediction_velocity_override(enabled: bool, velocity: Vector3 = Vector3.ZERO) -> void:
+	prediction_velocity_override_enabled = enabled
+	prediction_velocity_override = velocity
+
+
+func sync_to_position(world_pos: Vector3) -> void:
+	var player_xz := Vector2(world_pos.x, world_pos.z)
+	for entry in _ichu_entries:
+		var material := entry["material"] as ShaderMaterial
+		material.set_shader_parameter("player_xz", player_xz)
+		if material.next_pass is ShaderMaterial:
+			(material.next_pass as ShaderMaterial).set_shader_parameter("player_xz", player_xz)
+	if collidable_bushes or _ichu_prepared.is_empty():
+		return
+	_ichu_last_stream_xz = Vector2.INF
+	_ichu_last_player_xz = player_xz
+	_ichu_route_cursor = 0
+	_ichu_pending_activations.clear()
+	_ichu_pending_unloads.clear()
+	_rebuild_stream_plan(player_xz, Vector2.ZERO)
+	# Immediately satisfy all urgent + immediate cells on start/recovery/teleport.
+	_drain_stream_queues(player_xz, 0, true)
+
+
+func is_ichu_cell_active(cell: Vector2i) -> bool:
+	return _ichu_active.has(cell)
+
+
+func get_active_ichu_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in _ichu_active.keys():
+		cells.append(cell)
+	return cells
+
+
+func get_ichu_cell_batches(cell: Vector2i) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	if _ichu_active.has(cell):
+		for batch in (_ichu_active[cell] as Array):
+			out.append(batch as MultiMeshInstance3D)
+	return out
+
+
+func get_ichu_source_buffer(cell: Vector2i, slot: int) -> PackedFloat32Array:
+	if _ichu_cells.has(cell) and (_ichu_cells[cell] as Dictionary).has(slot):
+		return _ichu_cells[cell][slot] as PackedFloat32Array
+	return PackedFloat32Array()
+
+
+func get_ichu_pool_stats() -> Dictionary:
+	return {
+		"generation": _ichu_stage_generation,
+		"pool_free": _ichu_pool.size(),
+		"pool_total": _ichu_pool_root.get_child_count() if is_instance_valid(_ichu_pool_root) else 0,
+		"active_cells": _ichu_active.size(),
+		"prepared_cells": _ichu_prepared.size(),
+	}
+
+
+func _resolve_velocity_xz(player_xz: Vector2, delta: float) -> Vector2:
+	if prediction_velocity_override_enabled:
+		return Vector2(prediction_velocity_override.x, prediction_velocity_override.z)
+	if vegetation_player is RigidBody3D:
+		var lv := (vegetation_player as RigidBody3D).linear_velocity
+		return Vector2(lv.x, lv.z)
+	if _ichu_last_player_xz != Vector2.INF and delta > 0.0001:
+		return (player_xz - _ichu_last_player_xz) / delta
+	return Vector2.ZERO
+
+
+func _project_onto_route(player_xz: Vector2) -> Dictionary:
+	var n := _ichu_route_points.size()
+	if n < 2 or _ichu_route_cumulative.size() != n:
+		return {"valid": false}
+	var best_seg := _ichu_route_cursor
+	var best_t := 0.0
+	var best_d2 := INF
+	var lo := maxi(0, _ichu_route_cursor - 24)
+	var hi := mini(n - 2, _ichu_route_cursor + 24)
+	for i in range(lo, hi + 1):
+		var a := Vector2(_ichu_route_points[i].x, _ichu_route_points[i].z)
+		var b := Vector2(_ichu_route_points[i + 1].x, _ichu_route_points[i + 1].z)
+		var ab := b - a
+		var len2 := ab.length_squared()
+		var t := clampf((player_xz - a).dot(ab) / len2, 0.0, 1.0) if len2 > 1e-6 else 0.0
+		var d2 := player_xz.distance_squared_to(a + ab * t)
+		if d2 < best_d2:
+			best_d2 = d2
+			best_seg = i
+			best_t = t
+	if best_d2 > 1600.0: # > 40 m -> fallback full scan (recovery/teleport/hairpin jump)
+		for i in range(0, n - 1):
+			var a := Vector2(_ichu_route_points[i].x, _ichu_route_points[i].z)
+			var b := Vector2(_ichu_route_points[i + 1].x, _ichu_route_points[i + 1].z)
+			var ab := b - a
+			var len2 := ab.length_squared()
+			var t := clampf((player_xz - a).dot(ab) / len2, 0.0, 1.0) if len2 > 1e-6 else 0.0
+			var d2 := player_xz.distance_squared_to(a + ab * t)
+			if d2 < best_d2:
+				best_d2 = d2
+				best_seg = i
+				best_t = t
+	_ichu_route_cursor = best_seg
+	var station_m := lerpf(float(_ichu_route_cumulative[best_seg]), float(_ichu_route_cumulative[best_seg + 1]), best_t)
+	var seg_vec := _ichu_route_points[best_seg + 1] - _ichu_route_points[best_seg]
+	var tangent := Vector2(seg_vec.x, seg_vec.z)
+	if tangent.length_squared() > 1e-6:
+		tangent = tangent.normalized()
+	else:
+		tangent = Vector2.RIGHT
+	return {"valid": true, "station_m": station_m, "tangent": tangent, "total_m": float(_ichu_route_cumulative[n - 1])}
+
+
+func _sample_route_xz(station_m: float) -> Vector2:
+	var n := _ichu_route_points.size()
+	var total := float(_ichu_route_cumulative[n - 1])
+	var s := clampf(station_m, 0.0, total)
+	var idx := clampi(_ichu_route_cumulative.bsearch(s) - 1, 0, n - 2)
+	var seg_len := maxf(0.0001, float(_ichu_route_cumulative[idx + 1] - _ichu_route_cumulative[idx]))
+	var t := clampf((s - float(_ichu_route_cumulative[idx])) / seg_len, 0.0, 1.0)
+	var p := _ichu_route_points[idx].lerp(_ichu_route_points[idx + 1], t)
+	return Vector2(p.x, p.z)
+
+
+func _rebuild_stream_plan(player_xz: Vector2, velocity_xz: Vector2) -> void:
+	_ichu_last_stream_xz = player_xz
+	_ichu_pending_activations.clear()
+	_ichu_pending_unloads.clear()
+	_ichu_corridor_keep.clear()
+
+	var speed := velocity_xz.length()
+	var desired := {}
+	var preload_sq := ICHU_PRELOAD_M * ICHU_PRELOAD_M
+	var visible_sq := ICHU_VISIBLE_RANGE_M * ICHU_VISIBLE_RANGE_M
+	var unload_sq := ICHU_UNLOAD_M * ICHU_UNLOAD_M
+
+	# 1. Immediate protection disc (82 m).
+	var extent := Vector2.ONE * ICHU_PRELOAD_M
+	var first := _ichu_cell(player_xz - extent)
+	var last := _ichu_cell(player_xz + extent)
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			if not _ichu_prepared.has(cell):
+				continue
+			var d2 := _ichu_cell_distance_squared(cell, player_xz)
+			if d2 <= preload_sq:
+				var d := sqrt(d2)
+				var tier := 0 if d2 <= visible_sq else 1
+				var prio := d if tier == 0 else (1000.0 + d)
+				desired[cell] = {"cell": cell, "tier": tier, "priority": prio, "dist_sq": d2}
+
+	# 2. Route-following lookahead corridor (70 m + speed * 1.4 s, capped at 140 m).
+	var proj := _project_onto_route(player_xz)
+	if bool(proj.get("valid", false)):
+		var station_m: float = proj["station_m"]
+		var total_m: float = proj["total_m"]
+		var tangent: Vector2 = proj["tangent"]
+		var signed_speed := velocity_xz.dot(tangent)
+		var dir := 1.0 if signed_speed >= -1.0 else -1.0
+		var along_speed := maxf(absf(signed_speed), speed * 0.5)
+		var lookahead_m := clampf(ICHU_VISIBLE_RANGE_M + along_speed * ICHU_CORRIDOR_MARGIN_S, ICHU_VISIBLE_RANGE_M, ICHU_CORRIDOR_MAX_M)
+		var steps := maxi(1, ceili(lookahead_m / ICHU_CORRIDOR_STEP_M))
+		var lat_extent := Vector2.ONE * ICHU_CORRIDOR_LATERAL_M
+		var lat_sq := ICHU_CORRIDOR_LATERAL_M * ICHU_CORRIDOR_LATERAL_M
+		for step_i in range(1, steps + 1):
+			var frac := float(step_i) / float(steps)
+			var target_s := clampf(station_m + dir * lookahead_m * frac, 0.0, total_m)
+			var sample_xz := _sample_route_xz(target_s)
+			var c_first := _ichu_cell(sample_xz - lat_extent)
+			var c_last := _ichu_cell(sample_xz + lat_extent)
+			for z in range(c_first.y, c_last.y + 1):
+				for x in range(c_first.x, c_last.x + 1):
+					var cell := Vector2i(x, z)
+					if not _ichu_prepared.has(cell):
+						continue
+					if _ichu_cell_distance_squared(cell, sample_xz) > lat_sq:
+						continue
+					_ichu_corridor_keep[cell] = true
+					if not desired.has(cell):
+						var d2 := _ichu_cell_distance_squared(cell, player_xz)
+						var d := sqrt(d2)
+						var t_to_vis := maxf(0.0, (d - ICHU_VISIBLE_RANGE_M) / maxf(along_speed, 1.0))
+						desired[cell] = {"cell": cell, "tier": 2, "priority": 2000.0 + t_to_vis * 100.0, "dist_sq": d2}
+
+	# Queue missing desired cells sorted by urgency / time-to-visible.
+	for item: Dictionary in desired.values():
+		if not _ichu_active.has(item["cell"]):
+			_ichu_pending_activations.append(item)
+	_ichu_pending_activations.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["priority"]) < float(b["priority"]))
+
+	# Queue unloads for cells beyond 90 m AND outside the active corridor.
+	for cell: Vector2i in _ichu_active.keys():
+		if _ichu_corridor_keep.has(cell):
+			continue
+		if _ichu_cell_distance_squared(cell, player_xz) > unload_sq:
+			_ichu_pending_unloads.append(cell)
+
+
+func _activate_ichu_cell(cell: Vector2i) -> Dictionary:
+	var prepared_slots: Dictionary = _ichu_prepared[cell]
+	var active_batches: Array[MultiMeshInstance3D] = []
+	var pool_expansions := 0
+	var pool_reuses := 0
+	for slot: int in prepared_slots:
+		var rec: Dictionary = prepared_slots[slot]
+		var batch: MultiMeshInstance3D
+		if _ichu_pool.is_empty():
+			batch = _allocate_pooled_batch()
+			pool_expansions += 1
+		else:
+			batch = _ichu_pool.pop_back()
+			pool_reuses += 1
+		batch.visible = false
+		batch.multimesh = rec["multimesh"]
+		batch.material_override = rec["material"]
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.set_meta("ichu_cell", cell)
+		batch.set_meta("ichu_slot", slot)
+		batch.visible = true
+		active_batches.append(batch)
+	_ichu_active[cell] = active_batches
+	_ichu_active_instances += int(_ichu_cell_counts.get(cell, 0))
+	return {"batches": active_batches.size(), "expansions": pool_expansions, "reuses": pool_reuses}
+
+
+func _deactivate_ichu_cell(cell: Vector2i) -> int:
+	if not _ichu_active.has(cell):
+		return 0
+	var active_batches: Array = _ichu_active[cell]
+	var count := active_batches.size()
+	for batch_var in active_batches:
+		var batch := batch_var as MultiMeshInstance3D
+		if is_instance_valid(batch):
+			batch.visible = false
+			batch.multimesh = null
+			batch.material_override = null
+			if batch.has_meta("ichu_cell"):
+				batch.remove_meta("ichu_cell")
+			if batch.has_meta("ichu_slot"):
+				batch.remove_meta("ichu_slot")
+			_ichu_pool.append(batch)
+	_ichu_active.erase(cell)
+	_ichu_active_instances -= int(_ichu_cell_counts.get(cell, 0))
+	return count
+
+
+func _drain_stream_queues(player_xz: Vector2, budget_us: int, drain_all: bool) -> Dictionary:
+	var start_us := Time.get_ticks_usec()
+	var cells_loaded := 0
+	var cells_unloaded := 0
+	var batches_activated := 0
+	var pool_expansions := 0
+	var pool_reuses := 0
+	var visible_unprepared := 0
+	var load_us := 0
+	var unload_us := 0
+	var visible_sq := ICHU_VISIBLE_RANGE_M * ICHU_VISIBLE_RANGE_M
+
+	var load_t0 := Time.get_ticks_usec()
+	while not _ichu_pending_activations.is_empty():
+		var next_item: Dictionary = _ichu_pending_activations[0]
+		var cell: Vector2i = next_item["cell"]
+		var is_urgent := int(next_item["tier"]) == 0 or _ichu_cell_distance_squared(cell, player_xz) <= visible_sq
+		if not drain_all and not is_urgent and budget_us > 0 and (Time.get_ticks_usec() - start_us) >= budget_us:
+			break
+		_ichu_pending_activations.remove_at(0)
+		if _ichu_active.has(cell) or not _ichu_prepared.has(cell):
+			continue
+		if is_urgent:
+			visible_unprepared += 1
+		var res := _activate_ichu_cell(cell)
+		cells_loaded += 1
+		batches_activated += int(res["batches"])
+		pool_expansions += int(res["expansions"])
+		pool_reuses += int(res["reuses"])
+	load_us = Time.get_ticks_usec() - load_t0
+
+	var unload_t0 := Time.get_ticks_usec()
+	while not _ichu_pending_unloads.is_empty():
+		if not drain_all and budget_us > 0 and (Time.get_ticks_usec() - start_us) >= budget_us:
+			break
+		var cell: Vector2i = _ichu_pending_unloads.pop_back()
+		if _ichu_active.has(cell) and not _ichu_corridor_keep.has(cell):
+			if _ichu_cell_distance_squared(cell, player_xz) > ICHU_UNLOAD_M * ICHU_UNLOAD_M:
+				_deactivate_ichu_cell(cell)
+				cells_unloaded += 1
+	unload_us = Time.get_ticks_usec() - unload_t0
+
+	return {
+		"cells_loaded": cells_loaded,
+		"cells_unloaded": cells_unloaded,
+		"batches_activated": batches_activated,
+		"pool_expansions": pool_expansions,
+		"pool_reuses": pool_reuses,
+		"visible_unprepared": visible_unprepared,
+		"load_us": load_us,
+		"unload_us": unload_us,
+	}
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(vegetation_player):
+		return
+	var t0 := Time.get_ticks_usec() if perf_telemetry_enabled else 0
+	var position := vegetation_player.global_position
+	var player_xz := Vector2(position.x, position.z)
+	for entry in _ichu_entries:
+		var material := entry["material"] as ShaderMaterial
+		material.set_shader_parameter("player_xz", player_xz)
+		if material.next_pass is ShaderMaterial:
+			(material.next_pass as ShaderMaterial).set_shader_parameter("player_xz", player_xz)
+	var t_uniform := Time.get_ticks_usec() if perf_telemetry_enabled else 0
+	if collidable_bushes:
+		# The shader hides cards while the terrain stream owns their colliders.
+		if perf_telemetry_enabled:
+			_record_perf_frame(t_uniform - t0, t_uniform - t0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+		return
+	var velocity_xz := _resolve_velocity_xz(player_xz, delta)
+	_ichu_last_player_xz = player_xz
+	if _ichu_last_stream_xz.distance_squared_to(player_xz) >= 16.0:
+		_rebuild_stream_plan(player_xz, velocity_xz)
+	if _ichu_pending_activations.is_empty() and _ichu_pending_unloads.is_empty():
+		if perf_telemetry_enabled:
+			_record_perf_frame(Time.get_ticks_usec() - t0, t_uniform - t0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+		return
+	var res := _drain_stream_queues(player_xz, ichu_stream_budget_us, false)
+	if perf_telemetry_enabled:
+		var t_end := Time.get_ticks_usec()
+		_record_perf_frame(
+			t_end - t0,
+			t_uniform - t0,
+			int(res["unload_us"]),
+			int(res["load_us"]),
+			int(res["cells_loaded"]),
+			int(res["cells_unloaded"]),
+			int(res["batches_activated"]),
+			0, # Zero GPU buffer uploads on hot activation (pre-prepared MultiMesh resources).
+			int(res["pool_expansions"]),
+			int(res["pool_reuses"]),
+			int(res["visible_unprepared"]),
+		)
+
+
+func _record_perf_frame(
+	total_us: int,
+	uniform_us: int,
+	unload_us: int,
+	load_us: int,
+	cells_loaded: int,
+	cells_unloaded: int,
+	batches_created: int,
+	bytes_uploaded: int,
+	pool_expansions: int = 0,
+	pool_reuses: int = 0,
+	visible_unprepared: int = 0,
+) -> void:
+	if _perf_frame.is_empty():
+		_perf_frame = {
+			"process_total_us": 0,
+			"uniform_update_us": 0,
+			"unload_us": 0,
+			"load_us": 0,
+			"cells_loaded": 0,
+			"cells_unloaded": 0,
+			"batches_created": 0,
+			"bytes_uploaded": 0,
+			"pool_expansions": 0,
+			"pool_reuses": 0,
+			"visible_unprepared": 0,
+			"active_cells": 0,
+			"cached_cells": 0,
+			"active_instances": 0,
+		}
+	_perf_frame["process_total_us"] = int(_perf_frame["process_total_us"]) + total_us
+	_perf_frame["uniform_update_us"] = int(_perf_frame["uniform_update_us"]) + uniform_us
+	_perf_frame["unload_us"] = int(_perf_frame["unload_us"]) + unload_us
+	_perf_frame["load_us"] = int(_perf_frame["load_us"]) + load_us
+	_perf_frame["cells_loaded"] = int(_perf_frame["cells_loaded"]) + cells_loaded
+	_perf_frame["cells_unloaded"] = int(_perf_frame["cells_unloaded"]) + cells_unloaded
+	_perf_frame["batches_created"] = int(_perf_frame["batches_created"]) + batches_created
+	_perf_frame["bytes_uploaded"] = int(_perf_frame["bytes_uploaded"]) + bytes_uploaded
+	_perf_frame["pool_expansions"] = int(_perf_frame["pool_expansions"]) + pool_expansions
+	_perf_frame["pool_reuses"] = int(_perf_frame["pool_reuses"]) + pool_reuses
+	_perf_frame["visible_unprepared"] = int(_perf_frame["visible_unprepared"]) + visible_unprepared
+	_perf_frame["active_cells"] = _ichu_active.size()
+	_perf_frame["cached_cells"] = _ichu_cells.size()
+	_perf_frame["active_instances"] = _ichu_active_instances
+
+
+func consume_perf_frame() -> Dictionary:
+	var out := _perf_frame
+	_perf_frame = {}
+	return out
+
+
+func get_population_summary() -> Dictionary:
+	var billboard_count := 0
+	var addon_count := 0
+	var total_bytes := 0
+	for variants: Dictionary in _ichu_cells.values():
+		for slot: int in variants:
+			var buf: PackedFloat32Array = variants[slot]
+			total_bytes += buf.size() * 4
+			var count := buf.size() / 12
+			var entry: Dictionary = _ichu_entries[slot]
+			if bool(entry.get("billboard", face_camera)):
+				billboard_count += count
+			else:
+				addon_count += count
+	return {
+		"cached_cells": _ichu_cells.size(),
+		"active_cells": _ichu_active.size(),
+		"active_instances": _ichu_active_instances,
+		"total_instances": billboard_count + addon_count,
+		"billboard_instances": billboard_count,
+		"addon_instances": addon_count,
+		"buffer_bytes": total_bytes,
+	}
+
+
+func _ichu_cell(world_xz: Vector2) -> Vector2i:
+	return Vector2i((world_xz / ICHU_CELL_M).floor())
+
+
+func _ichu_cell_distance_squared(cell: Vector2i, world_xz: Vector2) -> float:
+	var corner := Vector2(cell) * ICHU_CELL_M
+	return world_xz.distance_squared_to(world_xz.clamp(corner, corner + Vector2.ONE * ICHU_CELL_M))
+
+
+func _cache_ichu_buffer(slot: int, buffer: PackedFloat32Array) -> void:
+	for offset in range(0, buffer.size(), 12):
+		var origin := Vector3(buffer[offset + 3], buffer[offset + 7], buffer[offset + 11])
+		var world := to_global(origin)
+		var cell := _ichu_cell(Vector2(world.x, world.z))
+		if not _ichu_cells.has(cell):
+			_ichu_cells[cell] = {}
+		var variants: Dictionary = _ichu_cells[cell]
+		if not variants.has(slot):
+			variants[slot] = [] as Array[float]
+		var packed: Array[float] = variants[slot]
+		for component in range(offset, offset + 12):
+			packed.append(buffer[component])
+
+
+func _ichu_billboard_bounds(mesh: Mesh, buffer: PackedFloat32Array) -> AABB:
+	var mesh_bounds := mesh.get_aabb()
+	var radius := mesh_bounds.get_center().length() + mesh_bounds.size.length() * 0.5
+	var bounds := AABB()
+	for offset in range(0, buffer.size(), 12):
+		var origin := Vector3(buffer[offset + 3], buffer[offset + 7], buffer[offset + 11])
+		var x := Vector3(buffer[offset], buffer[offset + 4], buffer[offset + 8])
+		var y := Vector3(buffer[offset + 1], buffer[offset + 5], buffer[offset + 9])
+		var z := Vector3(buffer[offset + 2], buffer[offset + 6], buffer[offset + 10])
+		var extent := Vector3.ONE * radius * maxf(x.length(), maxf(y.length(), z.length()))
+		var tuft_bounds := AABB(origin - extent, extent * 2.0)
+		bounds = tuft_bounds if offset == 0 else bounds.merge(tuft_bounds)
+	return bounds
+
+
+func _ichu_mesh_bounds(mesh: Mesh, buffer: PackedFloat32Array, mesh_base_y: float) -> AABB:
+	var mesh_bounds := mesh.get_aabb()
+	mesh_bounds.position.y -= mesh_base_y
+	var corners: Array[Vector3] = []
+	for i in 8:
+		corners.append(mesh_bounds.get_endpoint(i))
+	var bounds := AABB()
+	var first := true
+	for offset in range(0, buffer.size(), 12):
+		var basis := Basis(
+			Vector3(buffer[offset], buffer[offset + 4], buffer[offset + 8]),
+			Vector3(buffer[offset + 1], buffer[offset + 5], buffer[offset + 9]),
+			Vector3(buffer[offset + 2], buffer[offset + 6], buffer[offset + 10]),
+		)
+		var origin := Vector3(buffer[offset + 3], buffer[offset + 7], buffer[offset + 11])
+		for c in corners:
+			var pt := origin + basis * c
+			if first:
+				bounds = AABB(pt, Vector3.ZERO)
+				first = false
+			else:
+				bounds = bounds.expand(pt)
+	return bounds
+
+
+func _allocate_pooled_batch() -> MultiMeshInstance3D:
+	if not is_instance_valid(_ichu_pool_root):
+		_ichu_pool_root = Node3D.new()
+		_ichu_pool_root.name = "IchuPool"
+		add_child(_ichu_pool_root)
+	var batch := MultiMeshInstance3D.new()
+	batch.visible = false
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if visual_range_m > 0.0:
+		batch.visibility_range_end = visual_range_m
+		batch.visibility_range_end_margin = 24.0
+	_ichu_pool_root.add_child(batch)
+	return batch
+
+
+func _estimate_ichu_pool_capacity(route: Array[Vector3]) -> int:
+	if _ichu_prepared.is_empty():
+		return 0
+	var max_batches := 0
+	var radius := ICHU_UNLOAD_M + 24.0
+	var radius_sq := radius * radius
+	var extent := Vector2.ONE * radius
+	var sampled := 0.0
+	for i in range(route.size()):
+		if i > 0:
+			sampled += route[i - 1].distance_to(route[i])
+			if sampled < 12.0 and i < route.size() - 1:
+				continue
+			sampled = 0.0
+		var xz := Vector2(route[i].x, route[i].z)
+		var first := _ichu_cell(xz - extent)
+		var last := _ichu_cell(xz + extent)
+		var count := 0
+		for z in range(first.y, last.y + 1):
+			for x in range(first.x, last.x + 1):
+				var cell := Vector2i(x, z)
+				if _ichu_prepared.has(cell) and _ichu_cell_distance_squared(cell, xz) <= radius_sq:
+					count += (_ichu_prepared[cell] as Dictionary).size()
+		max_batches = maxi(max_batches, count)
+	return maxi(64, max_batches + 16)
+
+
+func _mix_addon_grass(entries: Array[Dictionary]) -> void:
+	var meshes: Array[Mesh] = []
+	for scene: PackedScene in ADDON_GRASS_SCENES:
+		var root := scene.instantiate()
+		var visual := root as MeshInstance3D
+		if visual == null:
+			visual = root.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D
+		meshes.append(visual.mesh)
+		root.free()
+
+	var scale_ratios := PackedFloat32Array()
+	for entry in entries:
+		var variant: int = entry["variant"]
+		var mesh := meshes[variant % meshes.size()]
+		var bounds := mesh.get_aabb()
+		var material := ShaderMaterial.new()
+		material.shader = ADDON_GRASS_SHADER
+		material.set_shader_parameter("ichu_palette", ADDON_GRASS_PALETTE)
+		material.set_shader_parameter("palette_row", (float(variant) + 0.5) / 4.0)
+		material.set_shader_parameter("mesh_base_y", bounds.position.y)
+		material.set_shader_parameter("world_tint_strength", world_tint_strength)
+		material.set_shader_parameter("world_tint_seed", world_tint_seed)
+		material.set_shader_parameter("backlight_tint", BACKLIGHT_COLOR)
+		_ichu_entries.append({
+			"mesh": mesh,
+			"material": material,
+			"billboard": false,
+			"mesh_base_y": bounds.position.y,
+			"addon_mesh_idx": variant % meshes.size(),
+			"palette_row": (float(variant) + 0.5) / 4.0,
+		})
+		scale_ratios.append(float(entry["mesh_height"]) / bounds.size.y)
+
+	# Rank existing positions before splitting the buffers so the mix keeps both
+	# the exact stage-wide count and the scatter locations across cell reloads.
+	var positions: Array[Vector3] = []
+	for variants: Dictionary in _ichu_cells.values():
+		for buffer: Array[float] in variants.values():
+			for offset in range(0, buffer.size(), 12):
+				positions.append(Vector3(buffer[offset + 3], buffer[offset + 7], buffer[offset + 11]))
+	positions.sort_custom(func(a: Vector3, b: Vector3) -> bool: return hash(a) < hash(b))
+	var addon_positions := {}
+	var addon_count := roundi(positions.size() * addon_grass_share)
+	for index in addon_count:
+		addon_positions[positions[index]] = true
+	for variants: Dictionary in _ichu_cells.values():
+		for slot: int in variants.keys():
+			var source: Array[float] = variants[slot]
+			var original: Array[float] = []
+			var addon: Array[float] = []
+			for offset in range(0, source.size(), 12):
+				var origin := Vector3(source[offset + 3], source[offset + 7], source[offset + 11])
+				if addon_positions.has(origin):
+					for component in 12:
+						var scale := scale_ratios[slot] if component % 4 != 3 else 1.0
+						addon.append(source[offset + component] * scale)
+				else:
+					for component in 12:
+						original.append(source[offset + component])
+			if original.is_empty():
+				variants.erase(slot)
+			else:
+				variants[slot] = original
+			if not addon.is_empty():
+				variants[slot + entries.size()] = addon
+	print("RALLY_GRASS_MIX billboard=", positions.size() - addon_count, " addon=", addon_count)
+
+
+static func _fractf(x: float) -> float:
+	return x - floorf(x)
+
+
+static func _shader_hash12(px: float, py: float) -> float:
+	var p3x := _fractf(px * 0.1031)
+	var p3y := _fractf(py * 0.1031)
+	var p3z := _fractf(px * 0.1031)
+	var d := p3x * (p3y + 33.33) + p3y * (p3z + 33.33) + p3z * (p3x + 33.33)
+	p3x += d
+	p3y += d
+	p3z += d
+	return _fractf((p3x + p3y) * p3z)
+
+
+static func _shader_simplex_noise2(px: float, py: float) -> float:
+	const K1 := 0.36602540378
+	const K2 := 0.21132486540
+	var s := (px + py) * K1
+	var ix := floorf(px + s)
+	var iy := floorf(py + s)
+	var t := (ix + iy) * K2
+	var ax := px - ix + t
+	var ay := py - iy + t
+	var ox := 1.0 if ay <= ax else 0.0
+	var oy := 1.0 - ox
+	var bx := ax - ox + K2
+	var by := ay - oy + K2
+	var cx := ax - 1.0 + 2.0 * K2
+	var cy := ay - 1.0 + 2.0 * K2
+	var h0 := maxf(0.5 - (ax * ax + ay * ay), 0.0)
+	var h1 := maxf(0.5 - (bx * bx + by * by), 0.0)
+	var h2 := maxf(0.5 - (cx * cx + cy * cy), 0.0)
+	var g0x := _shader_hash12(ix + 13.71, iy + 47.29) * 2.0 - 1.0
+	var g0y := _shader_hash12(ix + 71.13, iy + 29.83) * 2.0 - 1.0
+	var g1x := _shader_hash12(ix + ox + 13.71, iy + oy + 47.29) * 2.0 - 1.0
+	var g1y := _shader_hash12(ix + ox + 71.13, iy + oy + 29.83) * 2.0 - 1.0
+	var g2x := _shader_hash12(ix + 1.0 + 13.71, iy + 1.0 + 47.29) * 2.0 - 1.0
+	var g2y := _shader_hash12(ix + 1.0 + 71.13, iy + 1.0 + 29.83) * 2.0 - 1.0
+	var h0_4 := h0 * h0 * h0 * h0
+	var h1_4 := h1 * h1 * h1 * h1
+	var h2_4 := h2 * h2 * h2 * h2
+	var n := h0_4 * (ax * g0x + ay * g0y) + h1_4 * (bx * g1x + by * g1y) + h2_4 * (cx * g2x + cy * g2y)
+	return clampf(n * 70.0 * 0.5 + 0.5, 0.0, 1.0)
+
+
+func _compute_world_tint(world_xz: Vector2) -> Vector3:
+	if world_tint_strength <= 0.001:
+		return Vector3.ONE
+	# Match Godot's `: source_color` sRGB -> linear uniform conversion in Vulkan Mobile.
+	var golden_lin := Color(1.06, 1.01, 0.90).srgb_to_linear()
+	var olive_lin := Color(0.84, 0.92, 0.78).srgb_to_linear()
+	var scorched_lin := Color(0.95, 0.84, 0.76).srgb_to_linear()
+	var golden := Vector3(golden_lin.r, golden_lin.g, golden_lin.b)
+	var olive := Vector3(olive_lin.r, olive_lin.g, olive_lin.b)
+	var scorched := Vector3(scorched_lin.r, scorched_lin.g, scorched_lin.b)
+
+	var px := world_xz.x + world_tint_seed.x
+	var pz := world_xz.y + world_tint_seed.y
+	# GLSL column-major mat2: ROT1 = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80))
+	var r1px := 0.80 * px + 0.60 * pz
+	var r1pz := -0.60 * px + 0.80 * pz
+	var wx := (_shader_simplex_noise2(px * 0.0095 + 17.3, pz * 0.0095 + 41.9) - 0.5) * 44.0
+	var wz := (_shader_simplex_noise2(r1px * 0.0095 + 63.1, r1pz * 0.0095 + 12.7) - 0.5) * 44.0
+	var pwx := px + wx
+	var pwz := pz + wz
+	var r1pwx := 0.80 * pwx + 0.60 * pwz
+	var r1pwz := -0.60 * pwx + 0.80 * pwz
+	# GLSL column-major mat2: ROT2 = mat2(vec2(0.5403, -0.8415), vec2(0.8415, 0.5403))
+	var r2pwx := 0.5403 * pwx + 0.8415 * pwz
+	var r2pwz := -0.8415 * pwx + 0.5403 * pwz
+	var macro_n := _shader_simplex_noise2(pwx * 0.0072, pwz * 0.0072) * 0.62 \
+		+ _shader_simplex_noise2(r1pwx * 0.0155 + 29.4, r1pwz * 0.0155 + 11.2) * 0.38
+	var meso_n := _shader_simplex_noise2(r2pwx * 0.026 + 91.7, r2pwz * 0.026 + 37.3) * 0.60 \
+		+ _shader_simplex_noise2(r1pwx * 0.058 + 14.8, r1pwz * 0.058 + 57.6) * 0.40
+	var tuft_n := _shader_simplex_noise2(px * 0.42 + 5.1, pz * 0.42 + 83.2)
+	var patch_tint := golden.lerp(olive, smoothstep(0.30, 0.82, macro_n) * 0.72)
+	patch_tint = patch_tint.lerp(scorched, smoothstep(0.32, 0.84, meso_n) * 0.55)
+	patch_tint *= lerpf(0.88, 1.10, tuft_n)
+	return Vector3.ONE.lerp(patch_tint, world_tint_strength)
+
+
+func _pack_ichu_render_buffer(source_12: PackedFloat32Array, palette_rows: PackedFloat32Array) -> PackedFloat32Array:
+	var inst_count := source_12.size() / 12
+	var out := PackedFloat32Array()
+	out.resize(inst_count * 16)
+	var has_rows := palette_rows.size() == inst_count
+	for i in inst_count:
+		var s := i * 12
+		var d := i * 16
+		for c in 12:
+			out[d + c] = source_12[s + c]
+		var world := to_global(Vector3(source_12[s + 3], source_12[s + 7], source_12[s + 11]))
+		var tint := _compute_world_tint(Vector2(world.x, world.z))
+		out[d + 12] = tint.x
+		out[d + 13] = tint.y
+		out[d + 14] = tint.z
+		out[d + 15] = palette_rows[i] if has_rows else 0.0
+	return out
+
+
+func _start_vegetation_stream(route: Array[Vector3]) -> void:
+	_ichu_cell_counts.clear()
+	_ichu_prepared.clear()
+	_ichu_active_instances = 0
+	if _ichu_route_points.is_empty() and route.size() >= 2:
+		set_active_route(route)
+
+	var precompute_tint := use_precomputed_world_tint and world_tint_strength > 0.001
+	var merge_addon := precompute_tint and merge_addon_palette_batches
+	var merged_addon_materials := {}
+	if precompute_tint:
+		for entry in _ichu_entries:
+			var sm := entry.get("material") as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("use_precomputed_world_tint", true)
+				if merge_addon and entry.has("addon_mesh_idx"):
+					var midx: int = int(entry["addon_mesh_idx"])
+					if not merged_addon_materials.has(midx):
+						sm.set_shader_parameter("use_instance_palette_row", true)
+						merged_addon_materials[midx] = {
+							"material": sm,
+							"mesh": entry["mesh"],
+							"mesh_base_y": float(entry.get("mesh_base_y", 0.0)),
+						}
+
+	for cell: Vector2i in _ichu_cells:
+		var variants: Dictionary = _ichu_cells[cell]
+		var prepared_slots: Dictionary = {}
+		var addon_groups := {}
+		var cell_total := 0
+		for slot: int in variants:
+			var packed := PackedFloat32Array(variants[slot])
+			variants[slot] = packed
+			var inst_count := packed.size() / 12
+			cell_total += inst_count
+			if inst_count <= 0:
+				continue
+			var entry: Dictionary = _ichu_entries[slot]
+			var is_bb := bool(entry.get("billboard", face_camera))
+			if not is_bb and merge_addon and entry.has("addon_mesh_idx"):
+				var midx: int = int(entry["addon_mesh_idx"])
+				if not addon_groups.has(midx):
+					addon_groups[midx] = {
+						"buf12": PackedFloat32Array(),
+						"rows": PackedFloat32Array(),
+						"slots": [] as Array[int],
+					}
+				var grp: Dictionary = addon_groups[midx]
+				var grp_buf12: PackedFloat32Array = grp["buf12"]
+				grp_buf12.append_array(packed)
+				grp["buf12"] = grp_buf12
+				var row_val := float(entry.get("palette_row", 0.125))
+				var row_arr := PackedFloat32Array()
+				row_arr.resize(inst_count)
+				row_arr.fill(row_val)
+				var grp_rows: PackedFloat32Array = grp["rows"]
+				grp_rows.append_array(row_arr)
+				grp["rows"] = grp_rows
+				(grp["slots"] as Array[int]).append(slot)
+				continue
+
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = entry["mesh"]
+			if precompute_tint:
+				multimesh.use_custom_data = true
+				multimesh.instance_count = inst_count
+				multimesh.buffer = _pack_ichu_render_buffer(packed, PackedFloat32Array())
+			else:
+				multimesh.instance_count = inst_count
+				multimesh.buffer = packed
+			if is_bb:
+				multimesh.custom_aabb = _ichu_billboard_bounds(multimesh.mesh, packed)
+			else:
+				multimesh.custom_aabb = _ichu_mesh_bounds(multimesh.mesh, packed, float(entry.get("mesh_base_y", 0.0)))
+			prepared_slots[slot] = {
+				"multimesh": multimesh,
+				"material": entry["material"],
+				"instance_count": inst_count,
+				"slot": slot,
+			}
+
+		for midx: int in addon_groups:
+			var grp: Dictionary = addon_groups[midx]
+			var buf12: PackedFloat32Array = grp["buf12"]
+			var rows: PackedFloat32Array = grp["rows"]
+			var inst_count := buf12.size() / 12
+			if inst_count <= 0:
+				continue
+			var meta: Dictionary = merged_addon_materials[midx]
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.use_custom_data = true
+			multimesh.mesh = meta["mesh"]
+			multimesh.instance_count = inst_count
+			multimesh.buffer = _pack_ichu_render_buffer(buf12, rows)
+			multimesh.custom_aabb = _ichu_mesh_bounds(multimesh.mesh, buf12, float(meta["mesh_base_y"]))
+			var merged_slot := 100 + midx
+			prepared_slots[merged_slot] = {
+				"multimesh": multimesh,
+				"material": meta["material"],
+				"instance_count": inst_count,
+				"slot": merged_slot,
+			}
+
+		_ichu_cell_counts[cell] = cell_total
+		if not prepared_slots.is_empty():
+			_ichu_prepared[cell] = prepared_slots
+
+	if not collidable_bushes and not _ichu_prepared.is_empty():
+		var pool_size := _estimate_ichu_pool_capacity(_ichu_route_points if not _ichu_route_points.is_empty() else route)
+		for _i in pool_size:
+			_ichu_pool.append(_allocate_pooled_batch())
+		print("RALLY_ICHU_POOL_READY cells=", _ichu_prepared.size(), " pool=", pool_size, " gen=", _ichu_stage_generation)
+
+	set_process(true)
+	if initial_stream_position.is_finite():
+		sync_to_position(initial_stream_position)
+	elif is_instance_valid(vegetation_player):
+		sync_to_position(vegetation_player.global_position)
 
 
 func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
@@ -120,24 +993,58 @@ func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
 	if entries.is_empty():
 		push_error("Stage grass cannot resolve any usable variant mesh")
 		return
+	if vegetation_player != null:
+		_ichu_entries.assign(entries)
 
-	var started_at := Time.get_ticks_msec()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = stage_seed
-	var space := get_world_3d().direct_space_state
 	var cumulative := _cumulative_lengths(route)
 	var total_length := cumulative[cumulative.size() - 1]
 	if total_length <= 0.01:
 		push_warning("Stage grass needs a route with length")
 		return
 
+	_scatter(route, cumulative, stage_seed, collision_mask, entries, false)
+	if vegetation_player != null and not collidable_bushes and infill_density_scale > 0.0:
+		# Keep the original seed and positions, and reserve their surroundings for the second pass.
+		var original_reservations := reserved_points
+		reserved_points = reserved_points.duplicate()
+		for variants: Dictionary in _ichu_cells.values():
+			for buffer: Array[float] in variants.values():
+				for offset in range(0, buffer.size(), 12):
+					reserved_points.append(to_global(Vector3(buffer[offset + 3], buffer[offset + 7], buffer[offset + 11])))
+		var original_density := density_scale
+		var original_floor := density_floor
+		var original_spacing := min_spacing_m
+		var original_clusters := cluster_scatter
+		density_scale = infill_density_scale
+		density_floor = 0.35
+		min_spacing_m = maxf(min_spacing_m, 0.75)
+		cluster_scatter = false
+		_scatter(route, cumulative, hash([stage_seed, "grass_infill"]), collision_mask, entries, true)
+		density_scale = original_density
+		density_floor = original_floor
+		min_spacing_m = original_spacing
+		cluster_scatter = original_clusters
+		reserved_points = original_reservations
+	if vegetation_player != null:
+		if not collidable_bushes and addon_grass_share > 0.0:
+			_mix_addon_grass(entries)
+		_start_vegetation_stream(route)
+
+
+func _scatter(route: Array[Vector3], cumulative: PackedFloat64Array, stage_seed: int,
+		collision_mask: int, entries: Array[Dictionary], infill: bool) -> void:
+	var started_at := Time.get_ticks_msec()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = stage_seed
+	var space := get_world_3d().direct_space_state
+	var total_length := cumulative[cumulative.size() - 1]
 	var budget := maxi(1, roundi(total_length * TUFTS_PER_METRE * density_scale))
 	var attempt_factor := 10.0 if (cluster_scatter or grass_gis.is_valid()) else MAX_ATTEMPT_FACTOR
 	var max_attempts := maxi(budget, roundi(float(budget) * attempt_factor))
 	var bins := _offset_bins()
 	if collidable_bushes:
 		bins = bins.slice(4)
-	if _try_build_with_rust(route, stage_seed, collision_mask, entries, started_at, space, total_length, budget, max_attempts, bins):
+	if _try_build_with_rust(route, stage_seed, collision_mask, entries, started_at, space, budget, max_attempts, bins, infill):
 		return
 	var arc_table := _arc_table(cumulative, total_length)
 	var buckets: Dictionary = {}
@@ -155,7 +1062,7 @@ func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
 	var attempts := 0
 	var spacing_cells := {}
 	var spacing_m := 3.5 if collidable_bushes else min_spacing_m
-	var reservation_radius := 1.25 if collidable_bushes else 0.46
+	var reservation_radius := 1.5 if infill else (1.25 if collidable_bushes else 0.46)
 	var reserved := _reservation_grid(reservation_radius)
 
 	while int(stats["placed"]) < budget and attempts < max_attempts:
@@ -228,10 +1135,10 @@ func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
 			_emit_tuft(rng, entries, buckets, stats, d_pos, d_normal,
 				_sample_base, _sample_sector, density, float(d_habitat["lushness"]), r_frac, parent_group)
 
-	if snow_coverage.is_valid():
+	if snow_coverage.is_valid() and not infill:
 		set_meta("snow_skipped", int(stats["snow_skipped"]))
 		set_meta("snow_placed", int(stats["snow_placed"]))
-	if float(stats["min_height_m"]) < INF:
+	if float(stats["min_height_m"]) < INF and not infill:
 		set_meta("height_stats", {
 			"instance_scale": instance_scale,
 			"min_height_m": float(stats["min_height_m"]),
@@ -244,11 +1151,17 @@ func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
 		})
 	var count := _commit_batches(buckets, entries, collision_mask)
 	var outer_offset := bins[0].x + (bins[-1].y - bins[0].x) * outer_offset_scale
-	print("RALLY_BUSHES_READY" if collidable_bushes else "RALLY_GRASS_READY",
+	print(_scatter_log_label(infill),
 		" instances=", count, " batches=", buckets.size(),
 		" variants=", entries.size(), " budget=", budget, " attempts=", attempts,
 		" clusters=", int(stats["clusters"]), " band_m=", bins[0].x, "-", outer_offset,
 		" build_ms=", Time.get_ticks_msec() - started_at)
+
+
+func _scatter_log_label(infill: bool) -> String:
+	if infill:
+		return "RALLY_GRASS_INFILL_READY"
+	return "RALLY_BUSHES_READY" if collidable_bushes else "RALLY_GRASS_READY"
 
 
 func _resolve_rust_gis() -> Dictionary:
@@ -348,10 +1261,10 @@ func _try_build_with_rust(
 	entries: Array[Dictionary],
 	started_at: int,
 	space: PhysicsDirectSpaceState3D,
-	_total_length: float,
 	budget: int,
 	max_attempts: int,
 	bins: Array[Vector2],
+	infill: bool,
 ) -> bool:
 	if not use_rust_backend or not ClassDB.class_exists(&"RustStageGrassPlanner"):
 		return false
@@ -371,7 +1284,7 @@ func _try_build_with_rust(
 	planner.call("set_route", PackedVector3Array(route), bins_flat, stage_seed, budget, max_attempts)
 
 	var spacing_m := 3.5 if collidable_bushes else min_spacing_m
-	var reservation_radius := 1.25 if collidable_bushes else 0.46
+	var reservation_radius := 1.5 if infill else (1.25 if collidable_bushes else 0.46)
 	var params := PackedFloat32Array([
 		density_floor,
 		instance_scale,
@@ -463,10 +1376,10 @@ func _try_build_with_rust(
 	var total_instances: int = int(st[0])
 	var attempts_done: int = int(st[2])
 	var clusters_done: int = int(st[3])
-	if snow_coverage.is_valid():
+	if snow_coverage.is_valid() and not infill:
 		set_meta("snow_skipped", int(st[4]))
 		set_meta("snow_placed", int(st[5]))
-	if st[7] >= 0.0:
+	if st[7] >= 0.0 and not infill:
 		set_meta("height_stats", {
 			"instance_scale": instance_scale,
 			"min_height_m": float(st[7]),
@@ -480,7 +1393,11 @@ func _try_build_with_rust(
 
 	var keys_flat: PackedInt32Array = planner.call("finalize_buckets") as PackedInt32Array
 	var num_buckets: int = keys_flat.size() / 2
-	if sector_stream == null or sector_paths.is_empty():
+	if vegetation_player != null and not collidable_bushes:
+		for bi in num_buckets:
+			var slot := keys_flat[bi * 2 + 1] % entries.size()
+			_cache_ichu_buffer(slot, planner.call("get_bucket_multimesh_buffer", bi))
+	elif sector_stream == null or sector_paths.is_empty():
 		for bi in num_buckets:
 			var kx: int = keys_flat[bi * 2]
 			var ky: int = keys_flat[bi * 2 + 1]
@@ -513,7 +1430,7 @@ func _try_build_with_rust(
 			)
 
 	var outer_offset := bins[0].x + (bins[-1].y - bins[0].x) * outer_offset_scale
-	print("RALLY_BUSHES_READY" if collidable_bushes else "RALLY_GRASS_READY",
+	print(_scatter_log_label(infill),
 		" instances=", total_instances, " batches=", num_buckets,
 		" variants=", entries.size(), " budget=", budget, " attempts=", attempts_done,
 		" clusters=", clusters_done, " band_m=", bins[0].x, "-", outer_offset,
@@ -546,8 +1463,9 @@ func _create_batch_from_buffer(
 	multimesh.mesh = entry["mesh"]
 	multimesh.instance_count = inst_count
 	multimesh.buffer = buffer
-	if face_camera:
-		multimesh.custom_aabb = billboard_bounds
+	if entry.get("billboard", face_camera):
+		multimesh.custom_aabb = (_ichu_billboard_bounds(multimesh.mesh, buffer)
+			if vegetation_player != null and not collidable_bushes else billboard_bounds)
 	var batch := MultiMeshInstance3D.new()
 	batch.name = ("BushSector%02dVariant%d" if collidable_bushes else "GrassSector%02dVariant%d") % [key.x, key.y]
 	batch.multimesh = multimesh
@@ -946,11 +1864,12 @@ func _make_material(visual: MeshInstance3D) -> Material:
 		outlined.set_shader_parameter("card_center", visual.mesh.get_aabb().get_center())
 		outlined.set_shader_parameter("alpha_cutoff", ALPHA_SCISSOR_THRESHOLD)
 		outlined.set_shader_parameter("face_camera", face_camera)
+		outlined.set_shader_parameter("player_range_enabled", vegetation_player != null)
 		outlined.set_shader_parameter("psx_snap_resolution", ObjectMaterial.DEFAULT_PSX_SNAP_RESOLUTION)
 		outlined.set_shader_parameter("psx_snap_strength", ObjectMaterial.DEFAULT_PSX_SNAP_STRENGTH)
 		outlined.set_shader_parameter("psx_affine_strength", ObjectMaterial.DEFAULT_PSX_AFFINE_STRENGTH)
 		material.next_pass = outlined
-	var psx_mat := ObjectMaterial.from_standard(material)
+	var psx_mat := ObjectMaterial.from_standard(material, ICHU_SHADER if vegetation_player != null else null)
 	if world_tint_strength > 0.0 and psx_mat is ShaderMaterial:
 		var sm := psx_mat as ShaderMaterial
 		sm.set_shader_parameter("world_tint_strength", world_tint_strength)
@@ -1012,6 +1931,19 @@ func _pick_habitat_slot(rng: RandomNumberGenerator, entries: Array[Dictionary],
 
 func _commit_batches(buckets: Dictionary, entries: Array[Dictionary], collision_layer: int) -> int:
 	var count := 0
+	if vegetation_player != null and not collidable_bushes:
+		for key: Vector2i in buckets:
+			var transforms: Array[Transform3D] = buckets[key]
+			var buffer := PackedFloat32Array()
+			for t in transforms:
+				buffer.append_array(PackedFloat32Array([
+					t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x,
+					t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y,
+					t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z,
+				]))
+			_cache_ichu_buffer(key.y % entries.size(), buffer)
+			count += transforms.size()
+		return count
 	if sector_stream == null:
 		for key: Vector2i in buckets:
 			var transforms: Array[Transform3D] = buckets[key]
@@ -1110,6 +2042,23 @@ func _add_bush_colliders(batch: MultiMeshInstance3D, transforms: Array[Transform
 
 
 func _clear() -> void:
+	set_process(false)
+	_ichu_stage_generation += 1
+	_ichu_cells.clear()
+	_ichu_prepared.clear()
+	_ichu_active.clear()
+	_ichu_entries.clear()
+	_ichu_pool.clear()
+	_ichu_pool_root = null
+	_ichu_cell_counts.clear()
+	_ichu_active_instances = 0
+	_ichu_pending_activations.clear()
+	_ichu_pending_unloads.clear()
+	_ichu_corridor_keep.clear()
+	_ichu_last_stream_xz = Vector2.INF
+	_ichu_last_player_xz = Vector2.INF
+	_ichu_route_cursor = 0
+	_perf_frame = {}
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
