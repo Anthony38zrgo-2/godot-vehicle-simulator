@@ -63,6 +63,9 @@ var _grass_gis: Texture2D
 var _grass_gis_pixels: Image
 var _grass_gis_bounds: Vector4
 var _road_distance_mask: ImageTexture
+var _rock_proximity_mask: ImageTexture
+var _rock_proximity_bounds: Vector4 = Vector4.ZERO
+var _painted_tuft_atlas: Texture2D
 var _terrain_materials := {}
 var _ticlio_drainage_material: StandardMaterial3D
 var _procedural_surface_enabled: bool = false
@@ -221,6 +224,119 @@ func build_road_distance_mask(route: Array[Vector3]) -> void:
 			if mat != null:
 				mat.set_shader_parameter("road_distance_mask", _road_distance_mask)
 				mat.set_shader_parameter("road_distance_mask_enabled", true)
+
+
+## Builds an R8 asymmetric rock-proximity mask aligned with the stage's placed rocks
+## so near-grass painted ichu tufts appear only in organic patterns hugging rocks.
+func build_rock_proximity_mask(
+	rock_points: Array[Vector3],
+	rock_sizes: PackedFloat32Array,
+	stage_seed: int = 0
+) -> void:
+	if rock_points.is_empty():
+		return
+	const GRID_W := 1024
+	const GRID_H := 1024
+	const PAD_M := 18.0
+	var min_x := INF
+	var max_x := -INF
+	var min_z := INF
+	var max_z := -INF
+	for pt in rock_points:
+		min_x = minf(min_x, pt.x)
+		max_x = maxf(max_x, pt.x)
+		min_z = minf(min_z, pt.z)
+		max_z = maxf(max_z, pt.z)
+	min_x -= PAD_M
+	min_z -= PAD_M
+	var size_x := maxf((max_x + PAD_M) - min_x, 32.0)
+	var size_z := maxf((max_z + PAD_M) - min_z, 32.0)
+	var dx_m := size_x / float(GRID_W)
+	var dz_m := size_z / float(GRID_H)
+	var bytes := PackedByteArray()
+	bytes.resize(GRID_W * GRID_H)
+	bytes.fill(0)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = stage_seed + 9187
+	for i in range(rock_points.size()):
+		var pt := rock_points[i]
+		var r_size := rock_sizes[i] if i < rock_sizes.size() else 1.2
+		var base_r := clampf(r_size * 1.45 + 2.4, 2.8, 7.2)
+		var ang := rng.randf() * TAU
+		var ca := cos(ang)
+		var sa := sin(ang)
+		var elong := rng.randf_range(1.25, 1.85)
+		var shift := base_r * rng.randf_range(0.28, 0.52)
+		# Primary asymmetric lobe hugging one side of the rock.
+		_splat_rock_lobe(
+			bytes, GRID_W, GRID_H, min_x, min_z, dx_m, dz_m,
+			pt.x + ca * shift, pt.z + sa * shift, base_r, elong, ca, sa
+		)
+		# Secondary smaller off-axis lobe on ~60% of rocks for irregular silhouettes.
+		if rng.randf() < 0.60:
+			var ang2 := ang + rng.randf_range(0.75, 1.95) * (-1.0 if rng.randf() < 0.5 else 1.0)
+			var ca2 := cos(ang2)
+			var sa2 := sin(ang2)
+			var r2 := base_r * rng.randf_range(0.48, 0.72)
+			var shift2 := base_r * rng.randf_range(0.22, 0.45)
+			_splat_rock_lobe(
+				bytes, GRID_W, GRID_H, min_x, min_z, dx_m, dz_m,
+				pt.x + ca2 * shift2, pt.z + sa2 * shift2, r2, rng.randf_range(1.1, 1.6), ca2, sa2
+			)
+
+	var img := Image.create_from_data(GRID_W, GRID_H, false, Image.FORMAT_R8, bytes)
+	_rock_proximity_mask = ImageTexture.create_from_image(img)
+	_rock_proximity_bounds = Vector4(min_x, min_z, size_x, size_z)
+	for mode_key in _terrain_materials:
+		var mk := int(mode_key)
+		if mk == 0 or mk == 1 or mk == 11:
+			var mat := _terrain_materials[mode_key] as ShaderMaterial
+			if mat != null:
+				mat.set_shader_parameter("rock_proximity_mask", _rock_proximity_mask)
+				mat.set_shader_parameter("rock_proximity_bounds", _rock_proximity_bounds)
+				mat.set_shader_parameter("rock_proximity_mask_enabled", true)
+
+
+func _splat_rock_lobe(
+	bytes: PackedByteArray,
+	grid_w: int,
+	grid_h: int,
+	min_x: float,
+	min_z: float,
+	dx_m: float,
+	dz_m: float,
+	cx: float,
+	cz: float,
+	radius_m: float,
+	elong: float,
+	ca: float,
+	sa: float
+) -> void:
+	var max_r := radius_m * elong
+	var gx0 := clampi(int(floor((cx - max_r - min_x) / dx_m)), 0, grid_w - 1)
+	var gx1 := clampi(int(ceil((cx + max_r - min_x) / dx_m)), 0, grid_w - 1)
+	var gz0 := clampi(int(floor((cz - max_r - min_z) / dz_m)), 0, grid_h - 1)
+	var gz1 := clampi(int(ceil((cz + max_r - min_z) / dz_m)), 0, grid_h - 1)
+	var inv_rx := 1.0 / maxf(radius_m * elong, 0.1)
+	var inv_rz := 1.0 / maxf(radius_m / sqrt(elong), 0.1)
+	for gz in range(gz0, gz1 + 1):
+		var wz := min_z + (float(gz) + 0.5) * dz_m
+		var dz := wz - cz
+		var row := gz * grid_w
+		for gx in range(gx0, gx1 + 1):
+			var wx := min_x + (float(gx) + 0.5) * dx_m
+			var dx := wx - cx
+			var lx := (dx * ca + dz * sa) * inv_rx
+			var lz := (-dx * sa + dz * ca) * inv_rz
+			var d2 := lx * lx + lz * lz
+			if d2 >= 1.0:
+				continue
+			var falloff := (1.0 - d2)
+			var val := clampi(roundi(falloff * falloff * 255.0), 0, 255)
+			var idx := row + gx
+			if val > bytes[idx]:
+				bytes[idx] = val
 
 
 func _load_surface_layers(paths: Array[String], size: int = 0) -> Texture2DArray:
@@ -1060,6 +1176,15 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 			material.set_shader_parameter("ichu_rain_saturate", 0.0)
 	if shader_mode < 3:
 		material.set_shader_parameter("terrain_mode", shader_mode)
+	if shader_mode == 0 or shader_mode == 1:
+		var tuft_atlas := _ensure_painted_tuft_atlas()
+		if tuft_atlas != null:
+			material.set_shader_parameter("painted_tuft_atlas", tuft_atlas)
+			material.set_shader_parameter("painted_tufts_enabled", true)
+		if _rock_proximity_mask != null:
+			material.set_shader_parameter("rock_proximity_mask", _rock_proximity_mask)
+			material.set_shader_parameter("rock_proximity_bounds", _rock_proximity_bounds)
+			material.set_shader_parameter("rock_proximity_mask_enabled", true)
 	if shader_mode == 1:
 		material.set_shader_parameter("shoulder_edge_uv_x", 0.0 if is_left_shoulder else 1.0)
 		material.set_shader_parameter("shoulder_is_asphalt_road", _asphalt_material != null)
@@ -1069,6 +1194,22 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 		_sky_refl_refresh = 0.0
 	_terrain_materials[mode] = material
 	return material
+
+
+func _ensure_painted_tuft_atlas() -> Texture2D:
+	if _painted_tuft_atlas != null:
+		return _painted_tuft_atlas
+	var res_path := CDI_TEXTURES + "ichu_tuft_stamps.png"
+	if ResourceLoader.exists(res_path):
+		_painted_tuft_atlas = load(res_path) as Texture2D
+	if _painted_tuft_atlas == null:
+		var abs_path := ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				img.generate_mipmaps()
+				_painted_tuft_atlas = ImageTexture.create_from_image(img)
+	return _painted_tuft_atlas
 
 
 func _apply_ichu_biome_params(material: ShaderMaterial, shader_id: String) -> void:

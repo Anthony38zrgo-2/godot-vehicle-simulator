@@ -122,6 +122,10 @@ void fragment() {
 	if (color.a < alpha_cutoff) {
 		discard;
 	}
+	if (billboard_y) {
+		// Subtle root contact darkening grounds upright billboards into sloped soil.
+		color.rgb *= mix(1.0, 0.74, smoothstep(0.76, 1.0, UV.y));
+	}
 #endif
 #endif
 	if (world_tint_strength > 0.001) {

@@ -103,9 +103,8 @@ func _verify() -> void:
 				billboard_count += buffer.size() / 12
 			elif material.shader == addon_shader and not material.get_shader_parameter("billboard_y"):
 				addon_count += buffer.size() / 12
-	if not _require(first_batch != null and billboard_count > 0
-			and addon_count == roundi((billboard_count + addon_count) * 0.70),
-			"Ichu should use 30% original billboards and 70% addon meshes"):
+	if not _require(first_batch != null and billboard_count > 0 and addon_count == 0,
+			"Ichu should use 100% original billboards (no addon meshes)"):
 		return
 	var prepared_cells: Dictionary = grass.get("_ichu_prepared")
 	var prepared_instances := 0

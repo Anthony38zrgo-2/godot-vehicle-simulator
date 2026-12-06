@@ -347,7 +347,7 @@ func _build_terrain_wetness() -> void:
 
 
 func _build_stage_grass() -> void:
-	for node_name in ["StageGrass", "StageBushes", "StageProps", "TiclioParking", "TiclioRoadSigns", "CdiStageHouses", "CdiStageGuardrails"]:
+	for node_name in ["StageGrass", "StageBushes", "StageProps", "TiclioParking", "TiclioRoadSigns", "CdiStageHouses", "CdiStageGuardrails", "CdiPunaBorders"]:
 		var previous := get_node_or_null(node_name)
 		if previous != null:
 			remove_child(previous)
@@ -411,15 +411,24 @@ func _build_stage_grass() -> void:
 			signs.build(map_course, track_collision.collision_layer, sector_stream, map_id, bool(resolved_stage.reverse_route))
 		grass.ground_group = &"RauraGrassGround"
 		grass.use_standard_variant_profile = true
-		grass.density_scale = 0.45 * 0.35
+		grass.density_scale = 0.45 * 0.35 * 0.5
 		grass.infill_density_scale = grass.density_scale * 0.25
-		grass.addon_grass_share = 0.70
+		grass.addon_grass_share = 0.0
 		grass.density_floor = 0.0
 		grass.instance_scale = 0.575
-		grass.outer_offset_scale = 1.12
-		grass.side_bias_strength = 0.24
+		grass.custom_offsets = [3.4, 3.85, 4.35, 4.95, 5.65, 6.45, 7.4, 8.6, 10.2]
+		grass.custom_variant_weights = [28.0, 28.0, 24.0, 20.0]
+		grass.custom_variant_scales = [
+			Vector2(1.10, 3.60),
+			Vector2(1.10, 3.60),
+			Vector2(0.80, 2.60),
+			Vector2(0.50, 1.65),
+		]
+		grass.outer_offset_scale = 1.0
+		grass.side_bias_strength = 0.42
 		grass.cluster_scatter = true
 		grass.min_spacing_m = 0.34
+		grass.variant_no_repeat_radius_m = 3.8
 		grass.face_camera = true
 		grass.vegetation_player = vehicle
 		grass.initial_stream_position = start_position
@@ -445,6 +454,10 @@ func _build_stage_grass() -> void:
 	add_child(grass)
 	grass.build(map_course.points, hash(map_id), track_collision.collision_layer)
 	if map_id.begins_with("cdi_stage"):
+		var borders := preload("res://scripts/rally/cdi_puna_borders.gd").new()
+		borders.name = "CdiPunaBorders"
+		add_child(borders)
+		borders.build(track_collision, grass, sector_stream, map_course.points)
 		var bushes := preload("res://scripts/rally/rally_stage_grass.gd").new()
 		bushes.name = "StageBushes"
 		bushes.sector_stream = sector_stream
@@ -456,7 +469,7 @@ func _build_stage_grass() -> void:
 		bushes.face_camera = true
 		bushes.instance_scale = 1.32
 		bushes.extra_height_variation_m = 0.05
-		bushes.density_scale = 0.018 * 0.60
+		bushes.density_scale = 0.018 * 0.60 * 0.5
 		bushes.reserved_points = occupied
 		bushes.fog_enabled = false
 		bushes.outline_bush_cards = true

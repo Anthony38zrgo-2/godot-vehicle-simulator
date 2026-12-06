@@ -115,6 +115,8 @@ var collidable_bushes := false
 var cluster_scatter := false
 var min_spacing_m := 0.0
 var variant_group_size := 1
+var custom_offsets: Array[float] = []
+var variant_no_repeat_radius_m := 0.0
 var face_camera := false
 var fog_enabled := true
 var outline_bush_cards := false
@@ -135,6 +137,7 @@ var _ichu_cells: Dictionary = {}
 var _ichu_prepared: Dictionary = {}
 var _ichu_active: Dictionary = {}
 var _ichu_entries: Array[Dictionary] = []
+var _ichu_instance_normals := {} # Vector2i -> Vector3 (temporary during build)
 var _ichu_pool_root: Node3D = null
 var _ichu_pool: Array[MultiMeshInstance3D] = []
 var _ichu_stage_generation: int = 0
@@ -808,19 +811,21 @@ static func _shader_simplex_noise2(px: float, py: float) -> float:
 	return clampf(n * 70.0 * 0.5 + 0.5, 0.0, 1.0)
 
 
-func _compute_world_tint(world_xz: Vector2) -> Vector3:
+func _compute_world_tint(world_pos: Vector3, normal: Vector3 = Vector3.UP) -> Vector3:
 	if world_tint_strength <= 0.001:
 		return Vector3.ONE
 	# Match Godot's `: source_color` sRGB -> linear uniform conversion in Vulkan Mobile.
-	var golden_lin := Color(1.06, 1.01, 0.90).srgb_to_linear()
-	var olive_lin := Color(0.84, 0.92, 0.78).srgb_to_linear()
-	var scorched_lin := Color(0.95, 0.84, 0.76).srgb_to_linear()
+	var golden_lin := Color(1.07, 1.01, 0.87).srgb_to_linear()
+	var pale_lin := Color(1.04, 1.00, 0.91).srgb_to_linear()
+	var olive_lin := Color(0.80, 0.91, 0.73).srgb_to_linear()
+	var scorched_lin := Color(0.94, 0.82, 0.72).srgb_to_linear()
 	var golden := Vector3(golden_lin.r, golden_lin.g, golden_lin.b)
+	var pale := Vector3(pale_lin.r, pale_lin.g, pale_lin.b)
 	var olive := Vector3(olive_lin.r, olive_lin.g, olive_lin.b)
 	var scorched := Vector3(scorched_lin.r, scorched_lin.g, scorched_lin.b)
 
-	var px := world_xz.x + world_tint_seed.x
-	var pz := world_xz.y + world_tint_seed.y
+	var px := world_pos.x + world_tint_seed.x
+	var pz := world_pos.z + world_tint_seed.y
 	# GLSL column-major mat2: ROT1 = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80))
 	var r1px := 0.80 * px + 0.60 * pz
 	var r1pz := -0.60 * px + 0.80 * pz
@@ -838,9 +843,38 @@ func _compute_world_tint(world_xz: Vector2) -> Vector3:
 	var meso_n := _shader_simplex_noise2(r2pwx * 0.026 + 91.7, r2pwz * 0.026 + 37.3) * 0.60 \
 		+ _shader_simplex_noise2(r1pwx * 0.058 + 14.8, r1pwz * 0.058 + 57.6) * 0.40
 	var tuft_n := _shader_simplex_noise2(px * 0.42 + 5.1, pz * 0.42 + 83.2)
-	var patch_tint := golden.lerp(olive, smoothstep(0.30, 0.82, macro_n) * 0.72)
-	patch_tint = patch_tint.lerp(scorched, smoothstep(0.32, 0.84, meso_n) * 0.55)
-	patch_tint *= lerpf(0.88, 1.10, tuft_n)
+
+	# Synchronize with underlying terrain GIS weights, slope flatness, and altitude.
+	var gis_r := 0.0
+	var gis_g := 0.0
+	var gis_b := 0.0
+	if grass_gis.is_valid():
+		var gis: Color = grass_gis.call(world_pos)
+		gis_r = clampf(gis.r, 0.0, 1.0)
+		gis_g = clampf(gis.g, 0.0, 1.0)
+		gis_b = clampf(gis.b, 0.0, 1.0)
+	var flatness := smoothstep(0.76, 0.98, absf(normal.y))
+	var alt_dry := smoothstep(60.0, 280.0, world_pos.y)
+
+	var pale_w := clampf(gis_r * 0.48 + alt_dry * 0.32, 0.0, 0.65)
+	var olive_w := clampf(
+		smoothstep(0.30, 0.82, macro_n) * (0.38 + 0.34 * flatness)
+		+ gis_g * 0.55
+		- alt_dry * 0.22,
+		0.0,
+		0.85
+	)
+	var scorched_w := clampf(
+		smoothstep(0.32, 0.84, meso_n) * 0.40
+		+ (1.0 - flatness) * 0.22
+		+ gis_b * 0.42,
+		0.0,
+		0.72
+	)
+	var patch_tint := golden.lerp(pale, pale_w)
+	patch_tint = patch_tint.lerp(olive, olive_w)
+	patch_tint = patch_tint.lerp(scorched, scorched_w)
+	patch_tint *= lerpf(0.90, 1.09, tuft_n)
 	return Vector3.ONE.lerp(patch_tint, world_tint_strength)
 
 
@@ -855,7 +889,9 @@ func _pack_ichu_render_buffer(source_12: PackedFloat32Array, palette_rows: Packe
 		for c in 12:
 			out[d + c] = source_12[s + c]
 		var world := to_global(Vector3(source_12[s + 3], source_12[s + 7], source_12[s + 11]))
-		var tint := _compute_world_tint(Vector2(world.x, world.z))
+		var nkey := Vector2i(roundi(world.x * 10.0), roundi(world.z * 10.0))
+		var nrm: Vector3 = _ichu_instance_normals.get(nkey, Vector3.UP)
+		var tint := _compute_world_tint(world, nrm)
 		out[d + 12] = tint.x
 		out[d + 13] = tint.y
 		out[d + 14] = tint.z
@@ -1027,9 +1063,187 @@ func build(route: Array[Vector3], stage_seed: int, collision_mask: int) -> void:
 		cluster_scatter = original_clusters
 		reserved_points = original_reservations
 	if vegetation_player != null:
+		if not collidable_bushes and variant_no_repeat_radius_m > 0.0:
+			_decluster_nearby_variants(variant_no_repeat_radius_m, stage_seed)
+		if not collidable_bushes:
+			_anchor_billboards_to_slopes(get_world_3d().direct_space_state, collision_mask)
 		if not collidable_bushes and addon_grass_share > 0.0:
 			_mix_addon_grass(entries)
 		_start_vegetation_stream(route)
+		_ichu_instance_normals.clear()
+
+
+## Sinks each upright billboard into sloped/banked surfaces proportionally to its
+## horizontal half-width and local terrain slope so downhill corners never float,
+## and caches surface normals for GIS/slope-synchronized world tinting.
+func _anchor_billboards_to_slopes(space: PhysicsDirectSpaceState3D, collision_mask: int) -> void:
+	_ichu_instance_normals.clear()
+	var base_count := _ichu_entries.size()
+	if space == null or base_count == 0 or _ichu_cells.is_empty():
+		return
+	var query := PhysicsRayQueryParameters3D.new()
+	query.collision_mask = collision_mask
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	for variants: Dictionary in _ichu_cells.values():
+		for slot: int in variants:
+			var base_idx := slot % base_count
+			var entry: Dictionary = _ichu_entries[base_idx]
+			if not bool(entry.get("billboard", face_camera)):
+				continue
+			var mesh_half_w := float(entry.get("mesh_half_width", 0.35))
+			var buf: Array = variants[slot]
+			for o in range(0, buf.size(), 12):
+				var local_pos := Vector3(float(buf[o + 3]), float(buf[o + 7]), float(buf[o + 11]))
+				var world_pos := to_global(local_pos)
+				query.from = world_pos + Vector3.UP * 1.6
+				query.to = world_pos - Vector3.UP * 2.4
+				var hit := space.intersect_ray(query)
+				if hit.is_empty():
+					continue
+				var hit_pos: Vector3 = hit["position"]
+				var hit_normal: Vector3 = (hit["normal"] as Vector3).normalized()
+				var ny := clampf(absf(hit_normal.y), 0.55, 1.0)
+				var tan_slope := sqrt(maxf(0.0, 1.0 - ny * ny)) / ny
+				var m0 := float(buf[o + 0])
+				var m4 := float(buf[o + 4])
+				var m8 := float(buf[o + 8])
+				var scale_xz := sqrt(m0 * m0 + m4 * m4 + m8 * m8)
+				var slope_sink := clampf(mesh_half_w * scale_xz * tan_slope * 0.90, 0.0, 0.36)
+				var anchored_local := to_local(hit_pos - Vector3.UP * (TERRAIN_CLEARANCE + slope_sink))
+				buf[o + 3] = anchored_local.x
+				buf[o + 7] = anchored_local.y
+				buf[o + 11] = anchored_local.z
+				var nkey := Vector2i(roundi(hit_pos.x * 10.0), roundi(hit_pos.z * 10.0))
+				_ichu_instance_normals[nkey] = hit_normal
+
+
+## Reassigns nearby identical billboard variants using a 2D spatial hash so two
+## identical grass billboards do not repeat within radius_m, while preserving
+## each instance's world height via source mesh_height ratio.
+func _decluster_nearby_variants(radius_m: float, stage_seed: int) -> void:
+	var base_count := _ichu_entries.size()
+	if base_count < 2 or _ichu_cells.is_empty():
+		return
+	var bb_indices: Array[int] = []
+	for k in base_count:
+		if bool(_ichu_entries[k].get("billboard", face_camera)):
+			bb_indices.append(k)
+	if bb_indices.size() < 2:
+		return
+
+	var items: Array[Dictionary] = []
+	for cell: Vector2i in _ichu_cells:
+		var variants: Dictionary = _ichu_cells[cell]
+		for slot: int in variants:
+			var buf: Array = variants[slot]
+			var is_snowy := slot >= base_count
+			var base_idx := slot % base_count
+			var is_bb := bool(_ichu_entries[base_idx].get("billboard", face_camera))
+			for o in range(0, buf.size(), 12):
+				var m12 := PackedFloat32Array()
+				m12.resize(12)
+				for c in 12:
+					m12[c] = float(buf[o + c])
+				items.append({
+					"cell": cell,
+					"slot": slot,
+					"snowy": is_snowy,
+					"bb": is_bb,
+					"x": m12[3],
+					"z": m12[11],
+					"m12": m12,
+				})
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = stage_seed + 4099
+	var r2 := radius_m * radius_m
+	var inv_r := 1.0 / maxf(radius_m, 0.1)
+	var grid := {} # Vector2i -> Array[Vector3(x, z, slot)]
+	var new_cells := {}
+
+	for item in items:
+		var cell: Vector2i = item["cell"]
+		var old_slot: int = item["slot"]
+		var chosen_slot := old_slot
+		var m12: PackedFloat32Array = item["m12"]
+		if bool(item["bb"]):
+			var x: float = item["x"]
+			var z: float = item["z"]
+			var gx := int(floor(x * inv_r))
+			var gz := int(floor(z * inv_r))
+			var is_snowy: bool = item["snowy"]
+			var slot_off := base_count if is_snowy else 0
+			var min_d2 := {}
+			for k in bb_indices:
+				min_d2[k + slot_off] = INF
+			for nx in range(gx - 1, gx + 2):
+				for nz in range(gz - 1, gz + 2):
+					var bucket: Array = grid.get(Vector2i(nx, nz), [])
+					for other: Vector3 in bucket:
+						var o_slot := int(other.z)
+						if not min_d2.has(o_slot):
+							continue
+						var dx := x - other.x
+						var dz := z - other.y
+						var d2 := dx * dx + dz * dz
+						if d2 < r2 and d2 < float(min_d2[o_slot]):
+							min_d2[o_slot] = d2
+			if float(min_d2.get(old_slot, INF)) < r2:
+				var free_slots: Array[int] = []
+				var best_slot := old_slot
+				var best_d2 := -1.0
+				for k in bb_indices:
+					var cand := k + slot_off
+					var d2 := float(min_d2[cand])
+					if d2 == INF:
+						free_slots.append(cand)
+					elif d2 > best_d2:
+						best_d2 = d2
+						best_slot = cand
+				if not free_slots.is_empty():
+					chosen_slot = free_slots[rng.randi_range(0, free_slots.size() - 1)]
+				else:
+					chosen_slot = best_slot
+			if chosen_slot != old_slot:
+				var old_h := maxf(float(_ichu_entries[old_slot % base_count]["mesh_height"]), 0.01)
+				var new_h := maxf(float(_ichu_entries[chosen_slot % base_count]["mesh_height"]), 0.01)
+				var ratio := old_h / new_h
+				m12[0] *= ratio
+				m12[1] *= ratio
+				m12[2] *= ratio
+				m12[4] *= ratio
+				m12[5] *= ratio
+				m12[6] *= ratio
+				m12[8] *= ratio
+				m12[9] *= ratio
+				m12[10] *= ratio
+			# Slight downward-biased size jitter to break bell-curve uniformity.
+			var jitter_s := lerpf(0.82, 1.05, rng.randf() * rng.randf())
+			m12[0] *= jitter_s
+			m12[1] *= jitter_s
+			m12[2] *= jitter_s
+			m12[4] *= jitter_s
+			m12[5] *= jitter_s
+			m12[6] *= jitter_s
+			m12[8] *= jitter_s
+			m12[9] *= jitter_s
+			m12[10] *= jitter_s
+			var gkey := Vector2i(gx, gz)
+			if not grid.has(gkey):
+				grid[gkey] = []
+			(grid[gkey] as Array).append(Vector3(x, z, float(chosen_slot)))
+
+		if not new_cells.has(cell):
+			new_cells[cell] = {}
+		var c_vars: Dictionary = new_cells[cell]
+		if not c_vars.has(chosen_slot):
+			c_vars[chosen_slot] = [] as Array[float]
+		var dst: Array[float] = c_vars[chosen_slot]
+		for c in 12:
+			dst.append(m12[c])
+
+	_ichu_cells = new_cells
 
 
 func _scatter(route: Array[Vector3], cumulative: PackedFloat64Array, stage_seed: int,
@@ -1546,11 +1760,12 @@ func _cumulative_lengths(route: Array[Vector3]) -> PackedFloat64Array:
 ## neighbours becomes one bin, so the sampling density still falls off with
 ## distance exactly like the original hand-placed rings did.
 func _offset_bins() -> Array[Vector2]:
+	var src := OFFSETS if custom_offsets.is_empty() else custom_offsets
 	var bins: Array[Vector2] = []
-	var count := OFFSETS.size()
+	var count := src.size()
 	for k in count:
-		var low: float = OFFSETS[0] if k == 0 else (OFFSETS[k - 1] + OFFSETS[k]) * 0.5
-		var high: float = OFFSETS[count - 1] if k == count - 1 else (OFFSETS[k] + OFFSETS[k + 1]) * 0.5
+		var low: float = src[0] if k == 0 else (src[k - 1] + src[k]) * 0.5
+		var high: float = src[count - 1] if k == count - 1 else (src[k] + src[k + 1]) * 0.5
 		bins.append(Vector2(low, high))
 	return bins
 
@@ -1790,7 +2005,9 @@ func _load_variant_entries() -> Array[Dictionary]:
 			scale_range = custom_variant_scales[index]
 		if aged_only and custom_variants.is_empty():
 			scale_range = Vector2(1.5, 2.6)
-		var mesh_height := visual.mesh.get_aabb().size.y
+		var mesh_aabb := visual.mesh.get_aabb()
+		var mesh_height := mesh_aabb.size.y
+		var mesh_half_width := maxf(mesh_aabb.size.x, mesh_aabb.size.z) * 0.5
 		if extra_height_variation_m > 0.0:
 			var height := mesh_height * instance_scale
 			if height > 0.0:
@@ -1800,6 +2017,7 @@ func _load_variant_entries() -> Array[Dictionary]:
 			"variant": index,
 			"mesh": visual.mesh,
 			"mesh_height": mesh_height,
+			"mesh_half_width": mesh_half_width,
 			"material": _make_material(visual),
 			"scale": scale_range,
 			"weight": weight,

@@ -9,6 +9,7 @@ render_mode fog_disabled;
 #include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
 #include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
+#include "res://shaders/lib/surface/near_painted_tufts.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/surface/procedural_road_film.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
@@ -74,6 +75,7 @@ void fragment() {
 	float tuft_bite = 0.5;
 	float outer_safe = 1.0;
 	float cover_luma_ref = 0.38;
+	float grass_surface_mask = 0.0;
 
 	if (terrain_mode == 2) {
 		float edge = min(UV.x, 1.0 - UV.x);
@@ -122,13 +124,23 @@ void fragment() {
 			float edge_delta = side - verge_reach + (tuft_bite - 0.5) * 0.15 * inner_pin + height_bias * inner_pin;
 			float grass = smoothstep(-0.085, 0.085, edge_delta) * inner_pin;
 			grass = max(grass, smoothstep(0.86, 0.97, side));
+			grass_surface_mask = grass;
 			ALBEDO = mix(verge_base, cover, grass);
 		} else {
+			grass_surface_mask = 1.0;
 			ALBEDO = cover;
 		}
 	}
 
 	ALBEDO *= terrain_macro_tone(p_tex.xz);
+	if (terrain_mode != 2 && painted_tufts_enabled && grass_surface_mask > 0.01) {
+		float cam_dist_m = length(VERTEX);
+		if (cam_dist_m < painted_tuft_fade_m.y) {
+			vec4 gis_near = grass_coverage(p_tex);
+			vec3 gis_w = mix(vec3(smoothstep(0.24, 0.72, patch), 0.06, 0.18), gis_near.rgb, gis_near.a);
+			ALBEDO = apply_near_painted_tufts(ALBEDO, p_tex, n, grass_surface_mask, cam_dist_m, grass_gis_bounds, gis_w);
+		}
+	}
 	float road_roughness = 0.95;
 	float road_specular = 0.0;
 	vec3 road_emission = vec3(0.0);

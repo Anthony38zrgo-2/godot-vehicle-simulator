@@ -16,14 +16,14 @@ const FINISH_SPECTATORS := 5
 const HERD_COUNT := 9
 const ANIMALS_PER_HERD := 5
 const TALUS_STONE_PROFILE := {
-	"offset": Vector2(5.0, 17.0), "size": Vector2(0.80, 1.85), "wide_clearance": true, "talus": true,
+	"offset": Vector2(4.8, 13.0), "size": Vector2(0.80, 1.85), "wide_clearance": true, "talus": true,
 }
 const STONE_PROFILES := [
 	{"offset": Vector2(4.15, 6.80), "size": Vector2(0.55, 0.90), "wide_clearance": false},
 	{"offset": Vector2(4.50, 8.50), "size": Vector2(0.65, 1.05), "wide_clearance": false},
 	{"offset": Vector2(5.00, 10.0), "size": Vector2(0.85, 1.45), "wide_clearance": true},
 	{"offset": Vector2(5.45, 10.0), "size": Vector2(1.16, 2.12), "wide_clearance": true},
-	{"offset": Vector2(11.0, 32.0), "size": Vector2(1.22, 2.75), "wide_clearance": true},
+	{"offset": Vector2(8.50, 16.5), "size": Vector2(1.22, 2.75), "wide_clearance": true},
 ]
 
 var _route: RallyStageProgress
@@ -78,7 +78,12 @@ func build(route: RallyStageProgress, stage_seed: int, collision_mask: int) -> v
 	var extra_large := _scatter_extra_large_rocks(length, extra_large_target)
 	var stone_groups := {}
 	var stone_index := 0
+	var rock_points: Array[Vector3] = []
+	var rock_sizes := PackedFloat32Array()
 	for placement in _placements:
+		if placement.kind == STONE:
+			rock_points.append(placement.point)
+			rock_sizes.append(float(placement.size))
 		if placement.kind == STONE and combine_sector_rocks:
 			placement["stone_index"] = stone_index
 			stone_index += 1
@@ -111,6 +116,8 @@ func build(route: RallyStageProgress, stage_seed: int, collision_mask: int) -> v
 			sector_stream.register_content(sec_path, factory)
 		else:
 			factory.call(self)
+	if sector_stream != null and not rock_points.is_empty():
+		sector_stream.build_rock_proximity_mask(rock_points, rock_sizes, stage_seed)
 	set_meta("counts", {"people": people, "animals": animals, "rocks": rocks + extra_large,
 		"base_rocks": rocks, "base_large_rocks": large_rocks_before, "extra_large_rocks": extra_large})
 	print("CDI_PROPS_READY people=", people, " animals=", animals, " rocks=", rocks + extra_large,
@@ -237,7 +244,8 @@ func _place_rock(variant: Dictionary, profile: Dictionary, zone: Vector2) -> boo
 	for attempt in range(80 if talus else 220):
 		var station := _rng.randf_range(zone.x, zone.y)
 		var side := -1.0 if _rng.randf() < 0.5 else 1.0
-		var distance := _rng.randf_range(profile.offset.x, profile.offset.y)
+		var t_dist := pow(_rng.randf(), 1.45)
+		var distance := lerpf(profile.offset.x, profile.offset.y, t_dist)
 		var size := _rng.randf_range(profile.size.x, profile.size.y)
 		var hit := _ground(STONE, station, side * distance, size if profile.wide_clearance else 0.0, talus)
 		if hit.is_empty():
