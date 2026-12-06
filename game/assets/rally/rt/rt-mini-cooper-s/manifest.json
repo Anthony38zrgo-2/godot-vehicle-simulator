@@ -20,14 +20,18 @@
     "blender_sha256": "e27fbfea8564aa645d4463cb0949695fd85562b9de6df9561b06859a1074adf7",
     "converter_sha256": "997cac15a6f662161a611c8dc439171fdac04b288c829356c8d54593255de818",
     "runtime_visuals": {
-      "fbx": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Cars\\Mini Cooper.fbx",
-      "texture": "mini_cooper_S_alta.png",
-      "finish": "stylized_shadow_dither_psx_v1",
-      "fit": "Exterior fitted to existing runtime chassis bounds with piecewise-linear longitudinal axle alignment and hub height preserved; wheel meshes match original manifest radius and width.",
+      "model": "Lasley 67",
+      "archive": "lasley-67-low-poly-model.zip",
+      "source_file": "source/lasley67.fbx",
+      "fbx_sha256": "4e1e7cae3caab21326093b30571e6f4e72a0db54febbff426a11f899949c4199",
+      "generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\export_exterior.py",
+      "texture_generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\prepare_textures.py",
+      "wheel_generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\fit_wheels.py",
+      "installer": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\install_runtime.py",
+      "finish": "Mini Cooper PSX paint and glazing, permanent ivory-white roof",
+      "wheel_fit": "Previous game GLBs with fitted vertices and normals. Embedded textures and UVs retained.",
       "cockpit_enabled": false,
-      "visual_damage_enabled": false,
-      "atlas": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\revision_livery\\variantes_psx\\mini_rojo_brillante.png",
-      "livery_edit": "Removed hood graphics, door race numbers and rear GB oval"
+      "visual_damage_enabled": false
     },
     "texture_finish": "rgb888_4x4_texel_dither_ao"
   },
@@ -39,83 +43,87 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "349238e51adab77b19434863808b9ea140732b6aa1d6de215e2ee503e0bf9b80",
-    "size_bytes": 307116,
+    "sha256": "c6d6bd0c4be7e5148fd75bda56ae14ebe3a7f6027ea445b023cb318311dc6366",
+    "size_bytes": 1348820,
     "exported_nodes": [
       "MiniCooperExterior"
-    ],
-    "mirror_source": "rt-saab-96-v4 / Saab96_Retrovisores_Plateados"
+    ]
   },
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "d68de9a5c27e746312388dba0da028056335f6c429f9abae5082490ed8686ebb",
-      "size_bytes": 115184
+      "sha256": "04e8f33a079551fa0d6a594f89fe115224e0dde2760a27c7681edf3ec63da435",
+      "size_bytes": 115180,
+      "source_glb_sha256": "d68de9a5c27e746312388dba0da028056335f6c429f9abae5082490ed8686ebb"
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "647616776ec1a36228aad25464edc5afd5e0b9b2a6286a3ecc41c29a95e8db40",
-      "size_bytes": 115184
+      "sha256": "fb3d68eca0bb0c35bee3bd85b5d4082655fb43512edd01982db6b286c994be3b",
+      "size_bytes": 115180,
+      "source_glb_sha256": "647616776ec1a36228aad25464edc5afd5e0b9b2a6286a3ecc41c29a95e8db40"
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "b0fe07f54396e5e466c238504d7a97d9358a1b41c79111e04ecf07c84ec1272f",
-      "size_bytes": 115240
+      "sha256": "4222d5c8d38312fe7047e74bf4c608bf6ec7cda2560513f6b0819911eb4af208",
+      "size_bytes": 115180,
+      "source_glb_sha256": "b0fe07f54396e5e466c238504d7a97d9358a1b41c79111e04ecf07c84ec1272f"
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "588638ff78f464c5108b45c14ce78313e33aa0f80c4ad0946e1f0d709497c734",
-      "size_bytes": 115240
+      "sha256": "8ceb6817bcbc7c3f752a59705b62bf355a0e50ab60e88bf2ff31c64a41581305",
+      "size_bytes": 115180,
+      "source_glb_sha256": "588638ff78f464c5108b45c14ce78313e33aa0f80c4ad0946e1f0d709497c734"
     }
   },
   "wheel_pivots": {
     "front_left": {
       "center_metres": {
-        "x": -0.6165,
-        "y": 0.24999991059303284,
-        "z": -0.9805
+        "x": -0.618993,
+        "y": 0.235889,
+        "z": -1.010037
       },
-      "radius_metres": 0.2499999925494194,
-      "width_metres": 0.1499999761581421
+      "radius_metres": 0.235889,
+      "width_metres": 0.183973
     },
     "front_right": {
       "center_metres": {
-        "x": 0.6165,
-        "y": 0.24999994039535522,
-        "z": -0.9805
+        "x": 0.618993,
+        "y": 0.235889,
+        "z": -1.010036
       },
-      "radius_metres": 0.2500000074505806,
-      "width_metres": 0.14999991655349731
+      "radius_metres": 0.235889,
+      "width_metres": 0.183973
     },
     "rear_left": {
       "center_metres": {
-        "x": -0.601,
-        "y": 0.2500000596046448,
-        "z": 1.0555
+        "x": -0.618993,
+        "y": 0.235889,
+        "z": 1.010036
       },
-      "radius_metres": 0.2499999850988388,
-      "width_metres": 0.1499999761581421
+      "radius_metres": 0.235889,
+      "width_metres": 0.183973
     },
     "rear_right": {
       "center_metres": {
-        "x": 0.601,
-        "y": 0.2500000596046448,
-        "z": 1.0555
+        "x": 0.618993,
+        "y": 0.235889,
+        "z": 1.010037
       },
-      "radius_metres": 0.2499999850988388,
-      "width_metres": 0.14999991655349731
+      "radius_metres": 0.235889,
+      "width_metres": 0.183973
     }
   },
   "geometry": {
-    "wheelbase": 2.036,
-    "front_axle_z": -0.9805,
-    "rear_axle_z": 1.0555,
-    "front_track": 1.233,
-    "rear_track": 1.202
+    "wheelbase": 2.020073,
+    "front_axle_z": -1.010037,
+    "rear_axle_z": 1.010036,
+    "front_track": 1.237986,
+    "rear_track": 1.237986
   },
   "collision": {
     "path": "collision.json",
-    "sha256": "ab0a03175bb71d012cbb192b98514b099033dbdac971e86f6affc7fef844c1e3"
+    "sha256": "c03318f3c6b61c0e1fdd1f88f25e4671a20914572112dac3f65f92cd7f2413d9",
+    "size_bytes": 2038
   },
   "visual_damage": {
     "files": {
@@ -135,27 +143,40 @@
   },
   "bounds_world_metres": {
     "min_godot": [
-      -0.7621834874153137,
-      0.05503467097878456,
-      -1.4950000047683716
+      -0.736812,
+      0.132196,
+      -1.535161
     ],
     "max_godot": [
-      0.7239999771118164,
-      1.2820346355438232,
-      1.5910335779190063
+      0.736796,
+      1.323548,
+      1.589585
     ]
   },
   "measurement": {
-    "geometry_policy": "historical_cooper_s_4_5_in_rims",
+    "geometry_policy": "lasley67_native_fbx",
     "uniform_scale": 1.0,
-    "native_wheelbase_m": 2.0250001549720764
+    "method": "FBX world-space mesh vertices, aligned to wheel contact plane and axle midpoint",
+    "native_wheelbase_m": 2.020073
   },
   "capabilities": {
     "cockpit": false,
     "native_arm_poses": 0,
     "seats": 0,
-    "recovered_components": 9,
+    "recovered_components": 0,
     "damage_variants": 0
   },
-  "warnings": []
+  "warnings": [],
+  "livery_textures": {
+    "rt-mini-cooper-s_livery_data.png": {
+      "path": "../../liveries/rt-mini-cooper-s_livery_data.png",
+      "sha256": "78f6079f9fbf5f4e73b658af7972af2c08971ebc2f44ec25fe06c59723065ceb",
+      "size_bytes": 2259
+    },
+    "rt-mini-cooper-s_glass_reflection.png": {
+      "path": "../../liveries/rt-mini-cooper-s_glass_reflection.png",
+      "sha256": "b5a53166631544608d6f2fd4f62469c44bf46dc9be147a6162cfb5306e2c9b47",
+      "size_bytes": 2048
+    }
+  }
 }

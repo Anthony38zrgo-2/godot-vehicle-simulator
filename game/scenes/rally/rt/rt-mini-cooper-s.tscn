@@ -38,8 +38,9 @@ banded_paint_materials = PackedStringArray("MiniCooperExterior_Mat")
 banded_paint_mask = ExtResource("paint_mask")
 banded_paint_height_range = Vector2(0.27, 0.87)
 banded_paint_end_drop = Vector2(0.035, 0.025)
-glass_reflection_material = "MiniCooperExterior_Mat"
+glass_reflection_material = "MiniCooper_Cristales"
 glass_reflection_mask = ExtResource("glass_mask")
+glass_full_surface = true
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("vfx")

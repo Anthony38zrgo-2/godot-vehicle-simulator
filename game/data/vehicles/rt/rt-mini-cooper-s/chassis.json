@@ -12,11 +12,11 @@
     "target_cg_z_m": 0.44
   },
   "geometry": {
-    "wheelbase": 2.036,
-    "front_axle_z": -0.9805,
-    "rear_axle_z": 1.0555,
-    "front_track": 1.233,
-    "rear_track": 1.202
+    "wheelbase": 2.020073,
+    "front_axle_z": -1.010037,
+    "rear_axle_z": 1.010036,
+    "front_track": 1.237986,
+    "rear_track": 1.237986
   },
   "physical_mass_inventory": {
     "schema_version": 2,
@@ -329,24 +329,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.29377,
+                0.261543,
                 0,
                 0
               ],
               [
                 0,
-                0.16282,
+                0.154743,
                 0
               ],
               [
                 0,
                 0,
-                0.16282
+                0.154743
               ]
             ]
           },
           "provenance": {
-            "source": "Rim and tire mass with radius-of-gyration estimates; installed scale and tire mass are not measured",
+            "source": "Existing wheel mass. Inertia scaled to the Lasley 67 FBX tire dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -372,24 +372,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.29377,
+                0.261543,
                 0,
                 0
               ],
               [
                 0,
-                0.16282,
+                0.154743,
                 0
               ],
               [
                 0,
                 0,
-                0.16282
+                0.154743
               ]
             ]
           },
           "provenance": {
-            "source": "Rim and tire mass with radius-of-gyration estimates; installed scale and tire mass are not measured",
+            "source": "Existing wheel mass. Inertia scaled to the Lasley 67 FBX tire dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -415,24 +415,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.29377,
+                0.261543,
                 0,
                 0
               ],
               [
                 0,
-                0.16282,
+                0.154743,
                 0
               ],
               [
                 0,
                 0,
-                0.16282
+                0.154743
               ]
             ]
           },
           "provenance": {
-            "source": "Rim and tire mass with radius-of-gyration estimates; installed scale and tire mass are not measured",
+            "source": "Existing wheel mass. Inertia scaled to the Lasley 67 FBX tire dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -458,24 +458,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.29377,
+                0.261543,
                 0,
                 0
               ],
               [
                 0,
-                0.16282,
+                0.154743,
                 0
               ],
               [
                 0,
                 0,
-                0.16282
+                0.154743
               ]
             ]
           },
           "provenance": {
-            "source": "Rim and tire mass with radius-of-gyration estimates; installed scale and tire mass are not measured",
+            "source": "Existing wheel mass. Inertia scaled to the Lasley 67 FBX tire dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"

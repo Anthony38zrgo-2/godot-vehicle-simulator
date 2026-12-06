@@ -155,7 +155,7 @@
   "profile_json_sha256": {
     "aerodynamics.json": "a2c8b476064ac986d1b9dfce26e596752c1956c0fcdd490645603b66c0dbadd9",
     "brakes.json": "0ee6e2291f8c515f70d809414a944c648ca8284d548b9f1d9ea9639d4515bf7b",
-    "chassis.json": "d41619a2ad1666d111097592ea94799bf4965630a08310b77c5b0283f1bfe7e2",
+    "chassis.json": "b38af2633bc34070af360f7a8b976ba1a6edf8f07330d6c3f50d3bd328df2591",
     "coupled_world.json": "5eba1457fa8d9d19522eec9a3af879c35fddadba802311a47cc9e04ffe0940b6",
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",
     "driving_assistance.json": "a4bb646be31d17d11207e4a0286896753ae802776abf4a7da08e424d35118835",
@@ -164,19 +164,37 @@
     "steering.json": "a7b98c70c72e7489b8289dea0db3c0d3370cad9739f49f06642373ac096f5566",
     "suspension.json": "39df8df0ca195c75bab299a33af220dea07a224aa9ca66db7b464b81dfb87df6",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",
-    "tires.json": "8fee120614c0a82fc59e8d12a54d78a8e194653f1c6cbbb62d5272c1c58d652b",
+    "tires.json": "d123f5efa42884f7601adeea372ad7f5332d4377d820903896225341747c0cb3",
     "underfloor_contact.json": "1da3d6709505e6e8a08661e86dab59f3f3b3fa0823d40e5744679fd84dc3c3d2",
     "vehicle.json": "a24f1b96c0d9b93c9ad12ae57866e5c65659bd159b37f31f21448c571d7d94a5"
   },
   "suspension_calibration": {
     "provenance": "Estimated balanced garage baseline",
-    "front_ride_frequency_hz": 1.80,
-    "rear_ride_frequency_hz": 1.90,
+    "front_ride_frequency_hz": 1.8,
+    "rear_ride_frequency_hz": 1.9,
     "wheel_bump_m": 0.145,
     "wheel_droop_m": 0.115
   },
   "mass_calibration": {
     "location": "chassis.json:physical_mass_inventory.calibration",
     "reference": "https://historicdb.fia.com/sites/default/files/car_attachment/1601034601/homologation_form_number_1300_group_t.pdf"
+  },
+  "runtime_visuals": {
+    "model": "Lasley 67",
+    "archive": "lasley-67-low-poly-model.zip",
+    "source_file": "source/lasley67.fbx",
+    "fbx_sha256": "4e1e7cae3caab21326093b30571e6f4e72a0db54febbff426a11f899949c4199",
+    "generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\export_exterior.py",
+    "texture_generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\prepare_textures.py",
+    "wheel_generator": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\fit_wheels.py",
+    "installer": "D:\\RallyManiacAssets\\cdi_stylized\\rt-mini-cooper-s\\lasley67\\install_runtime.py",
+    "finish": "Mini Cooper PSX paint and glazing, permanent ivory-white roof",
+    "wheel_fit": "Previous game GLBs with fitted vertices and normals. Embedded textures and UVs retained.",
+    "cockpit_enabled": false,
+    "visual_damage_enabled": false
+  },
+  "geometry_measurement": {
+    "method": "Lasley 67 FBX exterior and wheel envelope",
+    "asset_manifest": "res://assets/rally/rt/rt-mini-cooper-s/manifest.json"
   }
 }
