@@ -710,6 +710,7 @@ func _mix_addon_grass(entries: Array[Dictionary]) -> void:
 		var bounds := mesh.get_aabb()
 		var material := ShaderMaterial.new()
 		material.shader = ADDON_GRASS_SHADER
+		ObjectMaterial.apply_verge_projection(material)
 		material.set_shader_parameter("ichu_palette", ADDON_GRASS_PALETTE)
 		material.set_shader_parameter("palette_row", (float(variant) + 0.5) / 4.0)
 		material.set_shader_parameter("mesh_base_y", bounds.position.y)
@@ -1865,15 +1866,15 @@ func _make_material(visual: MeshInstance3D) -> Material:
 		outlined.set_shader_parameter("alpha_cutoff", ALPHA_SCISSOR_THRESHOLD)
 		outlined.set_shader_parameter("face_camera", face_camera)
 		outlined.set_shader_parameter("player_range_enabled", vegetation_player != null)
-		outlined.set_shader_parameter("psx_snap_resolution", ObjectMaterial.DEFAULT_PSX_SNAP_RESOLUTION)
-		outlined.set_shader_parameter("psx_snap_strength", ObjectMaterial.DEFAULT_PSX_SNAP_STRENGTH)
-		outlined.set_shader_parameter("psx_affine_strength", ObjectMaterial.DEFAULT_PSX_AFFINE_STRENGTH)
+		ObjectMaterial.apply_verge_projection(outlined)
 		material.next_pass = outlined
 	var psx_mat := ObjectMaterial.from_standard(material, ICHU_SHADER if vegetation_player != null else null)
-	if world_tint_strength > 0.0 and psx_mat is ShaderMaterial:
+	if psx_mat is ShaderMaterial:
 		var sm := psx_mat as ShaderMaterial
-		sm.set_shader_parameter("world_tint_strength", world_tint_strength)
-		sm.set_shader_parameter("world_tint_seed", world_tint_seed)
+		ObjectMaterial.apply_verge_projection(sm)
+		if world_tint_strength > 0.0:
+			sm.set_shader_parameter("world_tint_strength", world_tint_strength)
+			sm.set_shader_parameter("world_tint_seed", world_tint_seed)
 	return psx_mat
 
 

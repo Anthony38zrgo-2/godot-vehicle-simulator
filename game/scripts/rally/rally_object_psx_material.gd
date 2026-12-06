@@ -13,6 +13,12 @@ const DEFAULT_PSX_SNAP_STRENGTH := 0.40
 const DEFAULT_PSX_AFFINE_STRENGTH := 0.45
 
 
+static func apply_verge_projection(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("psx_snap_resolution", DEFAULT_PSX_SNAP_RESOLUTION)
+	material.set_shader_parameter("psx_snap_strength", 0.55)
+	material.set_shader_parameter("psx_affine_strength", 0.55)
+
+
 static func from_standard(source: Material, shader_override: Shader = null) -> Material:
 	if not source is StandardMaterial3D:
 		return source

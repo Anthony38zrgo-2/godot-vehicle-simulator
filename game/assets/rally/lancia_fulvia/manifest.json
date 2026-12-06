@@ -29,11 +29,28 @@
       "fit": "Active chassis bounds, axle centers and tracks. Existing wheel meshes and setup."
     },
     "active_exterior": {
-      "model": "Lampadati Maresia by Syke, fitted to Fulvia 818.540",
-      "source_file": "D:\\RallyManiacAssets\\cars\\1966-1975-lampadati-maresia_1767009614_550278\\Lampadati Maresia\\maresia.dff",
-      "blend": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\revision_maresia\\fulvia_818540_maresia_retrovisores.blend",
-      "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\revision_maresia\\install_maresia_fulvia.py",
-      "finish": "Dedicated RGB888 paint and height bands, four glazing regions, generated optics, silver door mirrors"
+      "model": "Sanremo 70",
+      "archive": "sanremo-70-low-poly-model.zip",
+      "source_file": "source/CAR_FIDA_SANREMO.fbx",
+      "fbx_sha256": "f02da1596ec985494be10871e297d8bbae52bdec942b07e9a8484738ad0a457f",
+      "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\export_runtime.py",
+      "texture_generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\prepare_textures.py",
+      "installer": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\install_runtime.py",
+      "finish": "Fulvia PSX toon, dedicated paint and glazing surfaces",
+      "cockpit_enabled": false,
+      "visual_damage_enabled": false
+    },
+    "active_wheels": {
+      "pack": "1965–2002 Rally Cars",
+      "mesh": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Wheels\\L_front_wheel_geo #370474.obj",
+      "mesh_sha256": "ce4ff43a8703ba93186dc815225db49d67601614e7aa01be38e01c85af07f64d",
+      "atlas": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Cars\\Texture2D\\lancia_fulvia_16HF_alta.png",
+      "atlas_sha256": "7ef1d13c6b99a759911b32def040a6bb98eea488d805631c68fe82eee9e539ea",
+      "texture_generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\pack_silver_wheels\\prepare_texture.py",
+      "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\pack_silver_wheels\\export_wheels.py",
+      "installer": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\pack_silver_wheels\\install_wheels.py",
+      "fit": "Same Sanremo FBX width, diameter and wheel pivots; source design reused at all four corners.",
+      "finish": "Separate silver rim and matte rubber materials with isolated atlas colors and linear filtering; excluded from PSX conversion."
     }
   },
   "coordinate_system": {
@@ -44,8 +61,8 @@
   },
   "chassis": {
     "path": "lancia_fulvia_chassis.glb",
-    "sha256": "d17e8621ffa61c23b6557b70af2de8b7a4813a61f2245de21a1e7b2bcc42f67e",
-    "size_bytes": 203808,
+    "sha256": "3c495d2317c04765fe7e40fab5db8487d03face1e39a8bd132ccf0e4969790ba",
+    "size_bytes": 1062588,
     "exported_nodes": [
       "Fulvia_Exterior"
     ]
@@ -53,85 +70,82 @@
   "wheels": {
     "front_left": {
       "path": "lancia_fulvia_wheel_front_left.glb",
-      "sha256": "a5b5b853599fdf4135ea484fe0493114688269845d9f80db1a18987faaec0792",
-      "size_bytes": 60532
+      "sha256": "85c2a38baaa63169d9b56a2521d5d22e42c2566b0970a324b9ad04420d47a9db",
+      "size_bytes": 41964
     },
     "front_right": {
       "path": "lancia_fulvia_wheel_front_right.glb",
-      "sha256": "01034821376c861a9716c9dff6ec3b7417efaca563e115698fe5144f881274ee",
-      "size_bytes": 60532
+      "sha256": "d6ac4135bf7b7cbfe8653c3a49f60847f04aa474380befbe865505a96774342b",
+      "size_bytes": 42032
     },
     "rear_left": {
       "path": "lancia_fulvia_wheel_rear_left.glb",
-      "sha256": "a20e78b0ed1aecbb9c789628f4372f4e0181104faefdea009174b711934648df",
-      "size_bytes": 60528
+      "sha256": "af26fe6a8419366d8d8df0fe4b804be0e709afc80604c051c9bc6f14ec41892d",
+      "size_bytes": 41968
     },
     "rear_right": {
       "path": "lancia_fulvia_wheel_rear_right.glb",
-      "sha256": "90408b04e484887f7dbd173134b5df450f33ee01946b4b90c65cc7ced8ee7a92",
-      "size_bytes": 60532
+      "sha256": "33985c8e35c288dabc0ef44baf98e8d74a94b97bdcc4562b3ca766a7104bd536",
+      "size_bytes": 42032
     }
   },
   "wheel_pivots": {
     "front_left": {
       "center_metres": {
-        "x": -0.695,
-        "y": 0.3051,
-        "z": -1.165
+        "x": -0.706519,
+        "y": 0.284045,
+        "z": -1.246589
       },
-      "radius_metres": 0.3051,
-      "width_metres": 0.175
+      "radius_metres": 0.284045,
+      "width_metres": 0.221115
     },
     "front_right": {
       "center_metres": {
-        "x": 0.695,
-        "y": 0.3051,
-        "z": -1.165
+        "x": 0.706519,
+        "y": 0.284045,
+        "z": -1.246589
       },
-      "radius_metres": 0.3051,
-      "width_metres": 0.175
+      "radius_metres": 0.284045,
+      "width_metres": 0.221115
     },
     "rear_left": {
       "center_metres": {
-        "x": -0.6675,
-        "y": 0.3051,
-        "z": 1.165
+        "x": -0.706519,
+        "y": 0.284045,
+        "z": 1.246589
       },
-      "radius_metres": 0.3051,
-      "width_metres": 0.175
+      "radius_metres": 0.284045,
+      "width_metres": 0.221115
     },
     "rear_right": {
       "center_metres": {
-        "x": 0.6675,
-        "y": 0.3051,
-        "z": 1.165
+        "x": 0.706519,
+        "y": 0.284045,
+        "z": 1.246589
       },
-      "radius_metres": 0.3051,
-      "width_metres": 0.175
+      "radius_metres": 0.284045,
+      "width_metres": 0.221115
     }
   },
   "collision": {
     "path": "lancia_fulvia_collision.json",
-    "sha256": "54cc333b38bc9f53a163f91c49c3dbd553eda39653d4e2db4466625751679b15"
+    "sha256": "fa037161bef4f715b19261ef00ac492fc449108212c6af4de2f49ba7f91bb0f5",
+    "size_bytes": 2061
   },
   "geometry": {
-    "front_axle_z": -1.165,
-    "rear_axle_z": 1.165,
-    "wheelbase": 2.33,
-    "front_track": 1.39,
-    "rear_track": 1.335
+    "front_axle_z": -1.246589,
+    "rear_axle_z": 1.246589,
+    "wheelbase": 2.493178,
+    "front_track": 1.413038,
+    "rear_track": 1.413038
   },
   "measurement": {
-    "method": "Lancia road homologation DGM 6925 OM, type 818.540",
-    "geometry_policy": "production_homologation_818540",
-    "source_url": "https://www.fulviaclub.it/wp-content/uploads/2017/03/818.540-Fulvia-Coupe-Rallye-16-H.F.-06-1969.pdf",
-    "unloaded_height_metres": 1.33,
-    "front_overhang_metres": 0.805,
-    "rear_overhang_metres": 0.8,
-    "tire_designation": "175 HR 13",
-    "rim_designation": "6Jx13",
-    "tire_outer_diameter_metres": 0.6102,
-    "tire_diameter_basis": "Nominal 175/80 R13 geometry; not an original manufacturer's measured diameter."
+    "method": "Evaluated FBX vertices in metres, centered on the axle midpoint and tire contact plane",
+    "geometry_policy": "sanremo70_native_fbx",
+    "historical_reference_url": "https://www.fulviaclub.it/wp-content/uploads/2017/03/818.540-Fulvia-Coupe-Rallye-16-H.F.-06-1969.pdf",
+    "exterior_height_metres": 1.249287,
+    "front_overhang_metres": 0.802598,
+    "rear_overhang_metres": 0.887099
   },
   "visual_damage": {
     "archive": "car_13.bzf",
@@ -153,14 +167,26 @@
   },
   "bounds_world_metres": {
     "min_godot": [
-      -0.7850000262260437,
-      0.17635400593280792,
-      -1.9700000286102295
+      -0.857485,
+      0.144157,
+      -2.049187
     ],
     "max_godot": [
-      0.7850000262260437,
-      1.3300000429153442,
-      1.965000033378601
+      0.857485,
+      1.249287,
+      2.133688
     ]
+  },
+  "livery_textures": {
+    "fulvia_livery_data.png": {
+      "path": "../liveries/fulvia_livery_data.png",
+      "sha256": "0cda1963a0673b221bb9f69adebd854bc5317e0a661c0cf963cbbbdbae931dc3",
+      "size_bytes": 2253
+    },
+    "fulvia_glass_reflection.png": {
+      "path": "../liveries/fulvia_glass_reflection.png",
+      "sha256": "a5d174b3a1c971a7b6da2e354608982b3d825ea672857a0d831cbe4d51659c21",
+      "size_bytes": 2399
+    }
   }
 }

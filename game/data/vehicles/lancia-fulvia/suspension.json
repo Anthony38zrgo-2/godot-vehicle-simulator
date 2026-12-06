@@ -23,36 +23,36 @@
         "FL": {
           "damper": {
             "chassis": [
-              -0.139993,
-              -0.381822081,
-              -0.93
+              -0.151512,
+              -0.402877081,
+              -1.011589
             ]
           },
           "hub_center": [
-            -0.695,
-            -0.311822081,
-            -1.165
+            -0.706519,
+            -0.332877081,
+            -1.246589
           ],
           "lower_wishbone": {
             "inner_front": [
-              -0.19544,
-              -0.344077081,
-              -1.210731
+              -0.206959,
+              -0.365132081,
+              -1.29232
             ],
             "inner_rear": [
-              -0.217507,
-              -0.343080081,
-              -0.753059
+              -0.229026,
+              -0.364135081,
+              -0.834648
             ],
             "outer": [
-              -0.552918,
-              -0.343522081,
-              -1.168898
+              -0.564437,
+              -0.364577081,
+              -1.250487
             ]
           },
           "provenance": {
             "origin": "estimated",
-            "note": "Estimated existing link geometry reanchored to the 818.540 wheel centers; not factory hardpoint measurements."
+            "note": "Estimated links translated with the Sanremo 70 FBX wheel center."
           },
           "rocker": {
             "axis": [
@@ -61,57 +61,57 @@
               0.0
             ],
             "damper_arm": [
-              -0.139993,
-              -0.181387081,
-              -0.99
+              -0.151512,
+              -0.202442081,
+              -1.071589
             ],
             "pivot": [
-              -0.139993,
-              -0.181387081,
-              -1.136208
+              -0.151512,
+              -0.202442081,
+              -1.217797
             ],
             "pushrod_arm": [
-              -0.139993,
-              -0.181387081,
-              -1.296208
+              -0.151512,
+              -0.202442081,
+              -1.377797
             ]
           },
           "rod": {
             "attachment": "lower",
             "outer": [
-              -0.522242,
-              -0.331096081,
-              -1.128929
+              -0.533761,
+              -0.352151081,
+              -1.210518
             ],
             "type": "pushrod"
           },
           "trackrod": {
             "inner": [
-              -0.194086,
-              -0.344774081,
-              -1.296327
+              -0.205605,
+              -0.365829081,
+              -1.377916
             ],
             "outer": [
-              -0.549653,
-              -0.345228081,
-              -1.276078
+              -0.561172,
+              -0.366283081,
+              -1.357667
             ]
           },
           "upper_wishbone": {
             "inner_front": [
-              -0.19544,
-              -0.175726081,
-              -1.210731
+              -0.206959,
+              -0.196781081,
+              -1.29232
             ],
             "inner_rear": [
-              -0.217507,
-              -0.174729081,
-              -0.886632
+              -0.229026,
+              -0.195784081,
+              -0.968221
             ],
             "outer": [
-              -0.552918,
-              -0.175172081,
-              -1.168898
+              -0.564437,
+              -0.196227081,
+              -1.250487
             ]
           }
         },
@@ -119,54 +119,54 @@
           "mirror_of": "FL",
           "provenance": {
             "origin": "estimated",
-            "note": "Estimated existing link geometry reanchored to the 818.540 wheel centers; not factory hardpoint measurements."
+            "note": "Estimated links translated with the Sanremo 70 FBX wheel center."
           }
         },
         "RL": {
           "damper": {
             "chassis": [
-              -0.4275,
-              0.436144098,
-              0.765
+              -0.466519,
+              0.415089098,
+              0.846589
             ]
           },
           "driveshaft": {
             "inner": [
-              -0.102241,
-              -0.293867902,
-              1.177802
+              -0.14126,
+              -0.314922902,
+              1.259391
             ],
             "outer": [
-              -0.6675,
-              -0.290489902,
-              1.165
+              -0.706519,
+              -0.311544902,
+              1.246589
             ]
           },
           "hub_center": [
-            -0.6675,
-            -0.290489902,
-            1.165
+            -0.706519,
+            -0.311544902,
+            1.246589
           ],
           "lower_wishbone": {
             "inner_front": [
-              -0.1275,
-              -0.390489902,
-              0.965
+              -0.166519,
+              -0.411544902,
+              1.046589
             ],
             "inner_rear": [
-              -0.1275,
-              -0.390489902,
-              1.365
+              -0.166519,
+              -0.411544902,
+              1.446589
             ],
             "outer": [
-              -0.5475,
-              -0.390489902,
-              1.165
+              -0.586519,
+              -0.411544902,
+              1.246589
             ]
           },
           "provenance": {
             "origin": "estimated",
-            "note": "Estimated existing link geometry reanchored to the 818.540 wheel centers; not factory hardpoint measurements."
+            "note": "Estimated links translated with the Sanremo 70 FBX wheel center."
           },
           "rocker": {
             "axis": [
@@ -175,57 +175,57 @@
               0.0
             ],
             "damper_arm": [
-              -0.4275,
-              0.086144098,
-              0.765
+              -0.466519,
+              0.065089098,
+              0.846589
             ],
             "pivot": [
-              -0.4275,
-              0.086144098,
-              1.165
+              -0.466519,
+              0.065089098,
+              1.246589
             ],
             "pushrod_arm": [
-              -0.4275,
-              0.086144098,
-              0.765
+              -0.466519,
+              0.065089098,
+              0.846589
             ]
           },
           "rod": {
             "attachment": "lower",
             "outer": [
-              -0.5475,
-              -0.390489902,
-              1.165
+              -0.586519,
+              -0.411544902,
+              1.246589
             ],
             "type": "pushrod"
           },
           "trackrod": {
             "inner": [
-              -0.1275,
-              -0.290489902,
-              1.315
+              -0.166519,
+              -0.311544902,
+              1.396589
             ],
             "outer": [
-              -0.5475,
-              -0.290489902,
-              1.315
+              -0.586519,
+              -0.311544902,
+              1.396589
             ]
           },
           "upper_wishbone": {
             "inner_front": [
-              -0.1275,
-              -0.190489902,
-              0.965
+              -0.166519,
+              -0.211544902,
+              1.046589
             ],
             "inner_rear": [
-              -0.1275,
-              -0.190489902,
-              1.365
+              -0.166519,
+              -0.211544902,
+              1.446589
             ],
             "outer": [
-              -0.5475,
-              -0.190489902,
-              1.165
+              -0.586519,
+              -0.211544902,
+              1.246589
             ]
           }
         },
@@ -233,7 +233,7 @@
           "mirror_of": "RL",
           "provenance": {
             "origin": "estimated",
-            "note": "Estimated existing link geometry reanchored to the 818.540 wheel centers; not factory hardpoint measurements."
+            "note": "Estimated links translated with the Sanremo 70 FBX wheel center."
           }
         }
       },

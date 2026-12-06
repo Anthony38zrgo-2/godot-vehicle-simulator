@@ -42,8 +42,7 @@
     "Component masses, inertias, CG, damping, rates, tire force/thermal coefficients, cooling, aero and damage calibration",
     "Brake pedal free travel, pedal exponent, and solid-disc response times are simulation calibration values.",
     "Suspension kinematics are a four-hub solver proxy; no mechanically coupled rear beam or transverse leaf",
-    "120 Hz minimum Jolt world step for the lighter 19 kg hub assemblies; numerical stability setting.",
-    "Nominal 610.2 mm tyre diameter from 175/80 R13 sizing; road height is unloaded mesh geometry."
+    "120 Hz minimum Jolt world step for the lighter 19 kg hub assemblies; numerical stability setting."
   ],
   "shared_calibration": [
     "coupled_world",
@@ -57,34 +56,34 @@
   "profile_json_sha256": {
     "aerodynamics.json": "a2c8b476064ac986d1b9dfce26e596752c1956c0fcdd490645603b66c0dbadd9",
     "brakes.json": "a49cac02d8f186de9ce127be3a010a1524fc5b83cbff38f79ce0ba7b7aa22d45",
-    "chassis.json": "1cd43ae5fe13c206c8668c54f29b6de9f772f5c42817df9b68d5d61b0dcc2dd5",
+    "chassis.json": "dc647ab09d0a725c4fe5268d8cb151694be994863dd394ecb411a3f07b0f7a29",
     "coupled_world.json": "5eba1457fa8d9d19522eec9a3af879c35fddadba802311a47cc9e04ffe0940b6",
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",
     "driving_assistance.json": "a4bb646be31d17d11207e4a0286896753ae802776abf4a7da08e424d35118835",
     "fuel.json": "43ef1121531c762ea751d0ace291c86d9737ee9989c9a919e0b335af33ad2481",
     "powertrain.json": "fc63af1cb12d6605613da09f995661e655f4f56f5a32cc57798cbdea5cd8a7f3",
     "steering.json": "9e0b0c253cbab537b065c116ded0bd4f49d8edae0955003b72f661a534d156fe",
-    "suspension.json": "23b0f20e4862ec1e0d464e7e8dc104295a9aa9a383e0132c5da803b74eb5e2ef",
+    "suspension.json": "3cf3595ddbc2d2a09e84a6e6c26f7a148fb48c227d13eb1036cb442ad1eafe51",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",
-    "tires.json": "9d259a642f31bb1c55f04a7a4b2a77435ea0f35b9133ecd9de3f8974dcb2781c",
+    "tires.json": "c9b2fb400f8abea2e6ce44b3539da518ee2b13fd9cc8387ac68de94ac9bdc8fc",
     "underfloor_contact.json": "1da3d6709505e6e8a08661e86dab59f3f3b3fa0823d40e5744679fd84dc3c3d2",
     "vehicle.json": "e051e6ff1427c0f6b0d67efc3782dd8cfef7fa3272f5d38123ece3cbe37167c6"
   },
   "visual_source": {
-    "archive": "D:\\games\\rally-throphy\\Program Files\\JoWooD\\Rally Trophy\\Data\\Cars\\car_13.bzf",
-    "archive_sha256": "51749065bfb14337db4893ecf9749e06dc8833edd5cdb2f085aabfeb6fc3eb38",
-    "model_bmf_sha256": "65f15089654618ed09b2ef0205521c224826986e58bbccb136d0b6eb70c91fdf",
-    "generator": "D:\\games\\rally-throphy\\exports_flatout\\lancia-fulvia\\export_runtime.py",
-    "occupants": "Shared original driver1.bzf meshes and 19 native steering morphs, relocated using Fulvia DriverLoc/CoDriverLoc.",
-    "sprung_offset_metres": 0.1
+    "model": "Sanremo 70",
+    "archive": "sanremo-70-low-poly-model.zip",
+    "source_file": "source/CAR_FIDA_SANREMO.fbx",
+    "fbx_sha256": "f02da1596ec985494be10871e297d8bbae52bdec942b07e9a8484738ad0a457f",
+    "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\export_runtime.py",
+    "texture_generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\prepare_textures.py",
+    "installer": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\sanremo70\\install_runtime.py",
+    "finish": "Fulvia PSX toon, dedicated paint and glazing surfaces",
+    "cockpit_enabled": false,
+    "visual_damage_enabled": false
   },
   "geometry_measurement": {
-    "method": "Lancia 818.540 road dimensions and tyre sizing. Existing rally mass, engine, gearing and spring calibrations retained.",
-    "cockpit_eye_metres": {
-      "x": -0.3,
-      "y": 1.0,
-      "z": 0.15
-    }
+    "method": "Sanremo 70 FBX at native scale. The road homologation documents the historical reference.",
+    "asset_manifest": "res://assets/rally/lancia_fulvia/manifest.json"
   },
   "audio_source": "Native car_13.bzf EE/EX engine/exhaust; byte-identical originals plus documented derived coast/lift and generic synthesized gearbox tones.",
   "mass_calibration": {

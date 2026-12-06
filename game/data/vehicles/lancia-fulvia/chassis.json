@@ -13,11 +13,11 @@
     "target_cg_z_m": 0.475
   },
   "geometry": {
-    "front_axle_z": -1.165,
-    "rear_axle_z": 1.165,
-    "wheelbase": 2.33,
-    "front_track": 1.39,
-    "rear_track": 1.335
+    "front_axle_z": -1.246589,
+    "rear_axle_z": 1.246589,
+    "wheelbase": 2.493178,
+    "front_track": 1.413038,
+    "rear_track": 1.413038
   },
   "physical_mass_inventory": {
     "schema_version": 2,
@@ -564,24 +564,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.659725,
+                0.571811,
                 0,
                 0
               ],
               [
                 0,
-                0.363032,
+                0.338865,
                 0
               ],
               [
                 0,
                 0,
-                0.363032
+                0.338865
               ]
             ]
           },
           "provenance": {
-            "source": "Existing estimated wheel mass; inertia rescaled to nominal 175 HR 13 dimensions.",
+            "source": "Estimated wheel mass and inertia rescaled to Sanremo 70 FBX dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -607,24 +607,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.659725,
+                0.571811,
                 0,
                 0
               ],
               [
                 0,
-                0.363032,
+                0.338865,
                 0
               ],
               [
                 0,
                 0,
-                0.363032
+                0.338865
               ]
             ]
           },
           "provenance": {
-            "source": "Existing estimated wheel mass; inertia rescaled to nominal 175 HR 13 dimensions.",
+            "source": "Estimated wheel mass and inertia rescaled to Sanremo 70 FBX dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -650,24 +650,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.659957,
+                0.571811,
                 0,
                 0
               ],
               [
                 0,
-                0.363155,
+                0.338865,
                 0
               ],
               [
                 0,
                 0,
-                0.363155
+                0.338865
               ]
             ]
           },
           "provenance": {
-            "source": "Existing estimated wheel mass; inertia rescaled to nominal 175 HR 13 dimensions.",
+            "source": "Estimated wheel mass and inertia rescaled to Sanremo 70 FBX dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"
@@ -693,24 +693,24 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                0.659957,
+                0.571811,
                 0,
                 0
               ],
               [
                 0,
-                0.363155,
+                0.338865,
                 0
               ],
               [
                 0,
                 0,
-                0.363155
+                0.338865
               ]
             ]
           },
           "provenance": {
-            "source": "Existing estimated wheel mass; inertia rescaled to nominal 175 HR 13 dimensions.",
+            "source": "Estimated wheel mass and inertia rescaled to Sanremo 70 FBX dimensions.",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated"

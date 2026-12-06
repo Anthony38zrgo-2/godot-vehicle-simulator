@@ -8,6 +8,7 @@ const PROFILE_PATH := "res://data/vehicles/ford-escort-rs2000/vehicle.json"
 const ASSET_MANIFEST_PATH := "res://assets/rally/ford_escort_rs2000_1971/manifest.json"
 const COLLISION_PATH := "res://assets/rally/ford_escort_rs2000_1971/ford_escort_rs2000_1971_collision.json"
 const DEFAULT_STEERING_SPEED := 5.0
+const WHEEL_PIVOT_NAMES := ["WheelFrontLeft", "WheelFrontRight", "WheelRearLeft", "WheelRearRight"]
 
 @export var rally_profile_path: String = PROFILE_PATH
 @export var asset_manifest_path: String = ASSET_MANIFEST_PATH
@@ -319,7 +320,7 @@ func bind_wheel_visuals() -> void:
 	wheel_rest_scales.clear()
 	var pivots: Array[Node3D] = []
 	var visuals: Array[Node3D] = []
-	for node_name in ["WheelFrontLeft", "WheelFrontRight", "WheelRearLeft", "WheelRearRight"]:
+	for node_name in WHEEL_PIVOT_NAMES:
 		var pivot := get_node_or_null(NodePath(node_name)) as Node3D
 		if pivot == null:
 			push_error("Missing wheel visual pivot: " + node_name)
@@ -1764,7 +1765,7 @@ func _apply_dreamcast_vehicle_visuals() -> void:
 	if dc_enable_blob_shadow:
 		_create_blob_shadow()
 	if dc_shader_materials:
-		_apply_dc_materials_recursive(self)
+		_apply_dc_materials_recursive(self, dc_vertex_snap)
 		if _visual_damage != null and _visual_damage.has_method("apply_dreamcast_shader"):
 			_visual_damage.apply_dreamcast_shader(DC_SHADER, dc_reflectivity, dc_vertex_snap)
 	print("RALLY_VEHICLE_BLOB_SHADOW_READY")
@@ -1801,18 +1802,20 @@ static func _should_convert_dc_material(mat: Material) -> bool:
 	return true
 
 
-func _apply_dc_materials_recursive(node: Node) -> void:
+func _apply_dc_materials_recursive(node: Node, snap_strength: float) -> void:
+	if node.get_parent() == self and node.name in WHEEL_PIVOT_NAMES:
+		snap_strength = 0.0
 	if node is MeshInstance3D and node.mesh != null:
 		var mi := node as MeshInstance3D
 		if _should_convert_dc_material(mi.material_override):
-			mi.material_override = make_dc_shader_material(mi.material_override as BaseMaterial3D, DC_SHADER, dc_reflectivity, dc_vertex_snap)
+			mi.material_override = make_dc_shader_material(mi.material_override as BaseMaterial3D, DC_SHADER, dc_reflectivity, snap_strength)
 		else:
 			for surface in mi.mesh.get_surface_count():
 				var current := mi.get_active_material(surface)
 				if _should_convert_dc_material(current):
-					mi.set_surface_override_material(surface, make_dc_shader_material(current as BaseMaterial3D, DC_SHADER, dc_reflectivity, dc_vertex_snap))
+					mi.set_surface_override_material(surface, make_dc_shader_material(current as BaseMaterial3D, DC_SHADER, dc_reflectivity, snap_strength))
 	for child in node.get_children():
-		_apply_dc_materials_recursive(child)
+		_apply_dc_materials_recursive(child, snap_strength)
 
 
 func _set_vehicle_layers(node: Node) -> void:

@@ -565,7 +565,9 @@ func _load_models() -> bool:
 							stone_std.albedo_texture = load(RallyVisualSectorStream.CDI_TEXTURES
 								+ "roca_suelta" + suffix + ".png") as Texture2D
 							stone_std.albedo_color = Color.WHITE
-							stone_materials[suffix] = ObjectMaterial.from_standard(stone_std)
+							var stone_psx := ObjectMaterial.from_standard(stone_std) as ShaderMaterial
+							ObjectMaterial.apply_verge_projection(stone_psx)
+							stone_materials[suffix] = stone_psx
 						resolved_material = stone_materials[suffix]
 					else:
 						material = material.duplicate() as StandardMaterial3D

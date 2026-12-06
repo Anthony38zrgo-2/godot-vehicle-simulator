@@ -172,7 +172,7 @@ func _collect_wheel_meshes() -> Array[Node]:
 	if include_vehicle_wheels:
 		var parent := get_parent()
 		if parent != null:
-			for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelRearLeft", "WheelRearRight"]:
+			for wheel_name in RallyEscortVehicle.WHEEL_PIVOT_NAMES:
 				var wheel_node := parent.get_node_or_null(wheel_name)
 				if wheel_node != null:
 					meshes.append_array(wheel_node.find_children("*", "MeshInstance3D", true, false))
@@ -305,6 +305,8 @@ func _compute_chassis_glass_bounds(meshes: Array[Node]) -> Dictionary:
 
 func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Dictionary) -> void:
 	var glass_bounds := _compute_chassis_glass_bounds(meshes) if not is_wheel else {}
+	var snap_strength := 0.0 if is_wheel else psx_snap_strength
+	var affine_strength := 0.0 if is_wheel else psx_affine_strength
 	for visual_node in meshes:
 		var visual := visual_node as MeshInstance3D
 		if visual == null or visual.mesh == null:
@@ -320,9 +322,9 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 			var cache_key := "%d:%s" % [source.get_instance_id(), "w" if is_wheel else "c"]
 			if not converted.has(cache_key):
 				var surface_material := (
-					make_gt2_vehicle_material(source, cutout, psx_snap_resolution, psx_snap_strength, psx_affine_strength)
+					make_gt2_vehicle_material(source, cutout, psx_snap_resolution, snap_strength, affine_strength)
 					if gt2_vehicle_shading
-					else make_toon_material(source, cutout, psx_snap_resolution, psx_snap_strength, psx_affine_strength)
+					else make_toon_material(source, cutout, psx_snap_resolution, snap_strength, affine_strength)
 				)
 				if not is_wheel and not gt2_vehicle_shading and banded_paint_mask != null \
 						and banded_paint_materials.has(source.resource_name):

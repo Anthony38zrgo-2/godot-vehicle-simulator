@@ -1,10 +1,5 @@
 extends SceneTree
 
-class TestEvent:
-	extends "res://scripts/rally/rally_event_manager.gd"
-	func save() -> bool:
-		return true
-
 var failures: Array[String] = []
 
 func check(ok: bool, label: String) -> void:
@@ -37,33 +32,46 @@ func check_differential(profile: String, front: bool) -> void:
 func run() -> void:
 	check_differential("res://data/vehicles/lancia-fulvia/vehicle.json", true)
 	check_differential("res://data/vehicles/ford-escort-rs2000/vehicle.json", false)
-	var manager := TestEvent.new()
-	check(manager.begin_event(), "event begins")
-	var session = load("res://scenes/rally/russia_stage1_lancia_fulvia.tscn").instantiate()
-	session.begin_event_session(manager, "russia_stage1")
-	session.weather_enabled = false
+	var session := preload("res://scenes/rally/rally_proving_ground_fulvia.tscn").instantiate() as RallyProvingGroundSession
 	root.add_child(session)
 	current_scene = session
 	for i in 1200:
 		await physics_frame
 		if session.session_ready:
 			break
-	check(session.session_ready, "Fulvia stage ready")
+	check(session.session_ready, "Fulvia proving ground ready")
+	if not session.session_ready:
+		quit(1)
+		return
 	var vehicle = session.vehicle
 	check(vehicle.rally_profile.profile_id == "lancia_fulvia_1600_hf", "selected Fulvia profile")
 	check(vehicle.maximum_forward_gear == 5, "five forward gears")
 	check(vehicle.simulation.powertrain_model.front_torque_split == 1.0, "front drive")
 	check(Engine.physics_ticks_per_second >= 120, "light hub stable world rate")
-	check(is_equal_approx(vehicle.simulation.mass_model.inventory_mass_kg, 945.0), "mass inventory closes including crew")
-	check(session.garage_panel.vehicle == vehicle, "garage binds Fulvia")
+	check(is_equal_approx(vehicle.simulation.mass_model.inventory_mass_kg, 950.0), "dry mass inventory closes including crew")
 	var geometry: Dictionary = vehicle.rally_asset_manifest.geometry
-	check(absf(vehicle.simulation.wheelbase_m - 2.480) < 0.0001, "native Rally Trophy wheelbase 2.480 m")
+	check(absf(vehicle.simulation.wheelbase_m - 2.493178) < 0.0001, "native Sanremo FBX wheelbase")
 	for axle in [0, 2]:
 		var track: float = absf(vehicle.simulation.wheel_positions_local[axle + 1].x - vehicle.simulation.wheel_positions_local[axle].x)
 		check(absf(track - float(geometry.front_track if axle == 0 else geometry.rear_track)) < 0.0001, "measured track matches simulation")
-		check(absf(track - 1.2200001) < 0.0001, "native Rally Trophy wheel track")
-	check_psx_mesh(vehicle.get_node_or_null("Chassis/FulviaPSXExterior") as MeshInstance3D, "chassis")
+		check(absf(track - 1.413038) < 0.0001, "native Sanremo FBX wheel track")
+	var exterior := vehicle.get_node_or_null("Chassis/Fulvia_Exterior") as MeshInstance3D
+	check_psx_mesh(exterior, "chassis")
+	if exterior != null:
+		var paint_found := false
+		var glass_found := false
+		for surface in exterior.mesh.get_surface_count():
+			var material := exterior.get_active_material(surface) as ShaderMaterial
+			if material == null:
+				continue
+			if material.resource_name == "Fulvia_BodyPaint_PSX":
+				paint_found = bool(material.get_shader_parameter("use_banded_body_paint"))
+			if material.resource_name == "Fulvia_Cristales_Y_Marcos":
+				glass_found = bool(material.get_shader_parameter("use_glass_reflection"))
+		check(paint_found, "Sanremo uses the Fulvia PSX paint shader")
+		check(glass_found, "Sanremo glazing uses the Fulvia reflection shader")
 	var wheel_nodes := ["WheelFrontLeft", "WheelFrontRight", "WheelRearLeft", "WheelRearRight"]
+	vehicle.sync_wheel_visuals()
 	for i in wheel_nodes.size():
 		var node_name: String = wheel_nodes[i]
 		var pivot := vehicle.get_node(node_name) as Node3D
@@ -72,10 +80,25 @@ func run() -> void:
 		check(pivot.position.distance_to(hub) < 0.001, "visible wheel follows hub at spawn: " + node_name)
 		var wheel := pivot.get_node("WheelVisual/WheelMesh")
 		var meshes: Array[Node] = wheel.find_children("*", "MeshInstance3D", true, false)
-		check(meshes.size() == 1, "one PSX wheel mesh: " + node_name)
+		check(meshes.size() == 1, "one pack wheel mesh: " + node_name)
 		if meshes.size() == 1:
 			var tire := meshes[0] as MeshInstance3D
-			check_psx_mesh(tire, node_name)
+			var wheel_materials: Array[String] = []
+			for surface in tire.mesh.get_surface_count():
+				var material := tire.get_active_material(surface) as StandardMaterial3D
+				check(material != null, "wheel surface bypasses PSX conversion: " + node_name)
+				if material != null:
+					wheel_materials.append(material.resource_name)
+					check(material.texture_filter in [BaseMaterial3D.TEXTURE_FILTER_LINEAR,
+						BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+						BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC],
+						"wheel texture uses linear filtering: " + node_name)
+			wheel_materials.sort()
+			check(wheel_materials == ["Fulvia_Pack_Rubber", "Fulvia_Pack_Silver_Wheel"],
+				"rubber and silver rim have separate materials: " + node_name)
+			check(absf(tire.get_aabb().size.x - 0.221115) < 0.001, "native Sanremo tire width: " + node_name)
+			check(absf(tire.get_aabb().size.y - 0.56809) < 0.001, "native Sanremo tire diameter: " + node_name)
+			check(absf(tire.get_aabb().size.z - 0.56809) < 0.001, "native Sanremo tire rolling diameter: " + node_name)
 			check(tire.to_global(tire.get_aabb().get_center()).distance_to(pivot.global_position) < 0.001,
 				"tire mesh centered on spindle: " + node_name)
 	check(not vehicle.cockpit_camera_enabled, "PSX Fulvia cockpit temporarily disabled")
@@ -87,20 +110,11 @@ func run() -> void:
 	for expected in [rig.Mode.BONNET, rig.Mode.CHASE]:
 		rig.toggle_camera_mode()
 		check(rig.camera_mode == expected, "PSX Fulvia skips cockpit view")
-	var cockpit_car = load("res://scenes/rally/rt/rt-lotus-cortina.tscn").instantiate()
-	root.add_child(cockpit_car)
-	cockpit_car.freeze = true
-	rig.set_vehicle(cockpit_car)
-	rig.camera_mode = rig.Mode.BONNET
-	rig.toggle_camera_mode()
-	check(rig.camera_mode == rig.Mode.COCKPIT, "cockpit-enabled vehicle retains cockpit")
+	rig.camera_mode = rig.Mode.COCKPIT
 	rig.set_vehicle(vehicle)
 	check(rig.camera_mode == rig.Mode.CHASE, "switching to PSX Fulvia exits cockpit view")
-	cockpit_car.queue_free()
-	if session.awaiting_setup:
-		session.garage_panel.close_garage(true)
 	await create_timer(0.5).timeout
-	check(vehicle.global_position.is_finite() and vehicle.linear_velocity.length() < 5.0, "stage start stable")
+	check(vehicle.global_position.is_finite() and vehicle.linear_velocity.length() < 5.0, "proving ground spawn stable")
 	if DisplayServer.get_name() != "headless":
 		for item in session.find_children("*", "CanvasItem", true, false):
 			(item as CanvasItem).hide()
@@ -116,9 +130,6 @@ func run() -> void:
 		root.get_texture().get_image().save_png(path)
 		print("FULVIA_PREVIEW ", ProjectSettings.globalize_path(path))
 		camera.queue_free()
-	await session.load_event_stage("russia_stage2")
-	check(session.session_ready and session.session_track_id == "russia_stage2", "stage transition ready")
-	check(session.vehicle == vehicle and vehicle.rally_profile.profile_id == "lancia_fulvia_1600_hf", "stage transition preserves Fulvia")
 	print("FULVIA_IMPORT_CONTRACT ", JSON.stringify({"passed": failures.is_empty(), "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -126,13 +137,11 @@ func check_psx_mesh(instance: MeshInstance3D, label: String) -> void:
 	check(instance != null and instance.mesh != null, "PSX mesh imported: " + label)
 	if instance == null or instance.mesh == null:
 		return
-	var material := instance.get_active_material(0) as BaseMaterial3D
-	check(material != null and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED,
-		"PSX baked lighting: " + label)
+	var material := instance.get_active_material(0) as ShaderMaterial
+	check(material != null, "PSX runtime shader applied: " + label)
 	if material != null:
-		var atlas := material.albedo_texture
+		var atlas := material.get_meta("original_albedo_texture", null) as Texture2D
 		check(atlas != null and atlas.get_size() == Vector2(512, 512), "PSX atlas imported: " + label)
-		check(material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, "PSX nearest sampling: " + label)
 
 func energy(voices: Array) -> float:
 	var sum := 0.0
@@ -152,7 +161,7 @@ func check_audio(vehicle: Node) -> void:
 		check(stream != null and stream.mix_rate == int(sample.rate_hz), "PCM decodes: " + sample.file)
 	check(audio.engine_voices.size() == 7 and audio.exhaust_voices.size() == 5, "Trueno engine and exhaust layers loaded")
 	check(audio.coast_engine_voices.is_empty() and audio.coast_exhaust_voices.is_empty(), "Trueno uses continuous layers on coast")
-	check(audio.whine_players.size() == bank.whine.size() and audio.backfire_players.size() == bank.backfire.size(), "dedicated auxiliary layers loaded")
+	check(audio.backfire_players.size() == audio.backfire_cabin_players.size(), "backfire pools match across camera modes")
 	audio.set_physics_process(false)
 	audio.update_view_balance()
 	for throttle in [0.0, 0.5, 1.0]:

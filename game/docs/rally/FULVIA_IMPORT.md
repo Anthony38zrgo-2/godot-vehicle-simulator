@@ -1,7 +1,47 @@
-# Fulvia de Rally Trophy
+# Fulvia Sanremo ’70
 
-El coche predeterminado sigue siendo el Fulvia. El modelo actual sustituye al
-PSX inicial y al DFF/TXD de GTA; procede del mismo juego y pipeline del Escort.
+El Fulvia activo usa el exterior de
+`sanremo-70-low-poly-model.zip` (`source/CAR_FIDA_SANREMO.fbx`). El FBX
+se exporta a escala nativa, con el origen longitudinal en el punto medio de los
+ejes y la altura cero en el plano de contacto de los neumáticos. La batalla es
+2,493178 m, ambas vías miden 1,413038 m y cada neumático mide 0,568090 m de
+diámetro por 0,221115 m de ancho. El exterior completo queda a 1,249287 m
+sobre ese plano. Las cifras describen la geometría del asset.
+
+Las cuatro ruedas visibles usan la malla `L_front_wheel_geo #370474.obj` del
+pack 1965–2002 Rally Cars, adaptada al ancho, diámetro y pivotes del Sanremo.
+El atlas original aporta el dibujo del rin, recoloreado de dorado a plateado.
+El rin y el neumático usan materiales estándar independientes con filtrado
+lineal. El atlas de caucho conserva el acabado mate y rellena los bordes para
+evitar el halo claro al filtrar. Ambos materiales quedan fuera de la
+conversión PSX de la carrocería.
+
+La exportación omite el habitáculo y el volante. Conserva los cristales
+opacos del Fulvia con el shader de reflejos y su atlas remapeado a los paños
+del Sanremo. El mapa de color de 512 × 512 actúa sobre la superficie de
+pintura y emplea los 16 colores del selector, con burdeos de fábrica.
+Las ópticas y molduras usan sus propios materiales.
+
+El manifiesto visual enlaza los generadores, registra las huellas y define
+los pivotes que consume la simulación. Los dos cascos convexos se ajustaron
+al exterior. El perfil propio sincroniza la geometría, traslada los puntos
+estimados de suspensión y recalcula la inercia de las ruedas con la masa
+anterior. `HISTORICAL_PROVENANCE.json` documenta la homologación histórica
+y la fuente de la geometría montada en el juego.
+
+El contrato de importación del Sanremo arranca el Fulvia en el campo de
+pruebas. Comprueba las medidas, los pivotes, los materiales PSX, las cámaras
+y la estabilidad inicial.
+
+Tanto las ruedas originales del Sanremo como las del pack a esas medidas
+intersectan la malla interior de los pasos de rueda. En el tren delantero
+también hay intersección con el borde pintado al combinar giro máximo y
+compresión. El perfil conserva el recorrido de suspensión existente.
+
+## Importación histórica de Rally Trophy
+
+La primera importación de Rally Trophy sustituyó al PSX inicial y al DFF/TXD
+de GTA. Procedía del mismo juego y pipeline del Escort.
 
 ```powershell
 .\scripts\run_rally.ps1

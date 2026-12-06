@@ -36,6 +36,7 @@ dc_blob_shadow_size = Vector2(2.1, 4.6)
 [node name="Chassis" parent="." instance=ExtResource("2_chassis")]
 script = ExtResource("toon_stylized")
 pixel_albedo = true
+include_vehicle_wheels = false
 banded_paint_materials = PackedStringArray("Fulvia_BodyPaint_PSX")
 banded_paint_mask = ExtResource("paint_mask")
 banded_paint_height_range = Vector2(0.28, 0.87)
