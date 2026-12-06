@@ -228,6 +228,7 @@ func _ready() -> void:
 	_build_rivers()
 	_build_stage_grass()
 	place_vehicle_on_stage()
+	await _sync_and_warmup_stage_vegetation()
 	_build_stage_markers()
 	_refresh_stage_weather()
 	connect_runtime_signals()
@@ -411,6 +412,8 @@ func _build_stage_grass() -> void:
 		grass.ground_group = &"RauraGrassGround"
 		grass.use_standard_variant_profile = true
 		grass.density_scale = 0.45 * 0.35
+		grass.infill_density_scale = grass.density_scale * 0.25
+		grass.addon_grass_share = 0.70
 		grass.density_floor = 0.0
 		grass.instance_scale = 0.575
 		grass.outer_offset_scale = 1.12
@@ -418,7 +421,10 @@ func _build_stage_grass() -> void:
 		grass.cluster_scatter = true
 		grass.min_spacing_m = 0.34
 		grass.face_camera = true
-		grass.visual_range_m = 170.0
+		grass.vegetation_player = vehicle
+		grass.initial_stream_position = start_position
+		if course != null and course.points.size() >= 2:
+			grass.set_active_route(course.points)
 		grass.world_tint_strength = 0.80
 		grass.sector_stream = sector_stream
 		if sector_stream != null:
@@ -454,7 +460,7 @@ func _build_stage_grass() -> void:
 		bushes.reserved_points = occupied
 		bushes.fog_enabled = false
 		bushes.outline_bush_cards = true
-		bushes.visual_range_m = 330.0
+		bushes.vegetation_player = vehicle
 		bushes.custom_variants.assign([
 			load("res://assets/rally/cdi_stage1/vegetacion/arbusto_beige_01.glb"),
 			load("res://assets/rally/cdi_stage1/vegetacion/arbusto_beige_02.glb"),
@@ -805,7 +811,67 @@ func _reposition_vehicle_on_course() -> bool:
 	pacenotes.on_rescue(target)
 	if not practice_mode and event_weather.calendar_active:
 		event_weather.on_rescue(target)
+	var grass_node := get_node_or_null("StageGrass")
+	if grass_node != null and grass_node.has_method("sync_to_position"):
+		grass_node.call("sync_to_position", target)
+	var bushes_node := get_node_or_null("StageBushes")
+	if bushes_node != null and bushes_node.has_method("sync_to_position"):
+		bushes_node.call("sync_to_position", target)
+	var stream_node := track_visual.get_node_or_null("VisualSectorStream") if track_visual != null else null
+	if stream_node != null and stream_node.has_method("ensure_point_ready_for_recovery"):
+		stream_node.call("ensure_point_ready_for_recovery", target)
 	return true
+
+
+func _sync_and_warmup_stage_vegetation() -> void:
+	if not is_instance_valid(vehicle):
+		return
+	var pos := vehicle.global_position
+	var grass_node := get_node_or_null("StageGrass")
+	var bushes_node := get_node_or_null("StageBushes")
+	if grass_node != null and grass_node.has_method("sync_to_position"):
+		grass_node.call("sync_to_position", pos)
+	if bushes_node != null and bushes_node.has_method("sync_to_position"):
+		bushes_node.call("sync_to_position", pos)
+	if DisplayServer.get_name() == "headless":
+		return
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam == null:
+		return
+	var warmup := Node3D.new()
+	warmup.name = "VegetationPipelineWarmup"
+	cam.add_child(warmup)
+	warmup.position = Vector3(0.0, 0.0, -3.0)
+	var seen_mats := {}
+	for veg_node in [grass_node, bushes_node]:
+		if veg_node == null:
+			continue
+		var entries_var: Variant = veg_node.get("_ichu_entries")
+		if not (entries_var is Array):
+			continue
+		for entry_var in (entries_var as Array):
+			if not (entry_var is Dictionary):
+				continue
+			var entry: Dictionary = entry_var as Dictionary
+			var mat := entry.get("material") as Material
+			var mesh := entry.get("mesh") as Mesh
+			if mat == null or mesh == null or seen_mats.has(mat):
+				continue
+			seen_mats[mat] = true
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.002), Vector3.ZERO))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			warmup.add_child(mi)
+	if warmup.get_child_count() > 0:
+		await get_tree().process_frame
+		await get_tree().process_frame
+	warmup.queue_free()
 
 
 func _rescue_pose_on_road(
@@ -1284,6 +1350,7 @@ func load_event_stage(next_id: String) -> void:
 	_build_rivers()
 	_build_stage_grass()
 	place_vehicle_on_stage()
+	await _sync_and_warmup_stage_vegetation()
 	_build_stage_markers()
 	course.generation = vehicle.simulation.session_generation
 	camera_rig.snap_to_target()

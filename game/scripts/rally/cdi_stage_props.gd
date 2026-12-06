@@ -7,6 +7,7 @@ const SPECTATOR := "people"
 const ANIMAL := "animals"
 const STONE := "rocks"
 const STONE_COUNT := 200
+const LARGE_STONE_MIN_SIZE := 1.16
 const ROUTE_SPECTATOR_GROUPS := 9
 const START_SPECTATORS := 8
 const BEHIND_START_SPECTATORS := 5
@@ -33,8 +34,10 @@ var _variants := {}
 var _road_cells := {}
 var _occupied: Array[Vector3] = []
 var _placements: Array[Dictionary] = []
+var _combined_rock_meshes := {}
 var sector_stream: RallyVisualSectorStream
 var finish_spectator_approach_m := 30.0
+var combine_sector_rocks := true
 
 const ObjectMaterial := preload("res://scripts/rally/rally_object_psx_material.gd")
 
@@ -66,17 +69,56 @@ func build(route: RallyStageProgress, stage_seed: int, collision_mask: int) -> v
 		animals += _group(ANIMAL, ANIMALS_PER_HERD, zone, Vector2(21, 49), "Herd%02d" % i)
 	_rng.seed = stage_seed + 1093
 	var rocks := _scatter_rocks(length)
+	var large_rocks_before := 0
 	for placement in _placements:
+		if placement.kind == STONE and float(placement.size) >= LARGE_STONE_MIN_SIZE:
+			large_rocks_before += 1
+	var extra_large_target := roundi(large_rocks_before * 0.5)
+	_rng.seed = stage_seed + 1649
+	var extra_large := _scatter_extra_large_rocks(length, extra_large_target)
+	var stone_groups := {}
+	var stone_index := 0
+	for placement in _placements:
+		if placement.kind == STONE and combine_sector_rocks:
+			placement["stone_index"] = stone_index
+			stone_index += 1
+			var sec_path := sector_stream.sector_for_point(placement.point) if sector_stream != null else ""
+			var mat_key := int((placement.variant.material as Material).get_instance_id())
+			var group_key := sec_path + "|" + str(mat_key)
+			if not stone_groups.has(group_key):
+				stone_groups[group_key] = {
+					"sector_path": sec_path,
+					"material": placement.variant.material,
+					"placements": [] as Array[Dictionary],
+				}
+			(stone_groups[group_key]["placements"] as Array[Dictionary]).append(placement)
+			continue
 		var factory := _spawn_placement.bind(placement)
 		if sector_stream != null:
 			sector_stream.register_content(sector_stream.sector_for_point(placement.point), factory)
 		else:
 			factory.call(self)
-	set_meta("counts", {"people": people, "animals": animals, "rocks": rocks})
-	print("CDI_PROPS_READY people=", people, " animals=", animals, " rocks=", rocks)
+	for grp_key: String in stone_groups:
+		var grp: Dictionary = stone_groups[grp_key]
+		var sec_path: String = grp["sector_path"]
+		var list: Array[Dictionary] = grp["placements"]
+		var factory: Callable
+		if list.size() == 1:
+			factory = _spawn_placement.bind(list[0])
+		else:
+			factory = _spawn_combined_rocks.bind(grp_key, grp["material"], list)
+		if sector_stream != null:
+			sector_stream.register_content(sec_path, factory)
+		else:
+			factory.call(self)
+	set_meta("counts", {"people": people, "animals": animals, "rocks": rocks + extra_large,
+		"base_rocks": rocks, "base_large_rocks": large_rocks_before, "extra_large_rocks": extra_large})
+	print("CDI_PROPS_READY people=", people, " animals=", animals, " rocks=", rocks + extra_large,
+		" large_rocks=", large_rocks_before + extra_large, " extra_large_rocks=", extra_large)
 	var expected_people := START_SPECTATORS + BEHIND_START_SPECTATORS + FINISH_SPECTATORS \
 		+ ROUTE_SPECTATOR_GROUPS * SPECTATORS_PER_GROUP
-	if people != expected_people or animals != HERD_COUNT * ANIMALS_PER_HERD or rocks != STONE_COUNT:
+	if (people != expected_people or animals != HERD_COUNT * ANIMALS_PER_HERD
+			or rocks != STONE_COUNT or extra_large != extra_large_target):
 		push_warning("CDI props could not fill one or more safe placement zones")
 
 
@@ -176,6 +218,20 @@ func _scatter_rocks(length: float) -> int:
 	return placed
 
 
+func _scatter_extra_large_rocks(length: float, count: int) -> int:
+	var placed := 0
+	var variants: Array = _variants[STONE].duplicate()
+	_shuffle(variants)
+	for i in count:
+		var variant: Dictionary = variants[i % variants.size()]
+		var profile_index := STONE_PROFILES.size() - 2 + i % 2
+		var zone := _zone(i, count, 8, length - 20)
+		if (_place_rock(variant, STONE_PROFILES[profile_index], zone)
+				or _place_rock(variant, STONE_PROFILES[-2], Vector2(8.0, length - 20.0))):
+			placed += 1
+	return placed
+
+
 func _place_rock(variant: Dictionary, profile: Dictionary, zone: Vector2) -> bool:
 	var talus: bool = profile.get("talus", false)
 	for attempt in range(80 if talus else 220):
@@ -234,6 +290,145 @@ func _add_prop(parent: Node3D, entry: Dictionary, point: Vector3, size: float, y
 	parent.add_child(instance, true)
 	instance.global_position = point - Vector3.UP * 0.025
 	return instance
+
+
+func _spawn_combined_rocks(parent: Node3D, cache_key: String, material: Material, placements: Array[Dictionary]) -> void:
+	var group := parent.get_node_or_null(NodePath("Stones")) as Node3D
+	if group == null:
+		group = Node3D.new()
+		group.name = "Stones"
+		group.set_meta("category", STONE)
+		parent.add_child(group)
+	var collisions_root := group.get_node_or_null(NodePath("RockCollisions")) as Node3D
+	if collisions_root == null:
+		collisions_root = Node3D.new()
+		collisions_root.name = "RockCollisions"
+		group.add_child(collisions_root)
+
+	var inv_parent := group.global_transform.affine_inverse()
+	var cached: Dictionary = _combined_rock_meshes.get(cache_key, {})
+	var combined_mesh: ArrayMesh = cached.get("mesh") as ArrayMesh
+	var meta_instances: Array[Dictionary] = []
+	if combined_mesh != null:
+		meta_instances = cached["meta"]
+		for info in placements:
+			var variant: Dictionary = info["variant"]
+			var point: Vector3 = info["point"]
+			var size: float = float(info["size"])
+			var yaw: float = float(info["yaw"])
+			var world_xform := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), point - Vector3.UP * 0.025)
+			_add_rock_collision_at(collisions_root, world_xform, variant["hull"], size, info)
+	else:
+		var out_verts := PackedVector3Array()
+		var out_norms := PackedVector3Array()
+		var out_uvs := PackedVector2Array()
+		var out_indices := PackedInt32Array()
+		var has_uvs := true
+		var has_norms := true
+
+		for info in placements:
+			var variant: Dictionary = info["variant"]
+			var point: Vector3 = info["point"]
+			var size: float = float(info["size"])
+			var yaw: float = float(info["yaw"])
+			var world_xform := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), point - Vector3.UP * 0.025)
+			var local_xform := inv_parent * world_xform
+			var normal_basis := local_xform.basis.orthonormalized()
+
+			var src_verts: PackedVector3Array = variant.get("verts", PackedVector3Array())
+			var src_norms: PackedVector3Array = variant.get("norms", PackedVector3Array())
+			var src_uvs: PackedVector2Array = variant.get("uvs", PackedVector2Array())
+			var src_idx: PackedInt32Array = variant.get("indices", PackedInt32Array())
+			if src_verts.is_empty():
+				continue
+			var base_v := out_verts.size()
+			out_verts.resize(base_v + src_verts.size())
+			for i in src_verts.size():
+				out_verts[base_v + i] = local_xform * src_verts[i]
+			if src_norms.size() == src_verts.size():
+				out_norms.resize(base_v + src_norms.size())
+				for i in src_norms.size():
+					out_norms[base_v + i] = (normal_basis * src_norms[i]).normalized()
+			else:
+				has_norms = false
+			if src_uvs.size() == src_verts.size():
+				out_uvs.resize(base_v + src_uvs.size())
+				for i in src_uvs.size():
+					out_uvs[base_v + i] = src_uvs[i]
+			else:
+				has_uvs = false
+			if not src_idx.is_empty():
+				var base_i := out_indices.size()
+				out_indices.resize(base_i + src_idx.size())
+				for i in src_idx.size():
+					out_indices[base_i + i] = base_v + src_idx[i]
+			else:
+				var base_i := out_indices.size()
+				out_indices.resize(base_i + src_verts.size())
+				for i in src_verts.size():
+					out_indices[base_i + i] = base_v + i
+
+			meta_instances.append({
+				"stone_index": int(info.get("stone_index", -1)),
+				"group": str(info.get("group", "Stones")),
+				"label": str(variant.get("label", "")),
+				"station_m": float(info.get("station", 0.0)),
+				"lateral_m": float(info.get("lateral", 0.0)),
+				"size": size,
+				"point": point,
+			})
+			_add_rock_collision_at(collisions_root, world_xform, variant["hull"], size, info)
+
+		if out_verts.is_empty():
+			return
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = out_verts
+		if has_norms and out_norms.size() == out_verts.size():
+			arrays[Mesh.ARRAY_NORMAL] = out_norms
+		if has_uvs and out_uvs.size() == out_verts.size():
+			arrays[Mesh.ARRAY_TEX_UV] = out_uvs
+		arrays[Mesh.ARRAY_INDEX] = out_indices
+		combined_mesh = ArrayMesh.new()
+		combined_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_combined_rock_meshes[cache_key] = {"mesh": combined_mesh, "meta": meta_instances}
+	var batch := MeshInstance3D.new()
+	batch.name = "CombinedRocks"
+	batch.mesh = combined_mesh
+	batch.material_override = material
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if sector_stream == null:
+		batch.visibility_range_end = 395.0
+		batch.visibility_range_end_margin = 20.0
+	batch.set_meta("category", STONE)
+	batch.set_meta("stone_instances", meta_instances)
+	batch.set_meta("stone_count", meta_instances.size())
+	group.add_child(batch, true)
+
+
+func _add_rock_collision_at(parent: Node3D, world_xform: Transform3D, hull: PackedVector3Array, size: float, info: Dictionary) -> void:
+	var points := PackedVector3Array()
+	points.resize(hull.size())
+	for i in hull.size():
+		points[i] = hull[i] * size
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var body := StaticBody3D.new()
+	body.name = "RockCollision"
+	body.top_level = true
+	body.collision_layer = _collision_mask
+	body.collision_mask = 0
+	body.set_meta("collision_role", "obstacle")
+	body.set_meta("station_m", float(info.get("station", 0.0)))
+	if info.has("lateral"):
+		body.set_meta("lateral_m", float(info.get("lateral", 0.0)))
+	if info.has("stone_index"):
+		body.set_meta("stone_index", int(info.get("stone_index", -1)))
+	parent.add_child(body, true)
+	body.global_transform = Transform3D(world_xform.basis.orthonormalized(), world_xform.origin)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
 
 
 func _add_rock_collision(rock: MeshInstance3D, hull: PackedVector3Array, size: float) -> void:
@@ -341,6 +536,7 @@ func _load_models() -> bool:
 	if not index is Dictionary:
 		push_error("Missing CDI prop index")
 		return false
+	var stone_materials := {}
 	for kind in [SPECTATOR, ANIMAL, STONE]:
 		_variants[kind] = []
 		for entry: Dictionary in index.get(kind, []):
@@ -359,26 +555,40 @@ func _load_models() -> bool:
 			if mesh_node != null and mesh_node.mesh != null:
 				var material := mesh_node.get_active_material(0) as StandardMaterial3D
 				if material != null:
-					material = material.duplicate() as StandardMaterial3D
-					material.disable_fog = true
-					material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+					var resolved_material: Material
 					if kind == STONE:
 						var suffix := "" if _variants[kind].size() % 2 == 0 else "_02"
-						material.albedo_texture = load(RallyVisualSectorStream.CDI_TEXTURES
-							+ "roca_suelta" + suffix + ".png") as Texture2D
-						material.albedo_color = Color.WHITE
+						if not stone_materials.has(suffix):
+							var stone_std := material.duplicate() as StandardMaterial3D
+							stone_std.disable_fog = true
+							stone_std.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+							stone_std.albedo_texture = load(RallyVisualSectorStream.CDI_TEXTURES
+								+ "roca_suelta" + suffix + ".png") as Texture2D
+							stone_std.albedo_color = Color.WHITE
+							stone_materials[suffix] = ObjectMaterial.from_standard(stone_std)
+						resolved_material = stone_materials[suffix]
 					else:
+						material = material.duplicate() as StandardMaterial3D
+						material.disable_fog = true
+						material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 						material.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 						material.billboard_keep_scale = true
 						material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 						material.alpha_scissor_threshold = 0.44
 						material.cull_mode = BaseMaterial3D.CULL_DISABLED
 						material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+						resolved_material = ObjectMaterial.from_standard(material)
 					var variant := {"label": str(entry.file).get_basename(), "mesh": mesh_node.mesh,
-						"material": ObjectMaterial.from_standard(material)}
+						"material": resolved_material}
 					if kind == STONE:
 						var hull := mesh_node.mesh.create_convex_shape(true, true)
 						variant["hull"] = hull.points
+						if mesh_node.mesh.get_surface_count() > 0:
+							var surf := mesh_node.mesh.surface_get_arrays(0)
+							variant["verts"] = surf[Mesh.ARRAY_VERTEX] if surf[Mesh.ARRAY_VERTEX] != null else PackedVector3Array()
+							variant["norms"] = surf[Mesh.ARRAY_NORMAL] if surf[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+							variant["uvs"] = surf[Mesh.ARRAY_TEX_UV] if surf[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+							variant["indices"] = surf[Mesh.ARRAY_INDEX] if surf[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 					_variants[kind].append(variant)
 			scene.free()
 		if _variants[kind].is_empty():

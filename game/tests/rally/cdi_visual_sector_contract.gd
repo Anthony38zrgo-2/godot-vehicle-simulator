@@ -23,7 +23,7 @@ func _has_road(track: RallyTrackCollisionBuilder, p: Vector3) -> bool:
 
 func _wait_for_sector(stream: Node3D, path: String) -> bool:
 	for frame in range(650):
-		if stream.get_children().any(func(node: Node) -> bool: return node.scene_file_path == path):
+		if stream.get_children().any(func(node: Node) -> bool: return node.scene_file_path == path and (not (node is Node3D) or (node as Node3D).visible)):
 			return true
 		await process_frame
 	return false
@@ -66,28 +66,95 @@ func _verify() -> void:
 		return
 	if not _require(await _wait_for_sector(stream, start_sector), "Missing starting detail"):
 		return
+	# Allow the vehicle-centered grass stream to update after the start teleport.
+	for frame in range(2):
+		await process_frame
 	var first_tile: Node = stream.get_children().filter(
 		func(node: Node) -> bool: return node.scene_file_path == start_sector).front()
 	var first_tile_id := first_tile.get_instance_id()
 	var first_objects := first_tile.get_node("SectorObjects")
 	var props := session.get_node("StageProps")
+	var grass := session.get_node("StageGrass")
+	var start_grass_cells: Array[Vector2i] = grass.get_active_ichu_cells()
+	var prop_counts: Dictionary = props.get_meta("counts")
 	if not _require(first_objects.get_child_count() > 0 and props.get_child_count() == 0
-			and props.get_meta("counts").rocks == 200
-			and session.get_node("StageGrass").get_child_count() == 0,
+			and prop_counts.base_rocks == 200 and prop_counts.base_large_rocks > 0
+			and prop_counts.extra_large_rocks == roundi(prop_counts.base_large_rocks * 0.5)
+			and prop_counts.rocks == prop_counts.base_rocks + prop_counts.extra_large_rocks,
 			"Procedural scenery was not assigned to the terrain sectors"):
 		return
-	var grass_stats: Dictionary = session.get_node("StageGrass").get_meta("height_stats", {})
+	if not _require(not start_grass_cells.is_empty(), "No ichu cells near the vehicle"):
+		return
+	var start_cell: Vector2i = start_grass_cells.front()
+	var start_batches: Array[MultiMeshInstance3D] = grass.get_ichu_cell_batches(start_cell)
+	var first_batch: MultiMeshInstance3D = start_batches.front() if not start_batches.is_empty() else null
+	var first_slot: int = int(first_batch.get_meta("ichu_slot", -1)) if first_batch != null else -1
+	var billboard_shader := preload("res://shaders/props/psx_ichu_cutout.gdshader")
+	var addon_shader := preload("res://shaders/props/stylized_ichu.gdshader")
+	var cached_cells: Dictionary = grass.get("_ichu_cells")
+	var entries: Array[Dictionary] = grass.get("_ichu_entries")
+	var billboard_count := 0
+	var addon_count := 0
+	for variants: Dictionary in cached_cells.values():
+		for slot: int in variants:
+			var buffer: PackedFloat32Array = variants[slot]
+			var material := entries[slot]["material"] as ShaderMaterial
+			if material.shader == billboard_shader and material.get_shader_parameter("billboard_y"):
+				billboard_count += buffer.size() / 12
+			elif material.shader == addon_shader and not material.get_shader_parameter("billboard_y"):
+				addon_count += buffer.size() / 12
+	if not _require(first_batch != null and billboard_count > 0
+			and addon_count == roundi((billboard_count + addon_count) * 0.70),
+			"Ichu should use 30% original billboards and 70% addon meshes"):
+		return
+	var prepared_cells: Dictionary = grass.get("_ichu_prepared")
+	var prepared_instances := 0
+	for p_slots: Dictionary in prepared_cells.values():
+		for rec: Dictionary in p_slots.values():
+			prepared_instances += int((rec["multimesh"] as MultiMesh).instance_count)
+	if not _require(prepared_cells.size() == cached_cells.size()
+			and prepared_instances == billboard_count + addon_count,
+			"Prepared ichu MultiMeshes must match the exact source population (%d vs %d)" % [prepared_instances, billboard_count + addon_count]):
+		return
+	var bush_batches := stream.find_children("BushSector*", "MultiMeshInstance3D", true, false)
+	var bush_range_ok := not bush_batches.is_empty()
+	for batch in bush_batches:
+		var material := (batch as MultiMeshInstance3D).material_override as ShaderMaterial
+		var outline := material.next_pass as ShaderMaterial if material != null else null
+		bush_range_ok = bush_range_ok and (material != null and material.shader == billboard_shader
+			and outline != null and outline.get_shader_parameter("player_range_enabled")
+			and batch.has_node("BushCollision"))
+	if not _require(bush_range_ok, "Bushes and their outlines must share the grass range while keeping their colliders"):
+		return
+	var first_grass_mesh := first_batch.multimesh.buffer
+	var expected_stride := 16 if first_batch.multimesh.use_custom_data else 12
+	if not _require(first_grass_mesh.size() == first_batch.multimesh.instance_count * expected_stride,
+			"Ichu render buffer stride mismatch (expected %d floats per instance)" % expected_stride):
+		return
+	var pool_stats_start: Dictionary = grass.get_ichu_pool_stats()
+	# Verify Phase 5 combined rocks keep 1:1 collision bodies inside active sectors.
+	var combined_stone_visuals := 0
+	var rock_collision_bodies := 0
+	for combined_mi in stream.find_children("CombinedRocks*", "MeshInstance3D", true, false):
+		combined_stone_visuals += int(combined_mi.get_meta("stone_count", 0))
+	for rock_body in stream.find_children("RockCollision*", "StaticBody3D", true, false):
+		if rock_body.get_meta("collision_role", "") == "obstacle":
+			rock_collision_bodies += 1
+	if not _require(rock_collision_bodies >= combined_stone_visuals and rock_collision_bodies > 0,
+			"Combined rocks lost one or more physical RockCollision bodies"):
+		return
+	var grass_stats: Dictionary = grass.get_meta("height_stats", {})
 	var bush_stats: Dictionary = session.get_node("StageBushes").get_meta("height_stats", {})
 	print("CDI_GRASS_HEIGHT_CHECK ", grass_stats)
 	print("CDI_BUSH_HEIGHT_CHECK ", bush_stats)
 	if not _require(not grass_stats.is_empty()
-			and session.get_node("StageGrass").custom_variants.size() == 4
+			and grass.custom_variants.size() == 4
 			and is_equal_approx(float(grass_stats.get("instance_scale", 0.0)), 0.575)
 			and float(grass_stats.get("max_height_m", 0.0)) > float(grass_stats.get("min_height_m", 0.0)) + 0.35
 			and int(grass_stats.get("clusters", 0)) > 200
 			and int(grass_stats.get("gis_skipped", 0)) > 50
 			and float(grass_stats.get("min_spacing_m", 0.0)) >= 0.30,
-			"CDI grass must use the 4 2D cards at 0.575x with GIS filtering, spacing and clusters"):
+			"CDI ichu must preserve the scatter profile, GIS filtering, spacing and clusters"):
 		return
 	if not _require(not bush_stats.is_empty()
 			and is_equal_approx(float(bush_stats.get("instance_scale", 0.0)), 1.32),
@@ -131,6 +198,10 @@ func _verify() -> void:
 		return
 	for frame in range(10):
 		await process_frame
+	if not _require(not grass.is_ichu_cell_active(start_cell)
+			and not first_batch.visible and first_batch.multimesh == null,
+			"Distant ichu cell was not deactivated and returned to the pool"):
+		return
 	if not _require(not ResourceLoader.has_cached(start_sector) and stream.get_child_count() < index.sectors.size(),
 			"The starting mesh was not released"):
 		return
@@ -139,6 +210,21 @@ func _verify() -> void:
 		return
 	vehicle.global_position = first + Vector3.UP
 	if not _require(await _wait_for_sector(stream, start_sector), "Returning did not reload starting detail"):
+		return
+	for frame in range(5):
+		await process_frame
+	var reloaded_batches: Array[MultiMeshInstance3D] = grass.get_ichu_cell_batches(start_cell)
+	var reloaded_slot_batch: MultiMeshInstance3D = null
+	for b in reloaded_batches:
+		if int(b.get_meta("ichu_slot", -1)) == first_slot:
+			reloaded_slot_batch = b
+			break
+	var pool_stats_end: Dictionary = grass.get_ichu_pool_stats()
+	if not _require(grass.is_ichu_cell_active(start_cell)
+			and reloaded_slot_batch != null and reloaded_slot_batch.visible
+			and reloaded_slot_batch.multimesh.buffer == first_grass_mesh
+			and int(pool_stats_end.get("pool_total", 0)) == int(pool_stats_start.get("pool_total", 0)),
+			"Returning must reactivate the same ichu data from the pool without expanding it"):
 		return
 	var reloaded: Node = stream.get_children().filter(
 		func(node: Node) -> bool: return node.scene_file_path == start_sector).front()

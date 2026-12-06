@@ -7,6 +7,7 @@ const RELEASE_RADIUS_M := 690.0
 const START_RADIUS_M := 150.0
 const LOOK_AHEAD_S := 3.0
 const MAX_REQUESTS := 2
+const SECTOR_FRAME_BUDGET_US := 800
 const CDI_TERRAIN := preload("res://shaders/terrain/terrain_near_blend.gdshader")
 const CDI_BACKDROP := preload("res://shaders/terrain/terrain_mid_backdrop.gdshader")
 const CDI_REGIONAL := preload("res://shaders/terrain/terrain_far_regional.gdshader")
@@ -36,9 +37,15 @@ const CDI_LAYERS := [
 var _vehicle: RigidBody3D
 var _sectors: Array[Dictionary] = []
 var _pending := {}
+var _preparing := {}
 var _active := {}
+var _retiring: Array[Node3D] = []
 var _failed := {}
 var _content := {}
+var _sector_generation: int = 0
+var _material_adjuster: RallyStageVisualMaterialAdjuster = null
+var sector_frame_budget_us: int = SECTOR_FRAME_BUDGET_US
+var _in_initial_configure: bool = false
 var _sector_dir := ""
 var _cell_m := 256.0
 var terrain_palette: Texture2DArray
@@ -67,6 +74,10 @@ var use_rust_backend: bool = true
 var _rust_gis: RefCounted = null
 var ichu_color_seed := Vector2.ZERO
 var ichu_biome_preset := "terrain.biome.andean_puna"
+var prediction_velocity_override_enabled: bool = false
+var prediction_velocity_override: Vector3 = Vector3.ZERO
+var perf_telemetry_enabled: bool = false
+var _perf_frame: Dictionary = {}
 
 
 func load_cdi_palette(stage_dir: String) -> bool:
@@ -474,14 +485,17 @@ func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m:
 	if required.is_empty():
 		push_error("No terrain sector covers the stage start")
 		return false
+	_in_initial_configure = true
 	while not required.is_empty():
 		_tick(start, start)
 		for i in range(required.size() - 1, -1, -1):
 			if _failed.has(required[i]):
+				_in_initial_configure = false
 				return false
 			if _active.has(required[i]):
 				required.remove_at(i)
 		await get_tree().process_frame
+	_in_initial_configure = false
 	_update_regional_lighting(0.0)
 	set_process(true)
 	print("RALLY_VISUAL_STREAM_READY active=", _active.size(), " total=", _sectors.size())
@@ -531,13 +545,89 @@ func _ready() -> void:
 	set_process(false)
 
 
+func _exit_tree() -> void:
+	_sector_generation += 1
+	_pending.clear()
+	for state_var in _preparing.values():
+		var state: Dictionary = state_var as Dictionary
+		var inst := state.get("instance") as Node
+		if is_instance_valid(inst) and inst.get_parent() == null:
+			inst.free()
+	_preparing.clear()
+	for node in _retiring:
+		if is_instance_valid(node):
+			node.queue_free()
+	_retiring.clear()
+	if is_instance_valid(_material_adjuster):
+		_material_adjuster.free()
+		_material_adjuster = null
+
+
+func _ensure_material_adjuster() -> RallyStageVisualMaterialAdjuster:
+	if not is_instance_valid(_material_adjuster):
+		_material_adjuster = RallyStageVisualMaterialAdjuster.new()
+	return _material_adjuster
+
+
+func ensure_point_ready_for_recovery(world_pos: Vector3) -> void:
+	var path := sector_for_point(world_pos)
+	if path.is_empty() or _active.has(path) or _failed.has(path):
+		return
+	if _preparing.has(path):
+		while _preparing.has(path):
+			_step_preparing_sector(path, 0, true)
+		return
+	var packed: PackedScene = null
+	if _pending.has(path):
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_pending.erase(path)
+			packed = ResourceLoader.load_threaded_get(path) as PackedScene
+	if packed == null:
+		packed = load(path) as PackedScene
+		_pending.erase(path)
+	if packed != null:
+		_attach_sector_sync(path, packed)
+
+
 func _process(_delta: float) -> void:
 	if _asphalt_material != null and not _procedural_surface_enabled and is_instance_valid(road_wetness):
 		_asphalt_material.set_shader_parameter("wetness", road_wetness.get_wetness())
 	var point := _vehicle.global_position
-	var velocity := _vehicle.linear_velocity * LOOK_AHEAD_S
+	var effective_velocity := prediction_velocity_override if prediction_velocity_override_enabled else _vehicle.linear_velocity
+	var velocity := effective_velocity * LOOK_AHEAD_S
 	_tick(Vector2(point.x, point.z), Vector2(point.x + velocity.x, point.z + velocity.z))
 	_update_regional_lighting(_delta)
+
+
+func set_prediction_velocity_override(enabled: bool, velocity: Vector3 = Vector3.ZERO) -> void:
+	prediction_velocity_override_enabled = enabled
+	prediction_velocity_override = velocity
+
+
+func consume_perf_frame() -> Dictionary:
+	var out := _perf_frame
+	_perf_frame = {}
+	return out
+
+
+func _ensure_perf_frame() -> void:
+	if _perf_frame.is_empty():
+		_perf_frame = {
+			"tick_total_us": 0,
+			"release_us": 0,
+			"attach_total_us": 0,
+			"attach_instantiate_us": 0,
+			"attach_adjust_us": 0,
+			"attach_factories_us": 0,
+			"sectors_attached": 0,
+			"sectors_released": 0,
+			"objects_created": 0,
+			"active_sectors": _active.size(),
+			"pending_requests": _pending.size(),
+			"oldest_pending_age_ms": 0.0,
+			"sector_events": [] as Array[String],
+		}
 
 
 var _light_refresh := 0.0
@@ -648,6 +738,10 @@ func _distance_sq(point: Vector2, rect: Rect2) -> float:
 
 
 func _tick(point: Vector2, look_ahead: Vector2) -> void:
+	var tick_t0 := Time.get_ticks_usec()
+	var budget_us := 0 if (_in_initial_configure or DisplayServer.get_name() == "headless") else sector_frame_budget_us
+	if perf_telemetry_enabled:
+		_ensure_perf_frame()
 	var candidates: Array[Dictionary] = []
 	var keep := {}
 	for sector in _sectors:
@@ -656,30 +750,85 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 		var path: String = sector.path
 		if here <= RELEASE_RADIUS_M * RELEASE_RADIUS_M or future <= LOAD_RADIUS_M * LOAD_RADIUS_M:
 			keep[path] = true
-		var already_requested := _active.has(path) or _pending.has(path) or _failed.has(path)
+		var already_requested := _active.has(path) or _preparing.has(path) or _pending.has(path) or _failed.has(path)
 		if minf(here, future) <= LOAD_RADIUS_M * LOAD_RADIUS_M and not already_requested:
 			candidates.append({"path": path, "priority": minf(here, future + 10000.0)})
+
+	# 1. Retire sectors outside keep (decoupled from _active so quick reentry never collides).
+	var release_t0 := Time.get_ticks_usec() if perf_telemetry_enabled else 0
 	for path: String in _active.keys():
 		if not keep.has(path):
-			_active[path].queue_free()
+			var node: Node3D = _active[path]
 			_active.erase(path)
-	for path: String in _pending.keys():
-		var status := ResourceLoader.load_threaded_get_status(path)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			continue
-		_pending.erase(path)
-		if status != ResourceLoader.THREAD_LOAD_LOADED:
-			_failed[path] = true
-			push_error("Could not load terrain sector: " + path)
-			continue
-		var packed := ResourceLoader.load_threaded_get(path) as PackedScene
-		if packed == null:
-			_failed[path] = true
-			push_error("Invalid terrain sector scene: " + path)
-			continue
-		if keep.has(path):
-			_attach_sector(path, packed)
-			break # Limit instantiation and rendering uploads to one sector per frame.
+			if is_instance_valid(node):
+				node.visible = false
+				if budget_us <= 0:
+					node.queue_free()
+				else:
+					_retiring.append(node)
+			if perf_telemetry_enabled:
+				_perf_frame["sectors_released"] = int(_perf_frame["sectors_released"]) + 1
+				(_perf_frame["sector_events"] as Array[String]).append("-" + path.get_file().get_basename())
+	for path: String in _preparing.keys():
+		if not keep.has(path):
+			var state: Dictionary = _preparing[path]
+			_preparing.erase(path)
+			var inst := state.get("instance") as Node3D
+			if is_instance_valid(inst):
+				inst.visible = false
+				if inst.get_parent() == null:
+					inst.free()
+				elif budget_us <= 0:
+					inst.queue_free()
+				else:
+					_retiring.append(inst)
+	if perf_telemetry_enabled:
+		_perf_frame["release_us"] = int(_perf_frame["release_us"]) + (Time.get_ticks_usec() - release_t0)
+
+	# 2. Advance any sector already in preparing state within the frame budget.
+	if not _preparing.is_empty():
+		var prep_paths := _preparing.keys()
+		for prep_path: String in prep_paths:
+			if budget_us > 0 and (Time.get_ticks_usec() - tick_t0) >= budget_us:
+				break
+			var rem_us := maxi(1, budget_us - (Time.get_ticks_usec() - tick_t0)) if budget_us > 0 else 0
+			_step_preparing_sector(prep_path, rem_us, budget_us <= 0)
+
+	# 3. Promote at most one newly loaded threaded scene into _preparing (only if budget remains).
+	if _preparing.is_empty() and (budget_us <= 0 or (Time.get_ticks_usec() - tick_t0) < budget_us):
+		for path: String in _pending.keys():
+			var status := ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				continue
+			_pending.erase(path)
+			if status != ResourceLoader.THREAD_LOAD_LOADED:
+				_failed[path] = true
+				push_error("Could not load terrain sector: " + path)
+				continue
+			var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+			if packed == null:
+				_failed[path] = true
+				push_error("Invalid terrain sector scene: " + path)
+				continue
+			if keep.has(path):
+				if budget_us <= 0:
+					_attach_sector_sync(path, packed)
+				else:
+					_begin_preparing_sector(path, packed)
+					var rem_us := maxi(1, budget_us - (Time.get_ticks_usec() - tick_t0))
+					_step_preparing_sector(path, rem_us, false)
+				break # Limit instantiation and rendering uploads to one sector per frame.
+
+	# 4. Drain at most one retiring sector per frame if budget allows.
+	if not _retiring.is_empty() and (budget_us <= 0 or (Time.get_ticks_usec() - tick_t0) < budget_us):
+		var retire_t0 := Time.get_ticks_usec() if perf_telemetry_enabled else 0
+		var retiring_node: Node3D = _retiring.pop_front()
+		if is_instance_valid(retiring_node):
+			retiring_node.queue_free()
+		if perf_telemetry_enabled:
+			_perf_frame["release_us"] = int(_perf_frame["release_us"]) + (Time.get_ticks_usec() - retire_t0)
+
+	# 5. Queue new background loads prioritized by distance/lookahead.
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)
 	for candidate in candidates:
 		if _pending.size() >= MAX_REQUESTS:
@@ -690,31 +839,128 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 			# Keep headless validation on the main thread, one sector per frame.
 			var packed := load(path) as PackedScene
 			if packed != null:
-				_attach_sector(path, packed)
+				_attach_sector_sync(path, packed)
 			else:
 				_failed[path] = true
 				push_error("Invalid terrain sector scene: " + path)
 			break
 		if ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
-			_pending[path] = true
+			_pending[path] = Time.get_ticks_usec()
 		else:
 			_failed[path] = true
 			push_error("Could not queue terrain sector: " + path)
 
+	if perf_telemetry_enabled:
+		var now_us := Time.get_ticks_usec()
+		var oldest_age_ms := 0.0
+		for started_us in _pending.values():
+			if started_us is int:
+				oldest_age_ms = maxf(oldest_age_ms, float(now_us - int(started_us)) / 1000.0)
+		_perf_frame["tick_total_us"] = int(_perf_frame["tick_total_us"]) + (now_us - tick_t0)
+		_perf_frame["active_sectors"] = _active.size()
+		_perf_frame["pending_requests"] = _pending.size() + _preparing.size()
+		_perf_frame["oldest_pending_age_ms"] = oldest_age_ms
 
-func _attach_sector(path: String, packed: PackedScene) -> void:
-	var instance := packed.instantiate()
-	var adjuster := RallyStageVisualMaterialAdjuster.new()
-	adjuster.adjust_node(instance)
-	adjuster.free()
-	tune_materials(instance)
-	add_child(instance)
-	_active[path] = instance
-	var objects := Node3D.new()
-	objects.name = "SectorObjects"
-	instance.add_child(objects)
-	for factory: Callable in _content.get(path, []):
-		_build_sector_objects(objects, factory)
+
+func _begin_preparing_sector(path: String, packed: PackedScene) -> void:
+	_preparing[path] = {
+		"path": path,
+		"stage": 0,
+		"packed": packed,
+		"instance": null,
+		"objects": null,
+		"factory_cursor": 0,
+		"generation": _sector_generation,
+	}
+
+
+func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> void:
+	if not _preparing.has(path):
+		return
+	var state: Dictionary = _preparing[path]
+	if int(state["generation"]) != _sector_generation:
+		_preparing.erase(path)
+		return
+	var step_start := Time.get_ticks_usec()
+	if perf_telemetry_enabled:
+		_ensure_perf_frame()
+
+	# Stage 0: Instantiate PackedScene (indivisible).
+	if int(state["stage"]) == 0:
+		var t0 := Time.get_ticks_usec()
+		var packed: PackedScene = state["packed"]
+		var instance := packed.instantiate()
+		state["packed"] = null
+		state["instance"] = instance
+		state["stage"] = 1
+		var dt := Time.get_ticks_usec() - t0
+		if perf_telemetry_enabled:
+			_perf_frame["attach_instantiate_us"] = int(_perf_frame["attach_instantiate_us"]) + dt
+			_perf_frame["attach_total_us"] = int(_perf_frame["attach_total_us"]) + dt
+		if not drain_all and budget_us > 0 and (Time.get_ticks_usec() - step_start) >= budget_us:
+			return
+
+	# Stage 1: Adjust materials with persistent adjuster & add hidden terrain node to tree.
+	if int(state["stage"]) == 1:
+		var t1 := Time.get_ticks_usec()
+		var instance: Node3D = state["instance"] as Node3D
+		if instance != null:
+			instance.visible = false
+		_ensure_material_adjuster().adjust_node(state["instance"])
+		tune_materials(state["instance"])
+		add_child(state["instance"])
+		var objects := Node3D.new()
+		objects.name = "SectorObjects"
+		instance.add_child(objects)
+		state["objects"] = objects
+		state["stage"] = 2
+		var dt := Time.get_ticks_usec() - t1
+		if perf_telemetry_enabled:
+			_perf_frame["attach_adjust_us"] = int(_perf_frame["attach_adjust_us"]) + dt
+			_perf_frame["attach_total_us"] = int(_perf_frame["attach_total_us"]) + dt
+		if not drain_all and budget_us > 0 and (Time.get_ticks_usec() - step_start) >= budget_us:
+			return
+
+	# Stage 2: Execute SectorObjects factories incrementally under budget.
+	if int(state["stage"]) == 2:
+		var t2 := Time.get_ticks_usec()
+		var objects: Node3D = state["objects"]
+		var factories: Array = _content.get(path, [])
+		var cursor: int = int(state["factory_cursor"])
+		var created_before := _count_subtree_nodes(objects) if perf_telemetry_enabled else 0
+		while cursor < factories.size():
+			var factory: Callable = factories[cursor]
+			_build_sector_objects(objects, factory)
+			cursor += 1
+			if not drain_all and budget_us > 0 and (Time.get_ticks_usec() - step_start) >= budget_us:
+				break
+		state["factory_cursor"] = cursor
+		var dt := Time.get_ticks_usec() - t2
+		if perf_telemetry_enabled:
+			_perf_frame["attach_factories_us"] = int(_perf_frame["attach_factories_us"]) + dt
+			_perf_frame["attach_total_us"] = int(_perf_frame["attach_total_us"]) + dt
+			_perf_frame["objects_created"] = int(_perf_frame["objects_created"]) + maxi(0, _count_subtree_nodes(objects) - created_before)
+		if cursor >= factories.size():
+			var ready_node := state["instance"] as Node3D
+			if ready_node != null:
+				ready_node.visible = true
+			_active[path] = state["instance"]
+			_preparing.erase(path)
+			if perf_telemetry_enabled:
+				_perf_frame["sectors_attached"] = int(_perf_frame["sectors_attached"]) + 1
+				(_perf_frame["sector_events"] as Array[String]).append("+" + path.get_file().get_basename())
+
+
+func _attach_sector_sync(path: String, packed: PackedScene) -> void:
+	_begin_preparing_sector(path, packed)
+	_step_preparing_sector(path, 0, true)
+
+
+static func _count_subtree_nodes(root: Node) -> int:
+	var total := 0
+	for child in root.get_children():
+		total += 1 + _count_subtree_nodes(child)
+	return total
 
 
 func tune_materials(root: Node) -> void:
