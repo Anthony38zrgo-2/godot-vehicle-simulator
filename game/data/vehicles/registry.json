@@ -156,6 +156,22 @@
       "DifficultyRank": 8,
       "HandlingNote": "RR con péndulo contenido"
     },
+    "vodka-v4": {
+      "Id": "vodka-v4",
+      "Assets": "vodka-v4",
+      "Profile": "vodka-v4",
+      "Scene": "vodka_v4",
+      "Stage": "vodka_v4_stage",
+      "Proving": "vodka_v4_proving",
+      "Provenance": "HISTORICAL_PROVENANCE.json",
+      "SoundBank": "gt3-bank/trueno-gt-apex",
+      "ValidateSoundHashes": true,
+      "DisplayName": "Vodka V4",
+      "EngineType": "V4",
+      "DifficultyTier": "medium",
+      "DifficultyRank": 9,
+      "HandlingNote": "Motor trasero y tracción trasera"
+    },
     "gaz24": {
       "Id": "gaz_24_24_volga",
       "Assets": "gaz_24_24_volga",

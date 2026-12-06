@@ -1,0 +1,82 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/rally/rally_escort_vehicle.gd" id="1_vehicle"]
+[ext_resource type="PackedScene" path="res://assets/rally/vodka-v4/chassis.glb" id="2_chassis"]
+[ext_resource type="PackedScene" path="res://assets/rally/vodka-v4/wheel_front_left.glb" id="3_wheel_front_left"]
+[ext_resource type="PackedScene" path="res://assets/rally/vodka-v4/wheel_front_right.glb" id="4_wheel_front_right"]
+[ext_resource type="PackedScene" path="res://assets/rally/vodka-v4/wheel_rear_left.glb" id="5_wheel_rear_left"]
+[ext_resource type="PackedScene" path="res://assets/rally/vodka-v4/wheel_rear_right.glb" id="6_wheel_rear_right"]
+[ext_resource type="Script" path="res://scripts/rally/rally_vehicle_audio.gd" id="7_audio"]
+[ext_resource type="Script" path="res://scripts/rally/rally_vehicle_vfx.gd" id="8_vfx"]
+[ext_resource type="Script" path="res://scripts/rally/rally_toon_surface.gd" id="9_toon"]
+
+[ext_resource type="Texture2D" path="res://assets/rally/liveries/vodka-v4_livery_data.png" id="paint_mask"]
+[ext_resource type="Texture2D" path="res://assets/rally/liveries/vodka-v4_glass_reflection.png" id="glass_mask"]
+[ext_resource type="Texture2D" path="res://assets/rally/vodka-v4/wheel_livery_mask.png" id="wheel_mask"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_gaz24"]
+friction = 0.9
+bounce = 0.0
+
+[node name="VodkaV4" type="RigidBody3D"]
+collision_layer = 2
+collision_mask = 1
+physics_material_override = SubResource("PhysicsMaterial_gaz24")
+can_sleep = false
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 8
+script = ExtResource("1_vehicle")
+rally_profile_path = "res://data/vehicles/vodka-v4/vehicle.json"
+asset_manifest_path = "res://assets/rally/vodka-v4/manifest.json"
+rally_collision_path = "res://assets/rally/vodka-v4/collision.json"
+cockpit_camera_enabled = false
+
+[node name="Chassis" parent="." instance=ExtResource("2_chassis")]
+script = ExtResource("9_toon")
+pixel_albedo = true
+wheel_livery_material = "VodkaV4_LiveryWheel"
+wheel_livery_mask = ExtResource("wheel_mask")
+banded_paint_materials = PackedStringArray("VodkaV4Exterior_Mat")
+banded_paint_mask = ExtResource("paint_mask")
+banded_paint_downward_normal = 0.88
+banded_paint_height_range = Vector2(0.32, 1.09)
+banded_paint_end_drop = Vector2(0.045, 0.025)
+glass_reflection_material = "VodkaV4_Cristales"
+glass_full_surface = true
+glass_reflection_mask = ExtResource("glass_mask")
+
+[node name="VehicleVFX" type="Node3D" parent="."]
+script = ExtResource("8_vfx")
+
+[node name="WheelFrontLeft" type="Node3D" parent="."]
+
+[node name="WheelVisual" type="Node3D" parent="WheelFrontLeft"]
+
+[node name="WheelMesh" parent="WheelFrontLeft/WheelVisual" instance=ExtResource("3_wheel_front_left")]
+
+[node name="WheelFrontRight" type="Node3D" parent="."]
+
+[node name="WheelVisual" type="Node3D" parent="WheelFrontRight"]
+
+[node name="WheelMesh" parent="WheelFrontRight/WheelVisual" instance=ExtResource("4_wheel_front_right")]
+
+[node name="WheelRearLeft" type="Node3D" parent="."]
+
+[node name="WheelVisual" type="Node3D" parent="WheelRearLeft"]
+
+[node name="WheelMesh" parent="WheelRearLeft/WheelVisual" instance=ExtResource("5_wheel_rear_left")]
+
+[node name="WheelRearRight" type="Node3D" parent="."]
+
+[node name="WheelVisual" type="Node3D" parent="WheelRearRight"]
+
+[node name="WheelMesh" parent="WheelRearRight/WheelVisual" instance=ExtResource("6_wheel_rear_right")]
+
+[node name="VehicleAudio" type="Node3D" parent="."]
+script = ExtResource("7_audio")
+engine_bank_manifest_path = "res://sounds/banks/gt3-bank/trueno-gt-apex/manifest.json"
+vehicle_path = NodePath("..")
+use_emitter_position_override = true
+engine_position_override = Vector3(0, 0.48, 1.36)
+exhaust_position_override = Vector3(-0.45, 0.28, 1.98)

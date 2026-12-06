@@ -1,0 +1,126 @@
+{
+  "contract_version": 1,
+  "vehicle_id": "vodka-v4",
+  "source": {
+    "model": "Ukrainer 79",
+    "archive": "ukrainer-79-low-poly-model.zip",
+    "fbx": "source/zaz_968.fbx",
+    "fbx_sha256": "0f0b15ae51e20e4066fdcb6783a963020ed5468e32c183a534dbf0695efe9aa0",
+    "generator": "D:\\RallyManiacAssets\\cdi_stylized\\vodka-v4\\export.py",
+    "active_wheels": {
+      "archive": "hello-neighbor-old-wheel.zip",
+      "mesh": "source/wheel.fbx",
+      "mesh_sha256": "fa9b64d23b5f7d1f36d8e1f5af76471aefa033605efe348ba7abb5d836ee4a73",
+      "generator": "D:\\RallyManiacAssets\\cdi_stylized\\vodka-v4\\livery-wheel\\export_wheels.py",
+      "mask_generator": "D:\\RallyManiacAssets\\cdi_stylized\\vodka-v4\\livery-wheel\\mask.py",
+      "fit": "Ukrainer 79 native wheel envelope and pivots."
+    }
+  },
+  "coordinate_system": {
+    "forward": "-Z",
+    "right": "+X",
+    "up": "+Y",
+    "visual_physics_offset_metres": 0
+  },
+  "chassis": {
+    "path": "chassis.glb",
+    "sha256": "3f746a2a6abb618f2e63f31c5f744ae89239164dbbe32f418488f9e3290bb6b4",
+    "size_bytes": 1061496,
+    "exported_nodes": [
+      "VodkaV4Exterior"
+    ]
+  },
+  "wheels": {
+    "front_left": {
+      "path": "wheel_front_left.glb",
+      "sha256": "d93768654dd662d4f2986d116a8666572b4130514d72287aa18b0ea932397f92",
+      "size_bytes": 598540
+    },
+    "rear_left": {
+      "path": "wheel_rear_left.glb",
+      "sha256": "14648a5a2762979561c0cb785091df0259b4a6deb060a73a41bc87d1c83517c7",
+      "size_bytes": 598540
+    },
+    "front_right": {
+      "path": "wheel_front_right.glb",
+      "sha256": "5605e436b480edc7e63df5c4126cae8dd4b90bdb34cc96ec2a65f38858311241",
+      "size_bytes": 598544
+    },
+    "rear_right": {
+      "path": "wheel_rear_right.glb",
+      "sha256": "e8654a953ba5b24f5d8ff9681fdcc4159d8887c21204c94dd5d0680a0d50e58f",
+      "size_bytes": 598540
+    }
+  },
+  "wheel_pivots": {
+    "front_left": {
+      "center_metres": {
+        "x": -0.551012,
+        "y": 0.255913,
+        "z": -1.072685
+      },
+      "radius_metres": 0.255913,
+      "width_metres": 0.192015
+    },
+    "rear_left": {
+      "center_metres": {
+        "x": -0.551012,
+        "y": 0.255913,
+        "z": 1.072685
+      },
+      "radius_metres": 0.255913,
+      "width_metres": 0.192015
+    },
+    "front_right": {
+      "center_metres": {
+        "x": 0.551012,
+        "y": 0.255913,
+        "z": -1.072685
+      },
+      "radius_metres": 0.255913,
+      "width_metres": 0.192015
+    },
+    "rear_right": {
+      "center_metres": {
+        "x": 0.551012,
+        "y": 0.255913,
+        "z": 1.072685
+      },
+      "radius_metres": 0.255913,
+      "width_metres": 0.192015
+    }
+  },
+  "geometry": {
+    "front_axle_z": -1.072685,
+    "rear_axle_z": 1.072685,
+    "wheelbase": 2.14537,
+    "front_track": 1.102024,
+    "rear_track": 1.102024
+  },
+  "collision": {
+    "path": "collision.json",
+    "sha256": "d1d21d64d549ec85c3afb76d9c334d3e7e23498017316e75ae9bd9928cdc98b5",
+    "size_bytes": 2038
+  },
+  "bounds_world_metres": {
+    "min_godot": [
+      -0.751384,
+      0.15721,
+      -1.728184
+    ],
+    "max_godot": [
+      0.754158,
+      1.293156,
+      2.021954
+    ]
+  },
+  "capabilities": {
+    "cockpit": false,
+    "damage_variants": 0
+  },
+  "wheel_livery_mask": {
+    "path": "wheel_livery_mask.png",
+    "sha256": "2247baf88f2f33f0340eb36afb555e7481718c062d03e3b3acc54c45196e0da8",
+    "size_bytes": 29845
+  }
+}

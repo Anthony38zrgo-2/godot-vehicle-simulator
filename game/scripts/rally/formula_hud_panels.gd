@@ -164,6 +164,8 @@ func _draw_damage(rect: Rect2) -> void:
 	]
 
 	var row_start_y := rect.position.y + 27.0
+	if bool(eng_snap.get("air_cooled", false)):
+		rows.remove_at(0)
 	var row_step := 28.0
 	var inner_w := rect.size.x - 20.0
 	for i in rows.size():
@@ -515,6 +517,7 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 	var engine: Dictionary = snapshot.get("engine", {})
 	var oil: Dictionary = engine.get("oil", {})
 	var water: Dictionary = engine.get("water", {})
+	var air_cooled := bool(engine.get("air_cooled", false))
 	var indicators: Dictionary = snapshot.get("hud_indicators", {})
 
 	var half_w := rect.size.x * 0.5
@@ -526,11 +529,11 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 		1.0
 	)
 
-	var water_c := float(water.get("temperature_c", -1.0))
+	var water_c := float(engine.get("block", {}).get("temperature_c", -1.0)) if air_cooled else float(water.get("temperature_c", -1.0))
 	var water_color: Color = indicators.get("water_color", Cmr2Style.TEXT_STANDING)
 	_draw_vital_column(
 		Rect2(rect.position.x + 6.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
-		"WATER",
+		"MOTOR" if air_cooled else "WATER",
 		("%d °C" % roundi(water_c)) if water_c >= 0.0 else "-- °C",
 		water_color
 	)

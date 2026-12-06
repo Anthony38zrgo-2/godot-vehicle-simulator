@@ -394,6 +394,16 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 	generated_heat += float(engine_config.get("solar_heat_gain_w_per_kw_m2", 0.0)) * maxf(irradiance_w_m2, 0.0) / 1000.0
 	var dt := clampf(delta, 0.001, 0.05)
 	var block_c := engine_block_temperature_c
+	var air_cooled := bool(engine_config.get("air_cooled", false))
+	var air_rejected := 0.0
+	if air_cooled:
+		var fan_speed := clampf(rpm / maxf(design_max_rpm, 1.0), 0.0, 1.0)
+		var airflow := sqrt(maxf(air_density_kg_m3, 0.0) / 1.225)
+		var air_conductance := float(engine_config.get("air_idle_conductance_watts_per_kelvin", 0.0))
+		air_conductance += fan_speed * float(engine_config.get("air_fan_conductance_watts_per_kelvin", 0.0))
+		air_conductance += absf(speed_m_s) * float(engine_config.get("air_speed_conductance_per_mps", 0.0))
+		air_conductance *= lerpf(1.0, min_cooling_factor, engine_damage)
+		air_rejected = air_conductance * airflow * (block_c - ambient_temperature_c)
 	var water_c := water_temperature_c
 	var oil_c := oil_temperature_c
 	var to_water := float(engine_config.get("engine_to_water_conductance_watts_per_kelvin", 0.0)) * (block_c - water_c)
@@ -404,7 +414,7 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 	var generated_oil := generated_heat * float(engine_config.get("oil_heat_fraction", 0.0))
 	var water_rejected := water_cooling_conductance_w_k * (water_c - ambient_temperature_c)
 	var oil_rejected := oil_cooling_conductance_w_k * (oil_c - ambient_temperature_c)
-	engine_block_temperature_c = block_c + (generated_block - to_water - to_oil) / maxf(float(engine_config.get("engine_block_heat_capacity_joules_per_kelvin", 1.0)), 1.0) * dt
+	engine_block_temperature_c = block_c + (generated_block - to_water - to_oil - air_rejected) / maxf(float(engine_config.get("engine_block_heat_capacity_joules_per_kelvin", 1.0)), 1.0) * dt
 	water_temperature_c = water_c + (generated_water + to_water + oil_to_water - water_rejected) / maxf(float(engine_config.get("water_heat_capacity_joules_per_kelvin", 1.0)), 1.0) * dt
 	oil_temperature_c = oil_c + (generated_oil + to_oil - oil_to_water - oil_rejected) / maxf(float(engine_config.get("oil_heat_capacity_joules_per_kelvin", 1.0)), 1.0) * dt
 	_update_oil_pressure(rpm, dt)
@@ -414,10 +424,11 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 	var grace_seconds := float(thermal_damage_cfg.get("grace_seconds", 6.0))
 	var max_damage_rate := float(thermal_damage_cfg.get("maximum_damage_per_second", 0.015))
 	var recovery_rate := float(thermal_damage_cfg.get("recovery_rate_per_second", 2.0))
-	if water_temperature_c > damage_start_c:
+	var overheat_c := engine_block_temperature_c if air_cooled else water_temperature_c
+	if overheat_c > damage_start_c:
 		overheat_exposure_s += dt
 		if overheat_exposure_s > grace_seconds:
-			var excess_ratio := clampf((water_temperature_c - damage_start_c) / maxf(full_rate_temp_c - damage_start_c, 0.001), 0.0, 1.0)
+			var excess_ratio := clampf((overheat_c - damage_start_c) / maxf(full_rate_temp_c - damage_start_c, 0.001), 0.0, 1.0)
 			var damage_rate := max_damage_rate * excess_ratio
 			engine_damage = clampf(engine_damage + damage_rate * dt, 0.0, 1.0)
 	else:
@@ -790,7 +801,8 @@ func get_fuel_state_snapshot() -> Dictionary:
 
 
 func get_engine_thermal_state_snapshot() -> Dictionary:
-	return {
+	var snapshot := {
+		"air_cooled": bool(engine_config.get("air_cooled", false)),
 		"block": {"temperature_c": engine_block_temperature_c},
 		"water": {
 			"temperature_c": water_temperature_c,
@@ -818,6 +830,9 @@ func get_engine_thermal_state_snapshot() -> Dictionary:
 		"overheat_exposure_s": overheat_exposure_s,
 		"high_rpm_exposure_s": high_rpm_exposure_s,
 	}
+	if snapshot.air_cooled:
+		snapshot.erase("water")
+	return snapshot
 
 
 func get_tire_thermal_state_snapshot(index: int) -> Dictionary:
@@ -866,6 +881,8 @@ func _update_torque_derating() -> void:
 		float(engine_config.get("oil_critical_temperature_celsius", 145.0)),
 		float(engine_config.get("oil_minimum_cold_engine_torque_fraction", 0.88))
 	)
+	if bool(engine_config.get("air_cooled", false)):
+		water_fraction = _temperature_torque_fraction(engine_block_temperature_c, 80.0, 140.0, 185.0, 0.96)
 	var thermal_torque_fraction := clampf(minf(water_fraction, oil_fraction), float(engine_config.get("minimum_hot_engine_torque_fraction", 0.70)), 1.0)
 	var thermal_damage_cfg: Dictionary = damage_config.get("thermal", {})
 	var permanent_min_factor := float(thermal_damage_cfg.get("permanent_minimum_torque_factor", 0.70))

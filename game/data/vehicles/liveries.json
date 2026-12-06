@@ -306,6 +306,13 @@
       "effective_res": [1024, 1024],
       "preserve_accent_on_livery": "blanco"
     },
+    "vodka-v4": {
+      "default_livery": "rojo_brillante",
+      "baked_ao_only": true,
+      "materials": ["VodkaV4Exterior_Mat"],
+      "data_map": "res://assets/rally/liveries/vodka-v4_livery_data.png",
+      "effective_res": [512, 512]
+    },
     "rt-mini-cooper-s": {
       "default_livery": "rojo_brillante",
       "baked_ao_only": true,

@@ -225,6 +225,8 @@ func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
 		{"id": "wheels", "label": "RUEDAS"},
 		{"id": "radiator", "label": "RADIADOR"},
 	]
+	if _has_air_cooled_engine():
+		specs.remove_at(1)
 	for spec in specs:
 		var tab_id := str(spec["id"])
 		var btn := Button.new()
@@ -380,6 +382,11 @@ func _add_hint_label(text: String) -> void:
 	lbl.add_theme_font_size_override("font_size", 9)
 	lbl.add_theme_color_override("font_color", Color(_Tokens.get_color("text_muted"), 0.75))
 	content.add_child(lbl)
+
+
+func _has_air_cooled_engine() -> bool:
+	var car := session.get("vehicle") as RallyEscortVehicle if session != null else null
+	return car != null and bool(car.simulation.thermal_model.engine_config.get("air_cooled", false))
 
 
 func get_radiator_damage() -> float:
@@ -619,7 +626,7 @@ func _collect_hud_damage_metrics() -> Array[Dictionary]:
 				worst_wheel = maxf(worst_wheel, maxf(float(st.get("wear_fraction", 0.0)), float(st.get("rim_deformation", 0.0))))
 
 	var brake_dmg := (brake_sum / float(brake_count)) if brake_count > 0 else 0.0
-	return [
+	var summary: Array[Dictionary] = [
 		{"key": "engine", "label": "MOTOR", "ratio": eng_dmg},
 		{"key": "radiator", "label": "RADIADOR", "ratio": rad_dmg},
 		{"key": "transmission", "label": "TRANS.", "ratio": trans_dmg},
@@ -627,6 +634,9 @@ func _collect_hud_damage_metrics() -> Array[Dictionary]:
 		{"key": "wheel", "label": "RUEDAS", "ratio": worst_wheel},
 		{"key": "brake", "label": "FRENOS", "ratio": brake_dmg},
 	]
+	if _has_air_cooled_engine():
+		summary.remove_at(1)
+	return summary
 
 
 func exchange() -> void:

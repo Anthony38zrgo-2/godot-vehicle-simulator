@@ -156,6 +156,9 @@ const LOAD_TIMBRE_RPM_OFFSET := 380.0
 
 @export var vehicle_path: NodePath
 @export_file("*.json") var engine_bank_manifest_path: String = ""
+@export var use_emitter_position_override := false
+@export var engine_position_override := Vector3.ZERO
+@export var exhaust_position_override := Vector3.ZERO
 @export var impact_cooldown_seconds: float = 0.25
 
 var engine_definitions: Array = ENGINE_SAMPLE_DEFINITIONS
@@ -284,6 +287,9 @@ func _ready() -> void:
 		var xp: Array = bank.get("exhaust_position", [0.0, 0.20, 1.50])
 		engine_position = Vector3(float(ep[0]), float(ep[1]), float(ep[2]))
 		exhaust_position = Vector3(float(xp[0]), float(xp[1]), float(xp[2]))
+		if use_emitter_position_override:
+			engine_position = engine_position_override
+			exhaust_position = exhaust_position_override
 		routing.configure_bank(engine_bank_manifest_path, "Rally:" + str(bank.get("vehicle_id", bank.get("profile_id", "custom"))) + ":")
 	var level_file := FileAccess.open("res://data/rally/audio_sample_levels.json", FileAccess.READ)
 	if level_file != null:

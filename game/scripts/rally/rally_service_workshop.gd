@@ -84,11 +84,13 @@ func _build() -> void:
 			_tool_slot(8, "GRAVE · 1 USO", "+50 salud · %s" % heavy_cost, Vector2(0.14, 0.755), Color("f28b87"))
 		else:
 			_caption("Grave: agotada", 0.14, 0.755)
-		var rad_health := roundi(clampf(1.0 - host.get_radiator_damage(), 0.0, 1.0) * 100.0)
-		var radiator := _slot(4, "", Vector2(0.64, 0.11), false, Vector2(250, 62))
-		_populate_radiator_slot(radiator, rad_health)
 		var tm = host.session.vehicle.simulation.thermal_model
-		_add_thermal_strip(0.64, 0.90, tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
+		var air_cooled := bool(tm.engine_config.get("air_cooled", false))
+		if not air_cooled:
+			var rad_health := roundi(clampf(1.0 - host.get_radiator_damage(), 0.0, 1.0) * 100.0)
+			var radiator := _slot(4, "", Vector2(0.64, 0.11), false, Vector2(250, 62))
+			_populate_radiator_slot(radiator, rad_health)
+		_add_thermal_strip(0.64, 0.90, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.text = host.notice
@@ -259,6 +261,8 @@ func _add_thermal_strip(x: float, y: float, water_c: float, oil_c: float, engine
 		{"k": "ACEITE", "v": "%.0f °C" % oil_c},
 		{"k": "MOTOR", "v": "%.0f °C" % engine_c},
 	]
+	if water_c < 0.0:
+		items.remove_at(0)
 	for idx in items.size():
 		if idx > 0:
 			var sep := ColorRect.new()

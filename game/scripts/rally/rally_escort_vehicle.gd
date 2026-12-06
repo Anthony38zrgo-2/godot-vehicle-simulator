@@ -143,7 +143,10 @@ func _ready() -> void:
 		"profile_id": result.get("profile_id", "ford_escort_rs2000_1971"),
 		"domain_hashes": result.get("domain_hashes", {}),
 	}
-	simulation.dirt_radiator_enabled = str(rally_profile.profile_id) not in ["porsche_911_24s", "rt-porsche-356b-2000gs"]
+	simulation.dirt_radiator_enabled = (
+		not bool(simulation.thermal_model.engine_config.get("air_cooled", false))
+		and str(rally_profile.profile_id) not in ["porsche_911_24s", "rt-porsche-356b-2000gs"]
+	)
 	apply_vehicle_properties()
 	# Lighter unsprung assemblies can require a faster world step than the Ford.
 	# Banco de estabilidad (Â§5): comparar primero a la frecuencia de producciÃ³n

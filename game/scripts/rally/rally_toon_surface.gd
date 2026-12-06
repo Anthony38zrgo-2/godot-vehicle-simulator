@@ -15,6 +15,8 @@ extends Node3D
 @export var glass_reflection_mask: Texture2D
 @export var glass_full_surface := false
 @export var louver_material := ""
+@export var wheel_livery_material := ""
+@export var wheel_livery_mask: Texture2D
 @export_group("PSX Vehicle Distortion")
 @export var psx_snap_resolution := Vector2(320.0, 240.0)
 const DEFAULT_PSX_SNAP_STRENGTH := 0.40
@@ -34,6 +36,7 @@ const ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_fa
 static var _vehicle_paint_ramp: ImageTexture = null
 static var _gt2_env_texture: ImageTexture = null
 var _converted_by_source_name: Dictionary = {}
+var _wheel_livery_surfaces: Array[ShaderMaterial] = []
 var _ready_completed: bool = false
 var _pending_livery_params: Dictionary = {}
 
@@ -364,6 +367,9 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 					surface_material.set_shader_parameter("edge_wobble", 0.0)
 					surface_material.set_shader_parameter("rim_strength", 0.0)
 					surface_material.set_shader_parameter("paint_spec_strength", 0.0)
+					if wheel_livery_mask != null and source.resource_name == wheel_livery_material:
+						surface_material.set_shader_parameter("wheel_livery_mask", wheel_livery_mask)
+						_wheel_livery_surfaces.append(surface_material)
 				if pixel_albedo and source.albedo_texture != null:
 					surface_material.set_shader_parameter("use_pixel_albedo", true)
 					surface_material.set_shader_parameter("pixel_albedo", source.albedo_texture)
@@ -379,11 +385,16 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 func _ready() -> void:
 	var converted := {}
 	_converted_by_source_name.clear()
+	_wheel_livery_surfaces.clear()
 	_convert_mesh_group(_collect_chassis_meshes(), false, converted)
 	_convert_mesh_group(_collect_wheel_meshes(), true, converted)
 	_ready_completed = true
 	if not _pending_livery_params.is_empty():
 		apply_livery_parameters(_pending_livery_params)
+	elif not _wheel_livery_surfaces.is_empty():
+		var car_key := VehicleLiveryScript.resolve_car_key_from_vehicle(get_parent())
+		apply_livery_parameters(VehicleLiveryScript.build_shader_params(
+			car_key, VehicleLiveryScript.default_livery_for(car_key)))
 
 
 func apply_livery_parameters(params: Dictionary) -> int:
@@ -392,6 +403,10 @@ func apply_livery_parameters(params: Dictionary) -> int:
 		return 0
 	var target_names: Array = params.get("materials", [])
 	var enabled: bool = bool(params.get("enabled", false))
+	var wheel_color := Color.from_string(str(params.get("hex", "")), Color.WHITE)
+	for wheel in _wheel_livery_surfaces:
+		wheel.set_shader_parameter("use_wheel_livery", enabled)
+		wheel.set_shader_parameter("wheel_livery_color", wheel_color)
 	var target_mats: Array = []
 	for mat_name_var in _converted_by_source_name:
 		var mat_name := str(mat_name_var)

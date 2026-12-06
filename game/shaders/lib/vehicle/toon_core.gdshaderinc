@@ -8,6 +8,9 @@ uniform float alpha_cutoff = 0.5;
 group_uniforms toon_shading;
 uniform float rim_strength = 0.10;
 uniform vec3 rim_color : source_color = vec3(0.82, 0.90, 1.0);
+uniform bool use_wheel_livery = false;
+uniform sampler2D wheel_livery_mask : filter_linear_mipmap, repeat_disable;
+uniform vec4 wheel_livery_color : source_color = vec4(1.0);
 uniform float edge_wobble = 0.04;
 uniform float wobble_scale = 3.0;
 uniform vec3 wobble_anisotropy = vec3(1.0);
@@ -85,6 +88,10 @@ void fragment() {
 	vec2 base_uv = UV * uv_scale + uv_offset;
 	vec2 tex_uv = glass_full_surface ? base_uv : psx_resolve_uv(base_uv);
 	vec4 paint = sample_vehicle_albedo(tex_uv, COLOR);
+	if (use_wheel_livery) {
+		vec2 rim_data = texture(wheel_livery_mask, tex_uv).rg;
+		paint.rgb = mix(paint.rgb, wheel_livery_color.rgb * rim_data.g, rim_data.r);
+	}
 
 	// Máscaras en el mismo tex_uv que el albedo para que vidrio y pintura nunca se deslicen sobre el chasis con el warp afín PSX
 	v_body_paint_coverage = use_banded_body_paint
