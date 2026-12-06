@@ -465,6 +465,7 @@ func _build_main_menu_screen() -> void:
 	_main_menu_view.exit_requested.connect(func() -> void: get_tree().quit())
 	_main_menu_view.wire_focus()
 	if _cdi_launch:
+		_main_menu_view.mount_cdi_room(modal_panel)
 		_main_menu_view.video_player.bus = &"Music"
 		_main_menu_view.visibility_changed.connect(_on_cdi_menu_visibility_changed)
 

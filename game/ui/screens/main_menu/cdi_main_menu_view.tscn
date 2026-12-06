@@ -1,7 +1,16 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://ui/screens/main_menu/main_menu_view.gd" id="1_view"]
 [ext_resource type="VideoStreamTheora" path="res://assets/videos/cdi_menu.ogv" id="2_video"]
+[ext_resource type="Texture2D" path="res://ui/screens/main_menu/cdi_room_light.png" id="3_room"]
+[ext_resource type="Texture2D" path="res://ui/screens/main_menu/cdi_room_screen.png" id="4_screen"]
+[ext_resource type="Shader" path="res://ui/screens/main_menu/cdi_room.gdshader" id="5_room_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_room"]
+resource_local_to_scene = true
+shader = ExtResource("5_room_shader")
+shader_parameter/screen_map = ExtResource("4_screen")
+shader_parameter/glass_aspect = 1.1166
 
 [node name="CDIMainMenuView" type="VBoxContainer"]
 size_flags_horizontal = 3
@@ -30,14 +39,24 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="VideoPanel" type="ColorRect" parent="Columns"]
+[node name="RoomFraming" type="Control" parent="Columns"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.65
 mouse_filter = 2
-color = Color(0, 0, 0, 1)
 
-[node name="VideoAspect" type="AspectRatioContainer" parent="Columns/VideoPanel"]
+[node name="MenuVideo" type="VideoStreamPlayer" parent="Columns/RoomFraming"]
+unique_name_in_owner = true
+self_modulate = Color(1, 1, 1, 0)
+mouse_filter = 2
+stream = ExtResource("2_video")
+expand = true
+loop = true
+
+[node name="CDIRoom" type="TextureRect" parent="Columns/RoomFraming"]
+unique_name_in_owner = true
+material = SubResource("ShaderMaterial_room")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -45,12 +64,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-ratio = 1.3611112
-
-[node name="MenuVideo" type="VideoStreamPlayer" parent="Columns/VideoPanel/VideoAspect"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-stream = ExtResource("2_video")
-expand = true
-loop = true
+texture = ExtResource("3_room")
+expand_mode = 1
+stretch_mode = 5

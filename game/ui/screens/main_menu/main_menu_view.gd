@@ -4,6 +4,7 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
+const _CDI_REFERENCE_FRAME := Rect2(1700, 140, 1040, 900)
 
 signal mode_selected(mode_id: String)
 signal exit_requested
@@ -15,6 +16,7 @@ var btn_exit: Button
 var btn_championship: Button
 var buttons_box: BoxContainer
 var video_player: VideoStreamPlayer
+var cdi_room: TextureRect
 var _bar_wrapper: Control
 var _bar_margin: MarginContainer
 
@@ -51,6 +53,9 @@ func _ensure_nodes() -> void:
 	_apply_gold_gradient_material(title_label)
 
 	if video_player != null:
+		cdi_room = get_node("%CDIRoom") as TextureRect
+		var room_material := cdi_room.material as ShaderMaterial
+		room_material.set_shader_parameter("video_frame", video_player.get_video_texture())
 		buttons_box = get_node("%CDIActions") as VBoxContainer
 		_build_actions()
 		return
@@ -131,6 +136,35 @@ func _ensure_nodes() -> void:
 		spacer_bot.name = "SpacerBottom"
 		spacer_bot.custom_minimum_size = Vector2(0, 12)
 		add_child(spacer_bot)
+
+
+func mount_cdi_room(overlay: Control) -> void:
+	var backdrop_parent := overlay.get_parent()
+	cdi_room.reparent(backdrop_parent, false)
+	backdrop_parent.move_child(cdi_room, overlay.get_index())
+	cdi_room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cdi_room.stretch_mode = TextureRect.STRETCH_SCALE
+
+	var reference := get_node("%RoomFraming") as Control
+	var room_material := cdi_room.material as ShaderMaterial
+	var update_framing := func() -> void:
+		var panel := reference.get_global_rect()
+		if panel.size.x <= 0.0 or panel.size.y <= 0.0:
+			return
+		# Fit the old camera frame inside the original right column.
+		var fit := minf(panel.size.x / _CDI_REFERENCE_FRAME.size.x,
+			panel.size.y / _CDI_REFERENCE_FRAME.size.y)
+		var origin := panel.get_center() - _CDI_REFERENCE_FRAME.get_center() * fit
+		var projected_size := cdi_room.texture.get_size() * fit
+		var uv_offset := (cdi_room.global_position - origin) / projected_size
+		var uv_scale := cdi_room.size / projected_size
+		room_material.set_shader_parameter("room_uv_rect",
+			Vector4(uv_offset.x, uv_offset.y, uv_scale.x, uv_scale.y))
+	reference.item_rect_changed.connect(update_framing)
+	cdi_room.resized.connect(update_framing)
+	update_framing.call_deferred()
+	visibility_changed.connect(func() -> void: cdi_room.visible = is_visible_in_tree())
+	cdi_room.visible = is_visible_in_tree()
 
 
 func _build_actions() -> void:
