@@ -93,6 +93,10 @@ var _inv_m_unsprung: PackedFloat64Array = PackedFloat64Array([1.0 / 15.0, 1.0 / 
 var reuse_mass_factor_per_tick: bool = false
 var _mass_factored_this_tick: bool = false
 var _normals_prepared_this_tick: bool = false
+var _stop_mask := 0
+var _stop_expensive_steps := 0
+var _stop_impulses: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _stop_sweeps := 0
 var _prev_Jrad: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 var _prev_hh: float = 0.0083333333
 var _last_v_fin: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
@@ -361,6 +365,9 @@ func reset() -> void:
 	if chassis != null and is_instance_valid(chassis):
 		reset_at(chassis.global_transform, null)
 	else:
+		_stop_mask = 0
+		_stop_expensive_steps = 0
+		_stop_sweeps = 0
 		q = [0.0, 0.0, 0.0, 0.0]
 		u = [0.0, 0.0, 0.0, 0.0]
 		chassis_twist_rad = 0.0
@@ -375,6 +382,9 @@ func reset() -> void:
 
 
 func reset_at(pose: Transform3D, suspension: VehicleSuspensionModel = null) -> void:
+	_stop_mask = 0
+	_stop_expensive_steps = 0
+	_stop_sweeps = 0
 	if suspension != null:
 		suspension.clear_transient()
 	var q_eq: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -1025,7 +1035,13 @@ func solve_normal(h: float) -> void:
 			var r_lo := -hh * f_lo
 			var r_hi := Jmax
 			if r_lo < 0.0 and Jmax > 0.0:
-				var j_try := clampf(_prev_Jrad[i] * hh_scale, lo + 0.05 * (hi - lo), hi - 0.05 * (hi - lo)) if _prev_Jrad[i] > 0.0 else (0.5 * Jmax)
+				var j_try := 0.5 * Jmax
+				if _prev_Jrad[i] > 0.0:
+					j_try = clampf(_prev_Jrad[i] * hh_scale, 0.05 * Jmax, 0.95 * Jmax)
+				else:
+					var secant := Jmax * (-r_lo / (r_hi - r_lo))
+					if secant > 0.08 * Jmax and secant < 0.92 * Jmax:
+						j_try = secant
 				for it in 24:
 					var v_try := v_free + Kn * j_try
 					var d_try := maxf(delta - hh * v_try, 0.0)
@@ -1129,15 +1145,32 @@ func solve_hard_stops(h: float) -> void:
 	var hh := maxf(h, 0.00001)
 	var lo: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var hi: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var needs_stop := false
+	var mask := 0
 	for i in 4:
 		lo[i] = (_qmin[i] - q[i]) / hh
 		hi[i] = (_qmax[i] - q[i]) / hh
-		needs_stop = needs_stop or w_cand[6 + i] < lo[i] or w_cand[6 + i] > hi[i]
-	if not needs_stop:
+		if w_cand[6 + i] < lo[i]:
+			mask |= 1 << i
+		elif w_cand[6 + i] > hi[i]:
+			mask |= 1 << (i + 4)
+	if mask != _stop_mask:
+		_stop_mask = mask
+		_stop_expensive_steps = 0
+	_stop_sweeps = 0
+	if mask == 0:
 		return
 	var lam: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	if _stop_expensive_steps >= 2:
+		for i in 4:
+			var velocity := float(w_cand[6 + i])
+			var correction := (clampf(velocity, lo[i], hi[i]) - velocity) / maxf(_axis_response[i][6 + i], 1.0e-9)
+			lam[i] = clampf(_stop_impulses[i], minf(correction, 0.0), maxf(correction, 0.0))
+		for i in 4:
+			if lam[i] != 0.0:
+				for k in 10:
+					w_cand[k] += float(_axis_response[i][k]) * lam[i]
 	for sweep in 20:
+		_stop_sweeps = sweep + 1
 		var maxd := 0.0
 		for i in 4:
 			var d: Array[float] = _axis_response[i]
@@ -1153,6 +1186,15 @@ func solve_hard_stops(h: float) -> void:
 				lam[i] = lam_new
 		if maxd < 1.0e-9:
 			break
+	_stop_impulses = lam
+	if _stop_expensive_steps < 2:
+		_stop_expensive_steps = _stop_expensive_steps + 1 if _stop_sweeps >= 4 else 0
+
+
+func get_hard_stop_sweeps() -> int:
+	if _rust_rig != null and _rust_rig.has_method("get_hard_stop_sweeps"):
+		return int(_rust_rig.call("get_hard_stop_sweeps"))
+	return _stop_sweeps
 
 
 var _qmin: Array[float] = [-0.28, -0.28, -0.28, -0.28]

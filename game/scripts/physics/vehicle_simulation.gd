@@ -1950,7 +1950,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			for i in 4:
 				var contact: Dictionary = contacts[i]
 				var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
-				tire_model.publish_radial_deflection(i, unsprung_rig.s_defl[i])
 				tire_model._fast_recovery_low_conf[i] = low_conf
 				var normal_load := _tire_step_load(i, low_conf)
 				_tire_step_loads[i] = normal_load
@@ -1968,6 +1967,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 						i, Vector3.ZERO, Vector3.ZERO, false,
 						0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
 						grip, press, dt_tire, carc,
+						0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 					)
 					continue
 				var point := unsprung_rig.contact_patch_position(i, contact["position"])
@@ -1979,7 +1979,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					kin.longitudinal_speed, kin.lateral_speed, spin, wheel_radii[i],
 					kin.camber, grip, press, dt_tire if run_tangential_step else h, carc,
 					background_water[i], thermal_snow[i], thermal_ground[i], str(contact.get("winter_layer_id", "")),
-					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i],
+					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i], unsprung_rig.s_defl[i],
 				)
 			tire_model.finish_rust_batch()
 			if profile_start:
@@ -1990,7 +1990,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var contact: Dictionary = contacts[i]
 			var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
 			if not batch_tires:
-				tire_model.publish_radial_deflection(i, unsprung_rig.s_defl[i])
 				tire_model._fast_recovery_low_conf[i] = low_conf
 			var normal_load := _tire_step_loads[i] if batch_tires else _tire_step_load(i, low_conf)
 			effective_load_impulses[i] += normal_load * h
@@ -2010,6 +2009,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 							i, Vector3.ZERO, Vector3.ZERO, false,
 							0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
 							free_grip, free_press, dt_tire, free_carc,
+							0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 						)
 						if free_out.size() >= 43:
 							wheel_slips[i] = Vector2(free_out[8], free_out[9])
@@ -2018,6 +2018,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 							var free_result := tire_model.evaluate(
 								i, 0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
 								free_grip, free_press, dt_tire, free_carc,
+							0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 							)
 							wheel_slips[i] = Vector2(
 								float(free_result.get("slip_ratio", 0.0)),
@@ -2113,6 +2114,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					thermal_ice_cov[i],
 					thermal_loose_gravel_cov[i],
 					thermal_mud_factor[i],
+					unsprung_rig.s_defl[i],
 				)
 			var fx := 0.0
 			var fy := 0.0
@@ -3247,4 +3249,5 @@ func _solve_contact_wheel(
 		ice_coverage,
 		loose_gravel_coverage,
 		mud_factor,
+		unsprung_rig.s_defl[index],
 	)

@@ -426,6 +426,10 @@ pub struct RustSuspensionRig {
     mass_factored_this_tick: bool,
     normals_prepared_this_tick: bool,
     prev_jrad: [f64; 4],
+    stop_mask: u8,
+    stop_expensive_steps: u8,
+    stop_impulses: [f64; 4],
+    stop_sweeps: i32,
     prev_hh: f64,
     last_v_fin: [f64; 4],
     last_d_fin: [f64; 4],
@@ -555,6 +559,10 @@ impl IRefCounted for RustSuspensionRig {
             mass_factored_this_tick: false,
             normals_prepared_this_tick: false,
             prev_jrad: [0.0; 4],
+            stop_mask: 0,
+            stop_expensive_steps: 0,
+            stop_impulses: [0.0; 4],
+            stop_sweeps: 0,
             prev_hh: 1.0 / 120.0,
             last_v_fin: [0.0; 4],
             last_d_fin: [0.0; 4],
@@ -1063,7 +1071,12 @@ impl RustSuspensionRig {
                     let mut j_try = if self.prev_jrad[i] > 0.0 {
                         (self.prev_jrad[i] * hh_scale).clamp(lo + 0.05 * (hi - lo), hi - 0.05 * (hi - lo))
                     } else {
-                        0.5 * jmax
+                        let secant = jmax * (-r_lo / (r_hi - r_lo));
+                        if secant > 0.08 * jmax && secant < 0.92 * jmax {
+                            secant
+                        } else {
+                            0.5 * jmax
+                        }
                     };
                     for _ in 0..24 {
                         let v_try = v_free + kn * j_try;
@@ -1158,19 +1171,45 @@ impl RustSuspensionRig {
         let hh = h.max(0.00001);
         let mut lo = [0.0; 4];
         let mut hi = [0.0; 4];
-        let mut needs_stop = false;
+        let mut mask = 0;
         for i in 0..4 {
             lo[i] = (self.qmin[i] - self.q[i]) / hh;
             hi[i] = (self.qmax[i] - self.q[i]) / hh;
-            if self.w_cand[6 + i] < lo[i] || self.w_cand[6 + i] > hi[i] {
-                needs_stop = true;
+            let velocity = self.w_cand[6 + i];
+            if velocity < lo[i] {
+                mask |= 1 << i;
+            } else if velocity > hi[i] {
+                mask |= 1 << (i + 4);
             }
         }
-        if !needs_stop {
+        if mask != self.stop_mask {
+            self.stop_mask = mask;
+            self.stop_expensive_steps = 0;
+        }
+        self.stop_sweeps = 0;
+        if mask == 0 {
             return;
         }
         let mut lam = [0.0; 4];
-        for _ in 0..20 {
+        if self.stop_expensive_steps >= 2 {
+            // Bound the seed by the uncoupled correction at the same limit.
+            for (i, impulse) in lam.iter_mut().enumerate() {
+                let velocity = self.w_cand[6 + i];
+                let response = &self.axis_response[i];
+                let correction = (velocity.clamp(lo[i], hi[i]) - velocity)
+                    / response[6 + i].max(1.0e-9);
+                *impulse = self.stop_impulses[i].clamp(correction.min(0.0), correction.max(0.0));
+            }
+            for (i, &impulse) in lam.iter().enumerate() {
+                if impulse != 0.0 {
+                    for k in 0..10 {
+                        self.w_cand[k] += self.axis_response[i][k] * impulse;
+                    }
+                }
+            }
+        }
+        for sweep in 1..=20 {
+            self.stop_sweeps = sweep;
             let mut maxd: f64 = 0.0;
             for i in 0..4 {
                 let d = &self.axis_response[i];
@@ -1190,6 +1229,15 @@ impl RustSuspensionRig {
             if maxd < 1.0e-9 {
                 break;
             }
+        }
+        self.stop_impulses = lam;
+        // Enable after two costly consecutive solves. Keep the seed while this set persists.
+        if self.stop_expensive_steps < 2 {
+            self.stop_expensive_steps = if self.stop_sweeps >= 4 {
+                self.stop_expensive_steps + 1
+            } else {
+                0
+            };
         }
     }
 
@@ -1372,6 +1420,9 @@ impl RustSuspensionRig {
 
     #[func]
     fn reset_state(&mut self, q_init: PackedFloat64Array) {
+        self.stop_mask = 0;
+        self.stop_expensive_steps = 0;
+        self.stop_sweeps = 0;
         let qs = q_init.as_slice();
         for i in 0..4 {
             self.q[i] = if i < qs.len() { qs[i] } else { 0.0 };
@@ -1573,6 +1624,11 @@ impl RustSuspensionRig {
             Vec3::from_v3(t_patch_j),
             [j_hub0, j_hub1, j_hub2, j_hub3],
         );
+    }
+
+    #[func]
+    fn get_hard_stop_sweeps(&self) -> i32 {
+        self.stop_sweeps
     }
 
     #[func]

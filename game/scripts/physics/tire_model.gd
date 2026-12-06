@@ -138,9 +138,12 @@ func _resolve_radial_deflection(
 	pressure_kpa_gauge: float,
 	carcass_temperature_c: float,
 	delta: float,
+	rig_deflection_m: float,
 ) -> float:
 	var sidewall_max_r := maximum_tire_deflection_m[index]
 	var clamp_max := sidewall_max_r * 1.5
+	if rig_deflection_m >= 0.0:
+		return clampf(rig_deflection_m, 0.0, clamp_max) if loaded else 0.0
 	var inv_max := maxf(sidewall_max_r, 0.03) * 1.5
 
 	if not loaded:
@@ -873,6 +876,7 @@ func evaluate_fast_with_frame(
 	ice_coverage: float = -1.0,
 	loose_gravel_coverage: float = 0.0,
 	mud_factor: float = 0.0,
+	rig_deflection_m: float = -1.0,
 ) -> PackedFloat64Array:
 	if index < 0 or index >= _rust_surface_rows.size():
 		return _empty_rust_output
@@ -889,7 +893,7 @@ func evaluate_fast_with_frame(
 		surface_row = _rust_surface_defaults[index]
 	var loaded := normal_load_n > 1.0e-4
 	var est_defl := _resolve_radial_deflection(
-		index, loaded, normal_load_n, pressure_kpa_gauge, carcass_temperature_c, delta
+		index, loaded, normal_load_n, pressure_kpa_gauge, carcass_temperature_c, delta, rig_deflection_m
 	)
 	_rust_inputs[input_base + 0] = normal_load_n
 	_rust_inputs[input_base + 1] = longitudinal_speed_m_s
@@ -993,9 +997,10 @@ func evaluate(
 	ice_coverage: float = -1.0,
 	loose_gravel_coverage: float = 0.0,
 	mud_factor: float = 0.0,
+	rig_deflection_m: float = -1.0,
 ) -> Dictionary:
 	var state: Dictionary = states[index]
-	if _radial_pub_seq[index] == _radial_seen_seq[index] and state.has("radial_deflection_m"):
+	if rig_deflection_m < 0.0 and _radial_pub_seq[index] == _radial_seen_seq[index] and state.has("radial_deflection_m"):
 		publish_radial_deflection(index, float(state.get("radial_deflection_m", 0.0)))
 	var axle_surface_set: Dictionary = axle_surfaces[index] if index >= 0 and index < axle_surfaces.size() else surfaces
 	if axle_surface_set.is_empty():
@@ -1031,7 +1036,7 @@ func evaluate(
 			t_lat = float(ts.get("lateral_grip_assist", 0.0))
 		var est_defl := _resolve_radial_deflection(
 			index, normal_load_n > 1.0e-4, normal_load_n,
-			pressure_kpa_gauge, carcass_temperature_c, delta
+			pressure_kpa_gauge, carcass_temperature_c, delta, rig_deflection_m
 		)
 		_rust_inputs[0] = normal_load_n
 		_rust_inputs[1] = longitudinal_speed_m_s
@@ -1285,7 +1290,7 @@ func evaluate(
 	var sidewall_max := maximum_tire_deflection_m[index]
 	var estimated_deflection := _resolve_radial_deflection(
 		index, normal_load_n > 1.0e-4, normal_load_n,
-		pressure_kpa_gauge, carcass_temperature_c, delta
+		pressure_kpa_gauge, carcass_temperature_c, delta, rig_deflection_m
 	)
 	# Radio efectivo del mismo subpaso con la deflexión ya resuelta.
 	var radius := effective_radius_m(nominal_radius, estimated_deflection, sidewall_max)
