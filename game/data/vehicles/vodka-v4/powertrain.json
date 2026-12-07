@@ -119,6 +119,7 @@
       },
       "oil_sump_cooling_conductance_watts_per_kelvin": 95.0,
       "air_cooled": true,
+      "air_cooling_damage_enabled": true,
       "air_idle_conductance_watts_per_kelvin": 77.0,
       "air_fan_conductance_watts_per_kelvin": 470.0,
       "air_speed_conductance_per_mps": 2.1

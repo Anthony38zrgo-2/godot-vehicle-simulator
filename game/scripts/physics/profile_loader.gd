@@ -246,6 +246,9 @@ static func _validate_damage_domain(doc: Dictionary) -> Dictionary:
 		var max_eng := float(section.get("maximum_engine_damage", -1.0))
 		if not is_finite(max_rad) or max_rad < 0.0 or max_rad > 1.0:
 			return _failure("damage." + category + ".maximum_radiator_damage must be in [0.0, 1.0].")
+		var max_air_cooling := float(section.get("maximum_air_cooling_damage", 0.0))
+		if not is_finite(max_air_cooling) or max_air_cooling < 0.0 or max_air_cooling > 1.0:
+			return _failure("damage." + category + ".maximum_air_cooling_damage must be in [0.0, 1.0].")
 		if not is_finite(max_eng) or max_eng < 0.0 or max_eng > 1.0:
 			return _failure("damage." + category + ".maximum_engine_damage must be in [0.0, 1.0].")
 		if category == "collision":
@@ -276,6 +279,9 @@ static func _validate_damage_domain(doc: Dictionary) -> Dictionary:
 			var zw_eng := float(zw.get("engine", -1.0))
 			if not is_finite(zw_rad) or zw_rad < 0.0 or zw_rad > 1.0 or not is_finite(zw_eng) or zw_eng < 0.0 or zw_eng > 1.0:
 				return _failure("damage." + category + ".zone_weights." + str(zone_name) + " weights must be in [0.0, 1.0].")
+			var zw_air := float(zw.get("air_cooling", 0.0))
+			if not is_finite(zw_air) or zw_air < 0.0 or zw_air > 1.0:
+				return _failure("damage." + category + ".zone_weights." + str(zone_name) + ".air_cooling must be in [0.0, 1.0].")
 			if zw.has("transmission"):
 				var zw_tr := float(zw.get("transmission", -1.0))
 				if not is_finite(zw_tr) or zw_tr < 0.0 or zw_tr > 1.0:

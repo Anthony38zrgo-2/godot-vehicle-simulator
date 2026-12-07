@@ -157,14 +157,15 @@ func _draw_damage(rect: Rect2) -> void:
 
 	var dmg: Dictionary = snapshot.get("damage", {})
 	var eng_snap: Dictionary = snapshot.get("engine", {})
+	var cooling_label := str(eng_snap.get("cooling_damage_label", "RADIADOR"))
 	var rows := [
-		{"label": "RADIADOR", "ratio": clampf(float(dmg.get("radiator", eng_snap.get("radiator_damage", 0.0))), 0.0, 1.0)},
+		{"label": cooling_label, "ratio": cooling_damage_ratio(dmg, eng_snap)},
 		{"label": "MOTOR", "ratio": clampf(float(dmg.get("engine", eng_snap.get("engine_damage", 0.0))), 0.0, 1.0)},
 		{"label": "TRANS.", "ratio": clampf(float(dmg.get("transmission", 0.0)), 0.0, 1.0)},
 	]
 
 	var row_start_y := rect.position.y + 27.0
-	if bool(eng_snap.get("air_cooled", false)):
+	if cooling_label.is_empty():
 		rows.remove_at(0)
 	var row_step := 28.0
 	var inner_w := rect.size.x - 20.0
@@ -237,6 +238,12 @@ static func damage_icon_color(ratio: float) -> Color:
 	return DAMAGE_COLOR_ORANGE.lerp(DAMAGE_COLOR_RED, clampf((t - 0.65) / 0.25, 0.0, 1.0))
 
 
+static func cooling_damage_ratio(damage: Dictionary, engine: Dictionary) -> float:
+	if bool(engine.get("air_cooled", false)):
+		return clampf(float(damage.get("air_cooling", engine.get("air_cooling_damage", 0.0))), 0.0, 1.0)
+	return clampf(float(damage.get("radiator", engine.get("radiator_damage", 0.0))), 0.0, 1.0)
+
+
 func _wheel_icon_color(wheels: Array) -> Color:
 	var has_rim := false
 	for wheel_var in wheels:
@@ -286,7 +293,11 @@ func _brake_icon_color(wheels: Array) -> Color:
 
 func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 	_ensure_damage_icon_assets()
-	var count := DAMAGE_ICON_ORDER.size()
+	var eng_snap: Dictionary = snapshot.get("engine", {})
+	var keys := DAMAGE_ICON_ORDER.duplicate()
+	if str(eng_snap.get("cooling_damage_label", "RADIADOR")).is_empty():
+		keys.erase("radiator")
+	var count := keys.size()
 	var capsule_w := DAMAGE_ICON_SIZE + DAMAGE_CAPSULE_PAD_X * 2.0
 	var capsule_h := float(count) * DAMAGE_ICON_SIZE + float(count - 1) * DAMAGE_ICON_GAP + DAMAGE_CAPSULE_PAD_Y * 2.0
 	var capsule_x := logical_w - _tach_right_margin - capsule_w
@@ -297,12 +308,12 @@ func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 		draw_style_box(_damage_capsule_style, capsule_rect)
 
 	var dmg: Dictionary = snapshot.get("damage", {})
-	var eng_snap: Dictionary = snapshot.get("engine", {})
 	var wheels: Array = snapshot.get("wheels", [])
+	var cooling_damage := cooling_damage_ratio(dmg, eng_snap)
 
 	var colors := {
 		"engine": damage_icon_color(float(dmg.get("engine", eng_snap.get("engine_damage", 0.0)))),
-		"radiator": damage_icon_color(float(dmg.get("radiator", eng_snap.get("radiator_damage", 0.0)))),
+		"radiator": damage_icon_color(cooling_damage),
 		"transmission": damage_icon_color(float(dmg.get("transmission", 0.0))),
 		"steering": _steering_icon_color(wheels),
 		"wheel": _wheel_icon_color(wheels),
@@ -312,7 +323,7 @@ func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 	var shadow_col := Color(0.0, 0.0, 0.0, 0.65)
 	var shadow_off := Vector2(1.5, 1.5)
 	for i in count:
-		var key: String = DAMAGE_ICON_ORDER[i]
+		var key: String = keys[i]
 		var tex: Texture2D = _damage_icons.get(key) as Texture2D
 		if tex == null:
 			continue
@@ -530,12 +541,12 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 	)
 
 	var water_c := float(engine.get("block", {}).get("temperature_c", -1.0)) if air_cooled else float(water.get("temperature_c", -1.0))
-	var water_color: Color = indicators.get("water_color", Cmr2Style.TEXT_STANDING)
+	var temperature_color: Color = indicators.get("engine_temperature_color", Cmr2Style.TEXT_STANDING)
 	_draw_vital_column(
 		Rect2(rect.position.x + 6.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
 		"MOTOR" if air_cooled else "WATER",
 		("%d °C" % roundi(water_c)) if water_c >= 0.0 else "-- °C",
-		water_color
+		temperature_color
 	)
 
 	var oil_bar := float(indicators.get("oil_bar", -1.0))

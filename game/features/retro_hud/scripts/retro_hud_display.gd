@@ -98,6 +98,15 @@ func set_controls(steering: float, throttle: float, brake: float) -> void:
 	state.set_controls(steering, throttle, brake)
 
 
+var _engine_temperature_label := "WATER"
+
+
+func set_engine_temperature_label(label: String) -> void:
+	if _engine_temperature_label != label:
+		_engine_temperature_label = label
+		queue_redraw()
+
+
 func set_competition_readout(
 		speed_kilometers_per_hour: float,
 		engine_revolutions_per_minute: float,
@@ -855,7 +864,7 @@ func _draw_fuel(rect: Rect2) -> void:
 		state.oil_temperature_color if state.oil_temperature_color != Color.WHITE else C_TEXT,
 		true
 	)
-	_text(Box(body.position.x + 6, body.position.y + 102, body.size.x - 42, 11), "WATER", 8, C_DIM)
+	_text(Box(body.position.x + 6, body.position.y + 102, body.size.x - 42, 11), _engine_temperature_label, 8, C_DIM)
 	_field_box(
 		Rect2(body.position.x + 6, body.position.y + 114, body.size.x - 42, 24),
 		_temperature(state.water_temperature_celsius),
@@ -1178,7 +1187,7 @@ func _draw_temperature_panel() -> void:
 
 	_draw_horizontal_divider(Vector2(1164.0, 264.0), 224.0)
 
-	_draw_competition_text("WATER TEMP", Vector2(1257.0, 304.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_engine_temperature_label + " TEMP", Vector2(1257.0, 304.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 	_draw_temperature_value(state.water_temperature_celsius, state.water_temperature_color, Vector2(1268.0, 385.0))
 	_draw_competition_text("°C", Vector2(1370.0, 386.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 

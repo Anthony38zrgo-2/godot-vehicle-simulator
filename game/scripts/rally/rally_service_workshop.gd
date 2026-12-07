@@ -86,10 +86,11 @@ func _build() -> void:
 			_caption("Grave: agotada", 0.14, 0.755)
 		var tm = host.session.vehicle.simulation.thermal_model
 		var air_cooled := bool(tm.engine_config.get("air_cooled", false))
-		if not air_cooled:
-			var rad_health := roundi(clampf(1.0 - host.get_radiator_damage(), 0.0, 1.0) * 100.0)
-			var radiator := _slot(4, "", Vector2(0.64, 0.11), false, Vector2(250, 62))
-			_populate_radiator_slot(radiator, rad_health)
+		var cooling_label: String = host.cooling_damage_label()
+		if not cooling_label.is_empty():
+			var rad_health := roundi(clampf(1.0 - host.get_cooling_damage(), 0.0, 1.0) * 100.0)
+			var radiator := _slot(4, "", Vector2(0.64, 0.79 if air_cooled else 0.11), false, Vector2(250, 62))
+			_populate_radiator_slot(radiator, rad_health, cooling_label)
 		_add_thermal_strip(0.64, 0.90, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -203,7 +204,7 @@ func _populate_wheel_card(tile: Button, index: int, slot_label: String, tire: Di
 		vbox.add_child(dmg_lbl)
 
 
-func _populate_radiator_slot(btn: Button, health_pct: int) -> void:
+func _populate_radiator_slot(btn: Button, health_pct: int, cooling_label: String) -> void:
 	var r := _Tokens.get_radius("default")
 	var accent_col := _Tokens.get_color("status_success")
 	if health_pct < 35:
@@ -227,7 +228,7 @@ func _populate_radiator_slot(btn: Button, health_pct: int) -> void:
 	vbox.add_theme_constant_override("separation", 2)
 	margin.add_child(vbox)
 	var title_lbl := Label.new()
-	title_lbl.text = "RADIADOR"
+	title_lbl.text = cooling_label
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
@@ -235,7 +236,7 @@ func _populate_radiator_slot(btn: Button, health_pct: int) -> void:
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 	vbox.add_child(title_lbl)
 	var val_lbl := Label.new()
-	val_lbl.text = "Salud %d%%" % health_pct
+	val_lbl.text = ("Daño %d%%" % (100 - health_pct)) if cooling_label == "VENTILACIÓN" else ("Salud %d%%" % health_pct)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
@@ -611,11 +612,12 @@ func activate() -> void:
 		held = -1
 		if selected == 4:
 			if host.session.on_quick_repair_radiator_requested(source == 8):
+				var repair_message := "Ventilación reparada" if host.cooling_damage_label() == "VENTILACIÓN" else "Radiador reparado"
 				if host.opened_from_results:
-					host.notice = "Radiador reparado · +%d s. Caja consumida." % (60 if source == 8 else 30)
+					host.notice = "%s · +%d s. Caja consumida." % [repair_message, 60 if source == 8 else 30]
 				else:
 					host.mark_service_change()
-					host.notice = "Radiador reparado · Caja consumida (+30 s al reanudar)."
+					host.notice = repair_message + " · Caja consumida (+30 s al reanudar)."
 				host.persist()
 			_build()
 		elif selected == 9:

@@ -2667,6 +2667,7 @@ func get_published_state() -> Dictionary:
 		"engine": thermal_model.get_engine_thermal_state_snapshot(),
 		"damage": {
 			"radiator": thermal_model.radiator_damage,
+			"air_cooling": thermal_model.air_cooling_damage,
 			"dirt_cooler": thermal_model.dirt_cooler,
 			"dirt_brakes": thermal_model.dirt_brakes.duplicate(),
 			"engine": thermal_model.engine_damage,

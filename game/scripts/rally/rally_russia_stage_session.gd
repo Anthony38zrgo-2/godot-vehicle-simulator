@@ -347,7 +347,7 @@ func _build_terrain_wetness() -> void:
 
 
 func _build_stage_grass() -> void:
-	for node_name in ["StageGrass", "StageBushes", "StageProps", "TiclioParking", "TiclioRoadSigns", "CdiStageHouses", "CdiStageGuardrails", "CdiPunaBorders"]:
+	for node_name in ["StageGrass", "StageBushes", "StageProps", "TiclioParking", "TiclioRoadSigns", "CdiStageHouses", "CdiStageGuardrails"]:
 		var previous := get_node_or_null(node_name)
 		if previous != null:
 			remove_child(previous)
@@ -454,10 +454,6 @@ func _build_stage_grass() -> void:
 	add_child(grass)
 	grass.build(map_course.points, hash(map_id), track_collision.collision_layer)
 	if map_id.begins_with("cdi_stage"):
-		var borders := preload("res://scripts/rally/cdi_puna_borders.gd").new()
-		borders.name = "CdiPunaBorders"
-		add_child(borders)
-		borders.build(track_collision, grass, sector_stream, map_course.points)
 		var bushes := preload("res://scripts/rally/rally_stage_grass.gd").new()
 		bushes.name = "StageBushes"
 		bushes.sector_stream = sector_stream
@@ -953,9 +949,7 @@ func on_quick_repair_radiator_requested(heavy: bool = false) -> bool:
 	if not vehicle.tire_inventory.repair_kits[kit_index]:
 		return false
 	var recovery := 0.50 if heavy else 0.20
-	if tm.radiator_damage <= 0.0:
-		return false
-	if not tm.quick_repair_radiator(maxf(0.0, tm.radiator_damage - recovery)):
+	if not tm.quick_repair_cooling(recovery):
 		return false
 	vehicle.tire_inventory.repair_kits[kit_index] = false
 	var penalty := 60000 if heavy else 30000

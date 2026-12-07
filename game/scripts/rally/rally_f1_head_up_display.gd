@@ -115,7 +115,8 @@ func update_retro_hud() -> void:
 	var fuel: Dictionary = published.get("fuel", {})
 	var engine: Dictionary = published.get("engine", {})
 	var oil: Dictionary = engine.get("oil", {})
-	var water: Dictionary = engine.get("water", {})
+	var temperature := engine_temperature_channel(engine)
+	retro_hud.set_engine_temperature_label("MOTOR" if bool(engine.get("air_cooled", false)) else "WATER")
 	var steering := float(published.get("steering", 0.0))
 	var throttle := float(published.get("throttle", 0.0))
 	var brake := float(published.get("brake", 0.0))
@@ -124,7 +125,7 @@ func update_retro_hud() -> void:
 		revolutions_per_minute,
 		gear_label,
 		oil_pressure_bar_for_hud(oil),
-		float(water.get("temperature_c", -1.0)),
+		float(temperature.get("temperature_c", -1.0)),
 		float(fuel.get("remaining_litres", -1.0)),
 		float(fuel.get("capacity_litres", -1.0)),
 		0.0,
@@ -132,7 +133,7 @@ func update_retro_hud() -> void:
 		0.0,
 		false,
 		oil_pressure_color(oil),
-		engine_color(water),
+		engine_color(temperature),
 		steering,
 		throttle,
 		brake
@@ -157,11 +158,10 @@ func update_thermal_readout() -> void:
 	published["air_temp_c"] = air_c
 	var eng: Dictionary = published.get("engine", {})
 	var oil: Dictionary = eng.get("oil", {})
-	var water: Dictionary = eng.get("water", {})
 	published["hud_indicators"] = {
 		"oil_bar": oil_pressure_bar_for_hud(oil),
 		"oil_color": oil_pressure_color(oil),
-		"water_color": engine_color(water),
+		"engine_temperature_color": engine_color(engine_temperature_channel(eng)),
 	}
 	if formula_panels != null:
 		formula_panels.call("present", published, tire_config)
@@ -220,6 +220,10 @@ func oil_pressure_color(oil: Dictionary) -> Color:
 		"low":
 			return hud_palette.thermal_warm_color
 	return hud_palette.thermal_optimal_color
+
+
+static func engine_temperature_channel(engine: Dictionary) -> Dictionary:
+	return engine.get("block" if bool(engine.get("air_cooled", false)) else "water", {})
 
 
 func engine_color(node: Dictionary) -> Color:

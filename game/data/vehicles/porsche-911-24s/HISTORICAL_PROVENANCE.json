@@ -2,7 +2,7 @@
   "vehicle": "Porsche 911 2.4 S (1972-1973 F-Series LWB, Type 911/53)",
   "sources": [
     {
-      "id": "Porsche AG Factory Specifications \u2014 911 2.4 S (1972-1973)",
+      "id": "Porsche AG Factory Specifications — 911 2.4 S (1972-1973)",
       "facts": [
         "2,341 cc Type 911/53 air-cooled flat-6 (84.0 x 70.4 mm, 8.5:1 CR, Bosch MFI): 190 CV (140 kW) @ 6,500 rpm, 216 Nm @ 5,200 rpm",
         "Type 915/02 5-speed rear transaxle [3.182, 1.833, 1.261, 0.960, 0.759] with 7:31 (4.429) final drive and RR layout",
@@ -14,7 +14,8 @@
   "estimated": [
     "Non-wheel vehicle_mass budget set to 1,130.0 kg (1,050 kg curb - 70 kg 4x wheels + 150 kg crew)",
     "Component inertias, damper curves, tire thermal/cooling coefficients, and Cd 0.395 / 1.80 m^2 aerodynamics are engineering estimates",
-    "Visual exterior derived from Re-Volt 90120 PRM mesh & car.bmp texture scaled to exact 1972-73 911 2.4 S dimensions"
+    "Visual exterior derived from Re-Volt 90120 PRM mesh & car.bmp texture scaled to exact 1972-73 911 2.4 S dimensions",
+    "Air-cooled block with RPM-driven fan and direct oil cooling. Rear impacts damage the independently repairable ventilation assembly."
   ],
   "shared_calibration": [
     "coupled_world",
@@ -29,10 +30,10 @@
     "brakes.json": "913818ecf01d5a4fb9b994cffb02bce62621f66b68e59eb6f3adaa4e7fe410ca",
     "chassis.json": "c584063aadaaef0271f67e35a127582576ffeea8690bf22d6b7e117b80bba839",
     "coupled_world.json": "5a854fc9797cbc12c472401e8324d4c37484f10b110e8fc0e300d2f76fe69e65",
-    "damage.json": "960e7c82c224a898bde9d9657996096012b54f751a61b9a881c81ad9dc34127f",
+    "damage.json": "8f3a986036c4ea078734d2d06a77ee222129f2682d2e7cf8f8e1e5ab1a2c7aec",
     "driving_assistance.json": "8224d6be0f4aa5b7eadeba843b6012d3841d0da0f75249ee857efcc4eeb8bf6d",
     "fuel.json": "fb70c164a575772674e38f102d2051552471a128f973cf56e0948b0a309dab21",
-    "powertrain.json": "5dfc2397d8b740732b4faa570507c39aaf152a4505746b5a138a7af478894e8f",
+    "powertrain.json": "247975dbcdbd9c9c16caf9f2597257ea4b7d5dad22caee558b25750f7047bb05",
     "steering.json": "8aad14fa6f6781fda94bb1284d059257f51b8659e955e6c472f165b779f4946e",
     "suspension.json": "3ebc61c99613b221a01f6d7b25b2b3ced9d5dcb30132215708890b88b96845e2",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",

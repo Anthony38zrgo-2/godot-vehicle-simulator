@@ -899,7 +899,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 					var zone_weights: Dictionary = landing_cfg.get("zone_weights", {}).get(land_zone, {})
 					var rad_dmg := severity * max_rad * float(zone_weights.get("radiator", 0.2))
 					var eng_dmg := severity * max_eng * float(zone_weights.get("engine", 0.2))
-					simulation.thermal_model.apply_damage(rad_dmg, eng_dmg)
+					simulation.thermal_model.apply_damage(rad_dmg, eng_dmg, _air_cooling_impact_damage(landing_cfg, zone_weights, severity))
 
 	body_contact_audio = {"count": contact_count, "impulse_ns": impulse_peak, "lateral_impulse_ns": lateral_impulse_peak, "lateral_speed_kph": lateral_speed_ms * 3.6, "lateral_position": lateral_position, "impact_speed_kph": impact_speed_ms * 3.6, "impact_position": impact_position, "landing_speed_ms": landing_speed_ms, "scrape_power_w": scrape_power, "ground_drag_power_w": ground_drag_power, "height_m": state.transform.origin.y}
 	# Primeros ticks tras teletransporte (Â§2): capturan el asentamiento por
@@ -978,7 +978,7 @@ func _apply_chassis_damage(zone: String, severity: float, side_x: float, collisi
 	var weights: Dictionary = collision_cfg.get("zone_weights", {}).get(zone, {})
 	var rad := severity * float(collision_cfg.get("maximum_radiator_damage", 0.55)) * float(weights.get("radiator", 0.5))
 	var eng := severity * float(collision_cfg.get("maximum_engine_damage", 0.26)) * float(weights.get("engine", 0.5))
-	simulation.thermal_model.apply_damage(rad, eng)
+	simulation.thermal_model.apply_damage(rad, eng, _air_cooling_impact_damage(collision_cfg, weights, severity))
 	var powertrain := simulation.powertrain_model
 	var transmission := severity * float(collision_cfg.get("maximum_transmission_damage", 0.0)) * float(weights.get("transmission", 1.0))
 	powertrain.transmission_damage = clampf(powertrain.transmission_damage + transmission, 0.0, 1.0)
@@ -987,6 +987,10 @@ func _apply_chassis_damage(zone: String, severity: float, side_x: float, collisi
 		if transfer > 0.0:
 			for w in ([0, 2] if side_x < 0.0 else [1, 3]):
 				simulation.alignment_collision_damage[w] = clampf(simulation.alignment_collision_damage[w] + severity * transfer, 0.0, 1.0)
+
+
+static func _air_cooling_impact_damage(config: Dictionary, weights: Dictionary, severity: float) -> float:
+	return severity * float(config.get("maximum_air_cooling_damage", 0.0)) * float(weights.get("air_cooling", 0.0))
 
 
 func _resolve_impact_zone(local_pos: Vector3, normal: Vector3) -> String:
@@ -1116,7 +1120,7 @@ func _apply_sign_impact(collider: Object, speed: float, impulse: float, normal: 
 	var weights: Dictionary = collision_cfg.get("zone_weights", {}).get(zone, {})
 	var radiator := float(collision_cfg.get("maximum_radiator_damage", 0.55)) * float(weights.get("radiator", 0.5))
 	var engine := float(collision_cfg.get("maximum_engine_damage", 0.26)) * float(weights.get("engine", 0.5))
-	simulation.thermal_model.apply_damage(severity * radiator, severity * engine)
+	simulation.thermal_model.apply_damage(severity * radiator, severity * engine, _air_cooling_impact_damage(collision_cfg, weights, severity))
 
 
 func _collect_wheel_cast_impacts(state: PhysicsDirectBodyState3D, contacts: Array[bool], speeds: Array[float], cfg: Dictionary, lateral: Array[float]) -> void:
@@ -1872,6 +1876,7 @@ func damage_snapshot() -> Dictionary:
 		"dirt": simulation.dirt.snapshot(),
 		"brake_wear_fraction": simulation.thermal_model.brake_wear_fraction.duplicate(),
 		"radiator": simulation.thermal_model.radiator_damage,
+		"air_cooling": simulation.thermal_model.air_cooling_damage,
 		"engine": simulation.thermal_model.engine_damage,
 		"transmission": simulation.powertrain_model.transmission_damage,
 		"brake_collision_loss": simulation.brake_collision_loss.duplicate(),
@@ -1890,7 +1895,12 @@ func restore_damage(snapshot: Dictionary) -> void:
 	var saved_wear: Array = snapshot.get("brake_wear_fraction", [])
 	for i in mini(4, saved_wear.size()):
 		thermal.brake_wear_fraction[i] = clampf(float(saved_wear[i]), 0.0, 1.0)
-	thermal.radiator_damage = clampf(float(snapshot.get("radiator", thermal.radiator_damage)), 0.0, 1.0)
+	if thermal.air_cooling_damage_enabled():
+		# Older air-cooled profiles persisted ventilation damage in the radiator field.
+		thermal.air_cooling_damage = clampf(float(snapshot.get("air_cooling", snapshot.get("radiator", thermal.air_cooling_damage))), 0.0, 1.0)
+		thermal.radiator_damage = 0.0
+	else:
+		thermal.radiator_damage = clampf(float(snapshot.get("radiator", thermal.radiator_damage)), 0.0, 1.0)
 	thermal.engine_damage = clampf(float(snapshot.get("engine", thermal.engine_damage)), 0.0, 1.0)
 	thermal.apply_damage(0.0, 0.0)
 	simulation.powertrain_model.transmission_damage = clampf(float(snapshot.get("transmission", simulation.powertrain_model.transmission_damage)), 0.0, 1.0)
@@ -1909,6 +1919,7 @@ func repair_service_components(parts: Array[String]) -> void:
 		match part:
 			"engine": simulation.thermal_model.engine_damage = 0.0
 			"radiator": simulation.thermal_model.radiator_damage = 0.0
+			"air_cooling": simulation.thermal_model.air_cooling_damage = 0.0
 			"transmission": simulation.powertrain_model.transmission_damage = 0.0
 			_:
 				if part.begins_with("brake_"):

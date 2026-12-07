@@ -223,10 +223,10 @@ func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
 		child.queue_free()
 	var specs := [
 		{"id": "wheels", "label": "RUEDAS"},
-		{"id": "radiator", "label": "RADIADOR"},
 	]
-	if _has_air_cooled_engine():
-		specs.remove_at(1)
+	var cooling_label := cooling_damage_label()
+	if not cooling_label.is_empty():
+		specs.append({"id": "radiator", "label": cooling_label})
 	for spec in specs:
 		var tab_id := str(spec["id"])
 		var btn := Button.new()
@@ -384,21 +384,21 @@ func _add_hint_label(text: String) -> void:
 	content.add_child(lbl)
 
 
-func _has_air_cooled_engine() -> bool:
+func cooling_damage_label() -> String:
 	var car := session.get("vehicle") as RallyEscortVehicle if session != null else null
-	return car != null and bool(car.simulation.thermal_model.engine_config.get("air_cooled", false))
+	return car.simulation.thermal_model.cooling_damage_label() if car != null else "RADIADOR"
 
 
-func get_radiator_damage() -> float:
+func get_cooling_damage() -> float:
 	if session != null:
 		var v: Variant = session.get("vehicle")
 		if v != null and v.get("simulation") != null and v.simulation.get("thermal_model") != null:
-			return float(v.simulation.thermal_model.radiator_damage)
+			return float(v.simulation.thermal_model.active_cooling_damage())
 	return 0.0
 
 
 func has_quick_repairs() -> bool:
-	return get_radiator_damage() >= 0.05
+	return get_cooling_damage() >= 0.05
 
 
 func show_menu() -> void:
@@ -414,7 +414,8 @@ func show_menu() -> void:
 	button("Reanudar", toggle)
 	button("Reparaciones · Taller 3D e inventario", show_inventory)
 	if has_quick_repairs():
-		_add_hint_label("Radiador dañado: disponible en el taller 3D.")
+		var damaged_part := "Ventilación dañada" if cooling_damage_label() == "VENTILACIÓN" else "Radiador dañado"
+		_add_hint_label(damaged_part + ": disponible en el taller 3D.")
 	button("Pedir rescate", request_rescue)
 	_add_hint_label("Reubica el vehículo sobre el trazado oficial (+30 s penalización fija).")
 	button("Abandonar etapa", abandon_stage)
@@ -586,7 +587,7 @@ func _collect_hud_damage_metrics() -> Array[Dictionary]:
 	var wheels: Array = pub.get("wheels", [])
 
 	var eng_dmg := float(tm.engine_damage) if tm != null and tm.get("engine_damage") != null else float(pub_dmg.get("engine", pub_eng.get("engine_damage", 0.0)))
-	var rad_dmg := float(tm.radiator_damage) if tm != null and tm.get("radiator_damage") != null else float(pub_dmg.get("radiator", pub_eng.get("radiator_damage", 0.0)))
+	var cooling_dmg := float(tm.active_cooling_damage()) if tm != null else HudPanelsScript.cooling_damage_ratio(pub_dmg, pub_eng)
 	var trans_dmg := float(pm.transmission_damage) if pm != null and pm.get("transmission_damage") != null else float(pub_dmg.get("transmission", 0.0))
 
 	var worst_align := 0.0
@@ -626,15 +627,16 @@ func _collect_hud_damage_metrics() -> Array[Dictionary]:
 				worst_wheel = maxf(worst_wheel, maxf(float(st.get("wear_fraction", 0.0)), float(st.get("rim_deformation", 0.0))))
 
 	var brake_dmg := (brake_sum / float(brake_count)) if brake_count > 0 else 0.0
+	var cooling_label := cooling_damage_label()
 	var summary: Array[Dictionary] = [
 		{"key": "engine", "label": "MOTOR", "ratio": eng_dmg},
-		{"key": "radiator", "label": "RADIADOR", "ratio": rad_dmg},
+		{"key": "air_cooling" if cooling_label == "VENTILACIÓN" else "radiator", "label": cooling_label, "ratio": cooling_dmg},
 		{"key": "transmission", "label": "TRANS.", "ratio": trans_dmg},
 		{"key": "steering", "label": "DIRECCIÓN", "ratio": worst_align},
 		{"key": "wheel", "label": "RUEDAS", "ratio": worst_wheel},
 		{"key": "brake", "label": "FRENOS", "ratio": brake_dmg},
 	]
-	if _has_air_cooled_engine():
+	if cooling_label.is_empty():
 		summary.remove_at(1)
 	return summary
 

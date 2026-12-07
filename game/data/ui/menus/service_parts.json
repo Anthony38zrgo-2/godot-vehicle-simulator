@@ -15,6 +15,7 @@
   "parts": [
     {"id": "engine", "label": "Motor", "max_minutes": 45.0},
     {"id": "radiator", "label": "Radiador", "max_minutes": 20.0},
+    {"id": "air_cooling", "label": "Ventilación", "max_minutes": 20.0},
     {"id": "transmission", "label": "Transmisión", "max_minutes": 35.0},
     {"id": "body", "label": "Carrocería", "max_minutes": 15.0},
     {"id": "hood", "label": "Capó", "max_minutes": 8.0},

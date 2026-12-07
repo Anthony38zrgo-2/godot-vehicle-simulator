@@ -15,8 +15,12 @@
   },
   "profile_json_sha256": {
     "chassis.json": "a863b46e345bdfa1d41003d0e44210dea8d22e5dc6002a456ab7d5079a72cee7",
-    "powertrain.json": "26b1ae82ca9904056d3401d0a8ebd5dfa032aefdf4a4233738dce2daf8c7c20d",
+    "powertrain.json": "6438428aa6cd3e88ad687bf2a3d284df6fec65238b031c2285f7757b5e454644",
     "tires.json": "78318442260235a798c6eb4705862e64dc55365b65510b74c9efcc08dc33c96c",
-    "vehicle.json": "d8e4622728be79deb79b5412f09ee0b58bb0a47c6d559634df5f5d5a6a8a7bd9"
-  }
+    "vehicle.json": "d8e4622728be79deb79b5412f09ee0b58bb0a47c6d559634df5f5d5a6a8a7bd9",
+    "damage.json": "73ec0e7c791722e255c2aa147bb85d4abaf5d889a1ff316562e3dff93bebfc1c"
+  },
+  "estimated": [
+    "Air-cooled block with RPM-driven fan and direct oil cooling. Rear impacts damage the independently repairable ventilation assembly."
+  ]
 }

@@ -189,8 +189,14 @@ func open(car, event_manager, window: Dictionary) -> void:
 	mech_section.add_theme_constant_override("separation", 4)
 
 	var damage: Dictionary = vehicle.damage_snapshot()
+	var thermal: VehicleThermalModel = vehicle.simulation.thermal_model
 	for key in PARTS:
-		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "transmission"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
+		if (
+			(key == "radiator" and thermal.cooling_damage_label() != "RADIADOR")
+			or (key == "air_cooling" and not thermal.air_cooling_damage_enabled())
+		):
+			continue
+		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "air_cooling", "transmission"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
 		_add_row(mech_section, key, str(PARTS[key][0]), amount, float(PARTS[key][1]))
 	for i in 4:
 		var code: String = ["DI", "DD", "TI", "TD"][i]

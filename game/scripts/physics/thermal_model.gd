@@ -6,6 +6,10 @@ const BRAKE_WEAR_MULTIPLIER := 2.0
 const MECHANICAL_ENGINE_DAMAGE_MULTIPLIER := 2.0
 const DIRT_RADIATOR_BLOCKAGE := 0.65
 const DIRT_BRAKE_BLOCKAGE := 0.75
+const AIR_COOLED_BLOCK_OPTIMAL_MIN_C := 80.0
+const AIR_COOLED_BLOCK_OPTIMAL_MAX_C := 120.0
+const AIR_COOLED_BLOCK_DERATING_C := 140.0
+const AIR_COOLED_BLOCK_CRITICAL_C := 185.0
 
 var engine_config: Dictionary = {}
 var tire_config: Dictionary = {}
@@ -48,6 +52,7 @@ var active_compound: Dictionary = {}
 var wheel_compounds: Array[Dictionary] = []
 var compound_catalog: Dictionary = {}
 var radiator_damage: float = 0.0
+var air_cooling_damage: float = 0.0
 var engine_damage: float = 0.0
 var overheat_exposure_s: float = 0.0
 var high_rpm_exposure_s: float = 0.0
@@ -239,6 +244,7 @@ func reset_for_stage(domains: Dictionary) -> void:
 	var mounted_tires := tire_states.duplicate(true)
 	var remaining_fuel := fuel_remaining_litres
 	var previous_radiator_damage := radiator_damage
+	var previous_air_cooling_damage := air_cooling_damage
 	var previous_engine_damage := engine_damage
 	var previous_ambient := ambient_temperature_c
 	configure(domains)
@@ -247,6 +253,7 @@ func reset_for_stage(domains: Dictionary) -> void:
 	ambient_temperature_c = previous_ambient
 	# Stage preparation resets temperatures, never repairs permanent damage.
 	radiator_damage = previous_radiator_damage
+	air_cooling_damage = previous_air_cooling_damage
 	engine_damage = previous_engine_damage
 	_update_torque_derating()
 	# Arranque en frío según ambiente (sistemas de aire): con frío el motor
@@ -316,10 +323,38 @@ func reset_for_stage(domains: Dictionary) -> void:
 	_rebuild_wheel_config_cache()
 
 
-func apply_damage(rad_delta: float, eng_delta: float) -> void:
+func apply_damage(rad_delta: float, eng_delta: float, air_cooling_delta: float = 0.0) -> void:
 	radiator_damage = clampf(radiator_damage + maxf(rad_delta, 0.0), 0.0, 1.0)
+	if air_cooling_damage_enabled():
+		air_cooling_damage = clampf(air_cooling_damage + maxf(air_cooling_delta, 0.0), 0.0, 1.0)
 	engine_damage = clampf(engine_damage + maxf(eng_delta, 0.0), 0.0, 1.0)
 	_update_torque_derating()
+
+
+func cooling_damage_label() -> String:
+	if not bool(engine_config.get("air_cooled", false)):
+		return "RADIADOR"
+	return "VENTILACIÓN" if air_cooling_damage_enabled() else ""
+
+
+func air_cooling_damage_enabled() -> bool:
+	return bool(engine_config.get("air_cooled", false)) and bool(engine_config.get("air_cooling_damage_enabled", false))
+
+
+func active_cooling_damage() -> float:
+	return air_cooling_damage if air_cooling_damage_enabled() else radiator_damage
+
+
+func quick_repair_cooling(recovery: float) -> bool:
+	var damage := active_cooling_damage()
+	if damage <= 0.0 or recovery <= 0.0:
+		return false
+	var target := maxf(0.0, damage - recovery)
+	if air_cooling_damage_enabled():
+		air_cooling_damage = target
+		overheat_exposure_s = 0.0
+		return true
+	return quick_repair_radiator(target)
 
 
 func quick_repair_radiator(custom_target: float = -1.0) -> bool:
@@ -328,10 +363,11 @@ func quick_repair_radiator(custom_target: float = -1.0) -> bool:
 	var target_damage: float = custom_target if custom_target >= 0.0 else maxf(0.0, radiator_damage - 0.20)
 	radiator_damage = target_damage
 	overheat_exposure_s = 0.0
-	if water_temperature_c > 92.0:
-		water_temperature_c = 90.0
-	if oil_temperature_c > 105.0:
-		oil_temperature_c = 100.0
+	if not bool(engine_config.get("air_cooled", false)):
+		if water_temperature_c > 92.0:
+			water_temperature_c = 90.0
+		if oil_temperature_c > 105.0:
+			oil_temperature_c = 100.0
 	_update_torque_derating()
 	return true
 
@@ -378,8 +414,8 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 	var water_flow := _cooling_duct(water_duct, air_density_kg_m3, speed_m_s)
 	var thermal_damage_cfg: Dictionary = damage_config.get("thermal", {})
 	var min_cooling_factor := float(thermal_damage_cfg.get("minimum_cooling_factor", 0.45))
-	var radiator_cooling_factor := lerpf(1.0, min_cooling_factor, radiator_damage)
-	water_cooling_conductance_w_k = (float(water_duct.get("base_cooling_conductance_watts_per_kelvin", 0.0)) + float(water_flow.conductance) * (1.0 - DIRT_RADIATOR_BLOCKAGE * dirt_cooler)) * radiator_cooling_factor
+	var cooling_damage_factor := lerpf(1.0, min_cooling_factor, radiator_damage)
+	water_cooling_conductance_w_k = (float(water_duct.get("base_cooling_conductance_watts_per_kelvin", 0.0)) + float(water_flow.conductance) * (1.0 - DIRT_RADIATOR_BLOCKAGE * dirt_cooler)) * cooling_damage_factor
 	oil_cooling_conductance_w_k = float(engine_config.get("oil_sump_cooling_conductance_watts_per_kelvin", 0.0))
 	cooling_drag_force_n = float(water_flow.drag)
 	var engine_omega := maxf(rpm, 0.0) * TAU / 60.0
@@ -403,6 +439,7 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 		air_conductance += fan_speed * float(engine_config.get("air_fan_conductance_watts_per_kelvin", 0.0))
 		air_conductance += absf(speed_m_s) * float(engine_config.get("air_speed_conductance_per_mps", 0.0))
 		air_conductance *= lerpf(1.0, min_cooling_factor, engine_damage)
+		air_conductance *= lerpf(1.0, min_cooling_factor, air_cooling_damage)
 		air_rejected = air_conductance * airflow * (block_c - ambient_temperature_c)
 	var water_c := water_temperature_c
 	var oil_c := oil_temperature_c
@@ -803,6 +840,7 @@ func get_fuel_state_snapshot() -> Dictionary:
 func get_engine_thermal_state_snapshot() -> Dictionary:
 	var snapshot := {
 		"air_cooled": bool(engine_config.get("air_cooled", false)),
+		"cooling_damage_label": cooling_damage_label(),
 		"block": {"temperature_c": engine_block_temperature_c},
 		"water": {
 			"temperature_c": water_temperature_c,
@@ -824,6 +862,7 @@ func get_engine_thermal_state_snapshot() -> Dictionary:
 		"available_torque_fraction": available_engine_torque_fraction,
 		"cooling_drag_force_n": cooling_drag_force_n,
 		"radiator_damage": radiator_damage,
+		"air_cooling_damage": air_cooling_damage,
 		"engine_damage": engine_damage,
 		"radiator_damage_percent": radiator_damage * 100.0,
 		"engine_damage_percent": engine_damage * 100.0,
@@ -832,6 +871,13 @@ func get_engine_thermal_state_snapshot() -> Dictionary:
 	}
 	if snapshot.air_cooled:
 		snapshot.erase("water")
+		snapshot["block"] = {
+			"temperature_c": engine_block_temperature_c,
+			"optimal_min_c": AIR_COOLED_BLOCK_OPTIMAL_MIN_C,
+			"optimal_max_c": AIR_COOLED_BLOCK_OPTIMAL_MAX_C,
+			"derating_c": AIR_COOLED_BLOCK_DERATING_C,
+			"critical_c": AIR_COOLED_BLOCK_CRITICAL_C,
+		}
 	return snapshot
 
 
@@ -882,7 +928,10 @@ func _update_torque_derating() -> void:
 		float(engine_config.get("oil_minimum_cold_engine_torque_fraction", 0.88))
 	)
 	if bool(engine_config.get("air_cooled", false)):
-		water_fraction = _temperature_torque_fraction(engine_block_temperature_c, 80.0, 140.0, 185.0, 0.96)
+		water_fraction = _temperature_torque_fraction(
+			engine_block_temperature_c, AIR_COOLED_BLOCK_OPTIMAL_MIN_C,
+			AIR_COOLED_BLOCK_DERATING_C, AIR_COOLED_BLOCK_CRITICAL_C, 0.96
+		)
 	var thermal_torque_fraction := clampf(minf(water_fraction, oil_fraction), float(engine_config.get("minimum_hot_engine_torque_fraction", 0.70)), 1.0)
 	var thermal_damage_cfg: Dictionary = damage_config.get("thermal", {})
 	var permanent_min_factor := float(thermal_damage_cfg.get("permanent_minimum_torque_factor", 0.70))

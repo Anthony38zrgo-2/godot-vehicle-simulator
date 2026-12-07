@@ -1076,6 +1076,10 @@ func make_moving_steam() -> GPUParticles3D:
 func update_radiator_steam(delta: float) -> void:
 	steam_time += delta
 	var thermal_snap := vehicle.simulation.thermal_model.get_engine_thermal_state_snapshot()
+	if bool(thermal_snap.get("air_cooled", false)):
+		radiator_steam.hide()
+		moving_steam.emitting = false
+		return
 	var rad_damage := float(thermal_snap.get("radiator_damage", 0.0))
 	var water_temp := float(thermal_snap.get("water", {}).get("temperature_c", 80.0))
 
