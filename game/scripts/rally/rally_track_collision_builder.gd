@@ -1,9 +1,14 @@
 class_name RallyTrackCollisionBuilder
 extends Node3D
 
+signal oob_trigger_entered(body: Node3D, trigger_area: Area3D)
+
+const OOB_TRIGGER_QUERY_LAYER := 1 << 15
+
 @export var collision_scene_path: String = "res://assets/rally/russia_stage1/russia_stage1_collision.glb"
 @export var terrain_surface_group: String = "Gravel"
 @export var collision_layer: int = 1
+@export var oob_trigger_mask: int = 2
 @export var body_friction: float = 0.9
 @export var procedural_ss04_asphalt_mode: bool = false
 
@@ -42,6 +47,8 @@ const LID_LEVEL_TOL_WIDE_M := 0.35
 var generated_body_count: int = 0
 var generated_triangle_count: int = 0
 var generated_shape_count: int = 0
+var generated_oob_trigger_count: int = 0
+var oob_trigger_areas: Array[Area3D] = []
 var minimum_collision_height_m: float = INF
 # Nivel del agua importada por celda (XZ) y celdas con agua, para detectar la
 # tapa plana que cierra el cauce del río en la colisión.
@@ -71,6 +78,9 @@ func build_collision(visual_root: Node = null) -> bool:
 		return false
 	for mesh_instance in mesh_instances:
 		var rel_transform := _get_relative_transform(mesh_instance, collision_source)
+		if _is_oob_boundary_mesh(mesh_instance):
+			build_oob_trigger(mesh_instance, rel_transform)
+			continue
 		# Split mixed imported terrain primitives so winter and bare faces do
 		# not inherit one classification from the parent collision node.
 		var node_name := mesh_instance.name.to_lower()
@@ -92,7 +102,7 @@ func build_collision(visual_root: Node = null) -> bool:
 	if visual_root != null:
 		build_erosion_bank_collision(visual_root)
 	collision_source.free()
-	print("RALLY_COLLISION_READY bodies=", generated_body_count, " shapes=", generated_shape_count, " triangles=", generated_triangle_count)
+	print("RALLY_COLLISION_READY bodies=", generated_body_count, " shapes=", generated_shape_count, " triangles=", generated_triangle_count, " oob_triggers=", generated_oob_trigger_count)
 	return generated_shape_count > 0
 
 
@@ -587,6 +597,66 @@ func build_static_body(mesh_instance: MeshInstance3D, override_transform: Transf
 		generated_triangle_count += int(mesh_instance.mesh.get_faces().size() / 3)
 
 
+func _is_oob_boundary_mesh(mesh_instance: MeshInstance3D) -> bool:
+	var source_name := str(mesh_instance.name).to_lower()
+	if "guardrail" in source_name or "fence" in source_name or "wall" in source_name:
+		return false
+	if source_name == "collision_barrier_rajuntay":
+		return true
+	return (
+		source_name.begins_with("collision_oob")
+		or source_name.begins_with("collision_boundary")
+		or source_name.begins_with("collision_limit")
+	)
+
+
+func build_oob_trigger(mesh_instance: MeshInstance3D, override_transform: Transform3D = Transform3D()) -> void:
+	if mesh_instance.mesh == null:
+		return
+	var shape_transform := override_transform if override_transform != Transform3D() else mesh_instance.transform
+	var shape := mesh_instance.mesh.create_trimesh_shape()
+	if shape == null:
+		return
+	if shape is ConcavePolygonShape3D:
+		(shape as ConcavePolygonShape3D).backface_collision = true
+	var area := Area3D.new()
+	area.name = "TrackCollision_" + mesh_instance.name
+	area.collision_layer = OOB_TRIGGER_QUERY_LAYER
+	area.collision_mask = oob_trigger_mask
+	area.monitoring = true
+	area.monitorable = true
+	area.set_meta("collision_role", "oob_trigger")
+	area.set_meta("is_oob_trigger", true)
+	area.set_meta("is_stage_road", false)
+	var collision_shape := CollisionShape3D.new()
+	collision_shape.name = "TrackCollisionShape"
+	collision_shape.shape = shape
+	collision_shape.transform = shape_transform
+	area.add_child(collision_shape)
+	area.body_entered.connect(_on_oob_area_body_entered.bind(area))
+	add_child(area)
+	oob_trigger_areas.append(area)
+	generated_oob_trigger_count += 1
+
+
+func _on_oob_area_body_entered(body: Node3D, trigger_area: Area3D) -> void:
+	oob_trigger_entered.emit(body, trigger_area)
+
+
+func intersects_oob_segment(from: Vector3, to: Vector3) -> bool:
+	if oob_trigger_areas.is_empty() or from.distance_squared_to(to) < 0.000001:
+		return false
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, to, OOB_TRIGGER_QUERY_LAYER)
+	query.collide_with_bodies = false
+	query.collide_with_areas = true
+	query.hit_from_inside = true
+	query.hit_back_faces = true
+	return not world.direct_space_state.intersect_ray(query).is_empty()
+
+
 func get_generated_triangle_count() -> int:
 	return generated_triangle_count
 
@@ -599,4 +669,6 @@ func clear_collision() -> void:
 	generated_body_count = 0
 	generated_shape_count = 0
 	generated_triangle_count = 0
+	generated_oob_trigger_count = 0
+	oob_trigger_areas.clear()
 	minimum_collision_height_m = INF

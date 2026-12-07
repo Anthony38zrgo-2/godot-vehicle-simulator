@@ -1,6 +1,8 @@
 class_name RallyStageProgress
 extends RefCounted
 
+const RESCUE_GATE_BACKOFF_M := 12.0
+
 var points: Array[Vector3] = []
 var radius_m: float = 8.0
 var next_checkpoint: int = 1
@@ -221,3 +223,153 @@ func advance_timing_gates(displacement: Vector3, step: float, speed_m_s: float) 
 		elapsed_s = float(splits[-1].time_ms) / 1000.0
 		last_s = elapsed_s
 		best_s = elapsed_s if best_s == null else minf(float(best_s), elapsed_s)
+
+
+func pending_sector_index() -> int:
+	if not timing_gates.is_empty():
+		return clampi(next_timing_gate, 0, timing_gates.size() - 1)
+	if not sector_indices.is_empty():
+		return clampi(splits.size(), 0, sector_indices.size() - 1)
+	return 0
+
+
+func sector_start_anchor(sector_index: int = -1) -> Dictionary:
+	var target_sector := pending_sector_index() if sector_index < 0 else sector_index
+	if points.size() < 2:
+		return {
+			"sector_index": 0,
+			"is_stage_start": true,
+			"route_index": 0,
+			"route_distance_m": 0.0,
+			"position": points[0] if not points.is_empty() else Vector3.ZERO,
+			"forward": Vector3.FORWARD,
+		}
+	if target_sector <= 0:
+		var start_forward := (points[1] - points[0]).normalized()
+		if start_forward.is_zero_approx():
+			start_forward = Vector3.FORWARD
+		return {
+			"sector_index": 0,
+			"is_stage_start": true,
+			"route_index": 0,
+			"route_distance_m": 0.0,
+			"position": points[0],
+			"forward": start_forward,
+		}
+	if not timing_gates.is_empty():
+		var prev_gate: Dictionary = timing_gates[clampi(target_sector - 1, 0, timing_gates.size() - 1)]
+		var route_idx := clampi(int(prev_gate.get("route_index", 0)), 0, points.size() - 1)
+		var fallback_dist := float(route_distances[route_idx]) if route_idx < route_distances.size() else 0.0
+		var route_dist := float(prev_gate.get("route_distance_m", fallback_dist))
+		var pos: Vector3 = prev_gate.get("route_position", prev_gate.get("origin", points[route_idx]))
+		var fwd: Vector3 = prev_gate.get("forward", Vector3.FORWARD)
+		if fwd.is_zero_approx():
+			var next_idx := mini(route_idx + 1, points.size() - 1)
+			fwd = (points[next_idx] - points[maxi(0, next_idx - 1)]).normalized()
+		return {
+			"sector_index": target_sector,
+			"is_stage_start": false,
+			"route_index": route_idx,
+			"route_distance_m": route_dist,
+			"position": pos,
+			"forward": fwd.normalized(),
+		}
+	var cp_idx := 0
+	if not sector_indices.is_empty():
+		cp_idx = clampi(int(sector_indices[clampi(target_sector - 1, 0, sector_indices.size() - 1)]), 0, points.size() - 1)
+	var next_cp := mini(cp_idx + 1, points.size() - 1)
+	var seg_fwd := (points[next_cp] - points[maxi(0, next_cp - 1)]).normalized()
+	if seg_fwd.is_zero_approx():
+		seg_fwd = Vector3.FORWARD
+	var dist := float(route_distances[cp_idx]) if cp_idx < route_distances.size() else 0.0
+	return {
+		"sector_index": target_sector,
+		"is_stage_start": cp_idx == 0,
+		"route_index": cp_idx,
+		"route_distance_m": dist,
+		"position": points[cp_idx],
+		"forward": seg_fwd,
+	}
+
+
+func sector_rescue_bounds(sector_index: int = -1) -> Dictionary:
+	var target_sector := pending_sector_index() if sector_index < 0 else sector_index
+	if points.size() < 2:
+		return {
+			"sector_index": target_sector,
+			"min_index": 0,
+			"max_index": 0,
+			"min_distance_m": 0.0,
+			"max_distance_m": 0.0,
+		}
+	var start_anchor := sector_start_anchor(target_sector)
+	var min_index := clampi(int(start_anchor.get("route_index", 0)), 0, maxi(0, points.size() - 2))
+	var min_distance_m := float(start_anchor.get("route_distance_m", 0.0))
+	var max_distance_m := min_distance_m
+	var max_index := min_index
+	if not timing_gates.is_empty():
+		var next_gate: Dictionary = timing_gates[clampi(target_sector, 0, timing_gates.size() - 1)]
+		var fallback_end := float(route_distances[-1]) if not route_distances.is_empty() else min_distance_m
+		var gate_dist := float(next_gate.get("route_distance_m", fallback_end))
+		var gate_limit_m := maxf(min_distance_m, gate_dist - RESCUE_GATE_BACKOFF_M)
+		var progress_limit_m := maxf(min_distance_m, route_progress_m)
+		max_distance_m = minf(gate_limit_m, progress_limit_m)
+		for i in range(min_index, points.size() - 1):
+			if i < route_distances.size() and float(route_distances[i]) <= max_distance_m + 0.001:
+				max_index = i
+			else:
+				break
+	else:
+		var end_cp := points.size() - 1
+		if not sector_indices.is_empty():
+			end_cp = clampi(int(sector_indices[clampi(target_sector, 0, sector_indices.size() - 1)]), min_index, points.size() - 1)
+		max_index = clampi(mini(maxi(min_index, end_cp - 1), maxi(min_index, next_checkpoint - 1)), min_index, maxi(min_index, points.size() - 2))
+		max_distance_m = float(route_distances[max_index]) if max_index < route_distances.size() else min_distance_m
+	return {
+		"sector_index": target_sector,
+		"min_index": min_index,
+		"max_index": max_index,
+		"min_distance_m": min_distance_m,
+		"max_distance_m": max_distance_m,
+	}
+
+
+func reset_progress_to_route_point(segment_index: int, distance_m: float, world_position: Vector3) -> void:
+	position = world_position
+	previous_position = world_position
+	if points.size() < 2:
+		return
+	var seg := clampi(segment_index, 0, maxi(0, points.size() - 2))
+	route_segment = seg
+	var seg_dist := float(route_distances[seg]) if seg < route_distances.size() else 0.0
+	route_progress_m = maxf(0.0, distance_m if is_finite(distance_m) else seg_dist)
+	next_checkpoint = mini(seg + 1, points.size())
+	var kept: Array = []
+	for entry in checkpoint_times:
+		if entry is Dictionary and int((entry as Dictionary).get("index", 0)) <= seg:
+			kept.append(entry)
+	checkpoint_times = kept
+
+
+func reset_progress_to_sector_start(sector_index: int, world_position: Vector3) -> void:
+	position = world_position
+	previous_position = world_position
+	if points.size() < 2:
+		return
+	if sector_index <= 0:
+		route_segment = 0
+		route_progress_m = 0.0
+		next_checkpoint = 1
+		checkpoint_times.clear()
+		return
+	var anchor := sector_start_anchor(sector_index)
+	var start_idx := clampi(int(anchor.get("route_index", 0)), 0, maxi(0, points.size() - 2))
+	route_segment = start_idx
+	var fallback_dist := float(route_distances[start_idx]) if start_idx < route_distances.size() else 0.0
+	route_progress_m = float(anchor.get("route_distance_m", fallback_dist))
+	next_checkpoint = mini(start_idx + 1, points.size())
+	var kept: Array = []
+	for entry in checkpoint_times:
+		if entry is Dictionary and int((entry as Dictionary).get("index", 0)) <= start_idx:
+			kept.append(entry)
+	checkpoint_times = kept

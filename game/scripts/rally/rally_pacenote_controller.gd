@@ -215,12 +215,14 @@ func on_start_countdown(count: int) -> void:
 		0: speech_queue.assign_slot(13) # go.wav
 
 func on_rescue(pose: Vector3) -> void:
+	off_route = false
 	if audio_player != null:
 		audio_player.stop()
 	speech_queue.clear()
 	call_queue.clear()
 	tracker.teleport_to(pose)
 	last_position = pose
+	position_initialized = true
 	if hud_node != null:
 		hud_node.update_hud({})
 

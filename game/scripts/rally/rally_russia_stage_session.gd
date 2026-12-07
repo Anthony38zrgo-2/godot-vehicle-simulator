@@ -6,6 +6,12 @@ const FALLBACK_START_POSITION := Vector3(-2.18, -1.7963, -38.388)
 const FALLBACK_START_HEADING := -0.0008558533301677789
 const SPAWN_CLEARANCE_METRES := 0.02
 const FALL_DISTANCE_BELOW_STAGE_METRES := 50.0
+const RESCUE_PENALTY_MS := 30000
+const RESCUE_FADE_OUT_S := 0.35
+const RESCUE_BLACK_HOLD_S := 0.12
+const RESCUE_FADE_IN_S := 0.35
+const RESCUE_POST_COOLDOWN_S := 0.45
+const RescueFadeOverlayScript := preload("res://scripts/rally/rally_rescue_fade_overlay.gd")
 # Sesión genérica del evento de Rusia (Entrega 1): el track activo se
 # resuelve por ID con RallyStageLoader. STAGE_MANIFEST_PATH queda como
 # respaldo legado para la escena Stage 1 existente.
@@ -91,6 +97,14 @@ var awaiting_setup: bool = false
 var setup_open_count: int = 0
 var session_mode: String = "rally"
 var selected_vehicle_key: String = ""
+var rescue_in_progress: bool = false
+var rescue_count: int = 0
+var rescue_fade_enabled: bool = true
+var _rescue_cooldown_s: float = 0.0
+var _rescue_sequence_token: int = 0
+var _rescue_fade_overlay: CanvasLayer = null
+var _last_vehicle_position_for_oob: Vector3 = Vector3.ZERO
+var _has_last_vehicle_position_for_oob: bool = false
 
 
 func _ready() -> void:
@@ -247,6 +261,9 @@ func _ready() -> void:
 	tire_tuner = preload("res://scripts/rally/rally_tire_tuner_panel.gd").new()
 	tire_tuner.session = self
 	add_child(tire_tuner)
+	_rescue_fade_overlay = RescueFadeOverlayScript.new()
+	_rescue_fade_overlay.name = "RallyRescueFadeOverlay"
+	add_child(_rescue_fade_overlay)
 	if telemetry_recorder != null:
 		telemetry_recorder.set_physics_process(true)
 	session_ready = true
@@ -740,6 +757,8 @@ func place_vehicle_on_stage() -> void:
 	vehicle.freeze = false
 	input_controller.set_spawn_pose(start_position, start_heading)
 	input_controller.arm_start_handbrake()
+	_last_vehicle_position_for_oob = vehicle.global_position
+	_has_last_vehicle_position_for_oob = true
 	camera_rig.snap_to_target()
 	head_up_display.show_status("READY  ARROWS DRIVE  A/Z SHIFT  DELETE AUTO  T TCS  R RESET  C CAMERA", Color(0.34, 0.82, 0.45), 4.0)
 
@@ -748,6 +767,8 @@ func connect_runtime_signals() -> void:
 	input_controller.camera_mode_toggle_requested.connect(on_camera_mode_toggle_requested)
 	input_controller.driving_assistance_changed.connect(on_driving_assistance_changed)
 	input_controller.vehicle_reset_requested.connect(on_vehicle_reset_requested)
+	if track_collision != null and not track_collision.oob_trigger_entered.is_connected(_on_oob_trigger_entered):
+		track_collision.oob_trigger_entered.connect(_on_oob_trigger_entered)
 
 
 func configure_runtime_paths() -> void:
@@ -792,51 +813,230 @@ func on_driving_assistance_changed(state: Dictionary) -> void:
 	print("RALLY_ASSISTANCE ", JSON.stringify(state))
 
 
-func _reposition_vehicle_on_course() -> bool:
+func _fallback_surface_pose(
+	space: PhysicsDirectSpaceState3D, excluded: Array[RID], target_point: Vector3, direction: Vector3,
+) -> Transform3D:
+	var ground_query := PhysicsRayQueryParameters3D.create(
+		Vector3(target_point.x, target_point.y + 30.0, target_point.z),
+		Vector3(target_point.x, target_point.y - 30.0, target_point.z),
+		1,
+		excluded
+	)
+	var hit := space.intersect_ray(ground_query)
+	var surface_position := target_point
+	var surface_normal := Vector3.UP
+	if not hit.is_empty():
+		surface_normal = hit["normal"]
+		surface_position = hit["position"]
+	var forward_dir := direction.normalized()
+	if forward_dir.is_zero_approx():
+		forward_dir = Basis(Vector3.UP, start_heading) * Vector3.FORWARD
+	var right_axis := forward_dir.cross(surface_normal).normalized()
+	if right_axis.length_squared() < 0.001:
+		right_axis = Vector3.RIGHT
+	var forward_axis := surface_normal.cross(right_axis).normalized()
+	var basis := Basis(right_axis, surface_normal, -forward_axis)
+	var lowest := _wheel_lowest_offset()
+	return Transform3D(basis, surface_position + surface_normal * (SPAWN_CLEARANCE_METRES - lowest))
+
+
+func _compute_bounded_nearest_rescue_pose(reference_position: Variant = null) -> Dictionary:
 	if vehicle == null or course.points.size() < 2:
-		return false
-	var closest := INF
-	var pose: Variant = null
-	var position := vehicle.global_position
+		return {}
 	var space := get_world_3d().direct_space_state
 	var excluded: Array[RID] = [vehicle.get_rid()]
-	for index in range(course.points.size() - 1):
-		var a: Vector3 = course.points[index]
-		var segment: Vector3 = course.points[index + 1] - a
+	var bounds := course.sector_rescue_bounds()
+	var sector_idx := int(bounds.get("sector_index", 0))
+	var min_idx := clampi(int(bounds.get("min_index", 0)), 0, maxi(0, course.points.size() - 2))
+	var max_idx := clampi(int(bounds.get("max_index", min_idx)), min_idx, maxi(min_idx, course.points.size() - 2))
+	var min_dist_m := float(bounds.get("min_distance_m", 0.0))
+	var max_dist_m := float(bounds.get("max_distance_m", min_dist_m))
+	var origin_pos: Vector3 = reference_position if reference_position is Vector3 else vehicle.global_position
+	var best_dist_sq := INF
+	var best_pose: Variant = null
+	var best_seg := min_idx
+	var best_route_dist := min_dist_m
+	var raw_dist_sq := INF
+	var raw_seg := min_idx
+	var raw_point := course.points[min_idx]
+	var raw_dir := Basis(Vector3.UP, start_heading) * Vector3.FORWARD
+	var raw_route_dist := min_dist_m
+
+	for i in range(min_idx, max_idx + 1):
+		var a: Vector3 = course.points[i]
+		var b: Vector3 = course.points[i + 1]
+		var segment := b - a
 		if segment.length_squared() < 0.0001:
 			continue
-		var t := clampf((position - a).dot(segment) / segment.length_squared(), 0.0, 1.0)
+		var seg_start_d := float(course.route_distances[i]) if i < course.route_distances.size() else min_dist_m
+		var seg_end_d := float(course.route_distances[i + 1]) if i + 1 < course.route_distances.size() else seg_start_d + segment.length()
+		var seg_span := maxf(seg_end_d - seg_start_d, 0.0001)
+		var max_t := clampf((max_dist_m - seg_start_d) / seg_span, 0.0, 1.0)
+		var min_t := clampf((min_dist_m - seg_start_d) / seg_span, 0.0, max_t)
+		var t := clampf((origin_pos - a).dot(segment) / segment.length_squared(), min_t, max_t)
 		var candidate := a + segment * t
-		var distance := position.distance_squared_to(candidate)
-		if distance >= closest:
+		var cand_dist_m := clampf(lerpf(seg_start_d, seg_end_d, t), min_dist_m, max_dist_m)
+		var d_sq := origin_pos.distance_squared_to(candidate)
+		if d_sq < raw_dist_sq:
+			raw_dist_sq = d_sq
+			raw_seg = i
+			raw_point = candidate
+			raw_dir = segment.normalized()
+			raw_route_dist = cand_dist_m
+		if d_sq >= best_dist_sq:
 			continue
 		var candidate_pose: Variant = _rescue_pose_on_road(space, excluded, candidate, segment)
 		if candidate_pose is Transform3D:
-			closest = distance
-			pose = candidate_pose
-	if pose == null:
-		pose = _rescue_pose_on_road(space, excluded, start_position, Basis(Vector3.UP, start_heading) * Vector3.FORWARD)
-	if pose == null:
-		return false
+			best_dist_sq = d_sq
+			best_pose = candidate_pose
+			best_seg = i
+			best_route_dist = cand_dist_m
+
+	if best_pose == null:
+		# Walk backward inside the same pending sector (never forward past max_dist_m).
+		for back in range(raw_seg, min_idx - 1, -1):
+			var seg := course.points[back + 1] - course.points[back]
+			if seg.length_squared() < 0.0001:
+				continue
+			var back_pose: Variant = _rescue_pose_on_road(space, excluded, course.points[back], seg)
+			if back_pose is Transform3D:
+				best_pose = back_pose
+				best_seg = back
+				best_route_dist = float(course.route_distances[back]) if back < course.route_distances.size() else min_dist_m
+				break
+
+	if best_pose == null:
+		best_pose = _fallback_surface_pose(space, excluded, raw_point, raw_dir)
+		best_seg = raw_seg
+		best_route_dist = raw_route_dist
+
+	return {
+		"pose": best_pose,
+		"sector_index": sector_idx,
+		"route_segment": best_seg,
+		"route_distance_m": clampf(best_route_dist, min_dist_m, max_dist_m),
+	}
+
+
+func _apply_sector_rescue_reposition(pose: Transform3D, sector_idx: int, route_segment: int = -1, route_distance_m: float = NAN) -> void:
 	var target: Vector3 = pose.origin
-	vehicle.rescue_to_pose(pose)
-	course.generation = vehicle.simulation.session_generation
-	course.previous_position = target
-	competition.generation = course.generation
-	camera_rig.snap_to_target()
-	pacenotes.on_rescue(target)
-	if not practice_mode and event_weather.calendar_active:
-		event_weather.on_rescue(target)
+	var stream_node := track_visual.get_node_or_null("VisualSectorStream") if track_visual != null else null
+	if stream_node != null and stream_node.has_method("ensure_point_ready_for_recovery"):
+		stream_node.call("ensure_point_ready_for_recovery", target)
 	var grass_node := get_node_or_null("StageGrass")
 	if grass_node != null and grass_node.has_method("sync_to_position"):
 		grass_node.call("sync_to_position", target)
 	var bushes_node := get_node_or_null("StageBushes")
 	if bushes_node != null and bushes_node.has_method("sync_to_position"):
 		bushes_node.call("sync_to_position", target)
-	var stream_node := track_visual.get_node_or_null("VisualSectorStream") if track_visual != null else null
-	if stream_node != null and stream_node.has_method("ensure_point_ready_for_recovery"):
-		stream_node.call("ensure_point_ready_for_recovery", target)
+	vehicle.rescue_to_pose(pose)
+	if route_segment >= 0:
+		course.reset_progress_to_route_point(route_segment, route_distance_m, target)
+	else:
+		course.reset_progress_to_sector_start(sector_idx, target)
+	course.generation = vehicle.simulation.session_generation
+	competition.generation = course.generation
+	camera_rig.snap_to_target()
+	pacenotes.on_rescue(target)
+	if not practice_mode and event_weather.calendar_active:
+		event_weather.on_rescue(target)
+		if event_weather.procedural_active:
+			_sync_procedural_shader_field(true)
+	_last_vehicle_position_for_oob = target
+	_has_last_vehicle_position_for_oob = true
+
+
+func _reposition_vehicle_on_course() -> bool:
+	var pose_data := _compute_bounded_nearest_rescue_pose()
+	if not (pose_data.get("pose") is Transform3D):
+		return false
+	_apply_sector_rescue_reposition(
+		pose_data.pose as Transform3D,
+		int(pose_data.get("sector_index", 0)),
+		int(pose_data.get("route_segment", -1)),
+		float(pose_data.get("route_distance_m", NAN))
+	)
 	return true
+
+
+func _cancel_active_rescue() -> void:
+	_rescue_sequence_token += 1
+	rescue_in_progress = false
+	_rescue_cooldown_s = 0.0
+	_has_last_vehicle_position_for_oob = false
+	if _rescue_fade_overlay != null:
+		_rescue_fade_overlay.reset_immediate()
+
+
+func _on_oob_trigger_entered(body: Node3D, _trigger_area: Area3D) -> void:
+	if body != vehicle:
+		return
+	if not session_ready or rescue_in_progress or _rescue_cooldown_s > 0.0:
+		return
+	if competition.complete or awaiting_setup or stage_transition_running or get_tree().paused:
+		return
+	_start_rescue_sequence("Rescate — salida de pista")
+
+
+func _start_rescue_sequence(reason: String) -> void:
+	if not session_ready or vehicle == null or rescue_in_progress or competition.complete or awaiting_setup or stage_transition_running:
+		return
+	rescue_in_progress = true
+	rescue_count += 1
+	_rescue_sequence_token += 1
+	var token := _rescue_sequence_token
+	var rescue_origin := vehicle.global_position
+	input_controller.set_controls_enabled(false)
+	vehicle.freeze = true
+	vehicle.linear_velocity = Vector3.ZERO
+	vehicle.angular_velocity = Vector3.ZERO
+	event_clock.set_paused(true)
+	var should_penalize := course.running
+	var penalty_ms := maxi(RESCUE_PENALTY_MS, int(competition.balance.get("reset_penalty_ms", RESCUE_PENALTY_MS)))
+	if should_penalize:
+		competition.add_penalty("player", penalty_ms, reason)
+	var use_fade := rescue_fade_enabled and _rescue_fade_overlay != null
+	if use_fade:
+		await _rescue_fade_overlay.fade_out(RESCUE_FADE_OUT_S)
+		if token != _rescue_sequence_token or not is_inside_tree():
+			return
+	var pose_data := _compute_bounded_nearest_rescue_pose(rescue_origin)
+	if pose_data.get("pose") is Transform3D:
+		_apply_sector_rescue_reposition(
+			pose_data.pose as Transform3D,
+			int(pose_data.get("sector_index", 0)),
+			int(pose_data.get("route_segment", -1)),
+			float(pose_data.get("route_distance_m", NAN))
+		)
+	if use_fade:
+		await get_tree().physics_frame
+		if token != _rescue_sequence_token or not is_inside_tree():
+			return
+		await get_tree().physics_frame
+		if token != _rescue_sequence_token or not is_inside_tree():
+			return
+		vehicle.freeze = true
+		vehicle.linear_velocity = Vector3.ZERO
+		vehicle.angular_velocity = Vector3.ZERO
+		if RESCUE_BLACK_HOLD_S > 0.0:
+			await get_tree().create_timer(RESCUE_BLACK_HOLD_S, false).timeout
+			if token != _rescue_sequence_token or not is_inside_tree():
+				return
+	if should_penalize:
+		head_up_display.show_penalty(penalty_ms)
+	else:
+		head_up_display.show_status("COCHE RESTABLECIDO", Color(0.95, 0.72, 0.24), 2.2)
+	if use_fade:
+		await _rescue_fade_overlay.fade_in(RESCUE_FADE_IN_S)
+		if token != _rescue_sequence_token or not is_inside_tree():
+			return
+	_rescue_cooldown_s = RESCUE_POST_COOLDOWN_S
+	rescue_in_progress = false
+	if not competition.complete and not awaiting_setup and not stage_transition_running:
+		vehicle.freeze = false
+		input_controller.set_controls_enabled(true)
+		event_clock.set_paused(false)
+	head_up_display.set_session_state(get_session_state())
 
 
 func _sync_and_warmup_stage_vegetation() -> void:
@@ -937,14 +1137,9 @@ func _rescue_pose_on_road(
 
 
 func on_vehicle_reset_requested() -> void:
-	if competition.complete or not _reposition_vehicle_on_course():
+	if competition.complete or rescue_in_progress:
 		return
-	if course.running:
-		var penalty_ms := int(competition.balance.reset_penalty_ms)
-		competition.add_penalty("player", penalty_ms, "Rescate")
-		head_up_display.show_penalty(penalty_ms)
-	else:
-		head_up_display.show_status("COCHE RESTABLECIDO", Color(0.95, 0.72, 0.24), 2.2)
+	_start_rescue_sequence("Rescate")
 
 
 func on_quick_repair_radiator_requested(heavy: bool = false) -> bool:
@@ -976,11 +1171,17 @@ var _weather_visual_elapsed := 0.1
 func _physics_process(delta: float) -> void:
 	if not session_ready or vehicle == null:
 		return
+	if _rescue_cooldown_s > 0.0:
+		_rescue_cooldown_s = maxf(0.0, _rescue_cooldown_s - delta)
 	stage_markers.update_finish(vehicle.global_position)
 	elapsed_seconds += delta
 	# Mientras se elige reglaje: cuenta atrás, reloj y coche detenidos.
 	if awaiting_setup:
 		event_weather.tick_visual(delta)
+		head_up_display.set_session_state(get_session_state())
+		return
+	# Durante el rescate con fade: reloj, cronómetro y detección de caída en pausa.
+	if rescue_in_progress:
 		head_up_display.set_session_state(get_session_state())
 		return
 	# Reloj ambiental único: avanza en cuenta atrás y conducción, se detiene
@@ -1035,11 +1236,18 @@ func _physics_process(delta: float) -> void:
 		if competition.complete:
 			pacenotes.on_retire()
 			apply_competition_controls()
+	if not competition.complete and not rescue_in_progress:
+		if _has_last_vehicle_position_for_oob and _rescue_cooldown_s <= 0.0 and track_collision != null:
+			if track_collision.intersects_oob_segment(_last_vehicle_position_for_oob, vehicle.global_position):
+				_start_rescue_sequence("Rescate — salida de pista")
+				head_up_display.set_session_state(get_session_state())
+				return
+	_last_vehicle_position_for_oob = vehicle.global_position
+	_has_last_vehicle_position_for_oob = true
 	# Deep descents can legitimately pass below the world's origin.
 	var collision_floor := minf(0.0, track_collision.minimum_collision_height_m) if track_collision != null else 0.0
-	if vehicle.global_position.y < collision_floor - FALL_DISTANCE_BELOW_STAGE_METRES and not competition.complete:
-		competition.retire_player("Abandono — salida de pista")
-		apply_competition_controls()
+	if vehicle.global_position.y < collision_floor - FALL_DISTANCE_BELOW_STAGE_METRES and not competition.complete and not rescue_in_progress:
+		_start_rescue_sequence("Rescate — salida de pista")
 	vehicle.simulation.dirt_accumulating = course.clock_started and not competition.complete and not competition.player_retired
 	if vehicle.sleeping:
 		vehicle.sleeping = false
@@ -1116,11 +1324,13 @@ func apply_competition_controls() -> void:
 	_update_panel_for_stage()
 
 func retire_competition_player() -> void:
+	_cancel_active_rescue()
 	competition.retire_player()
 	pacenotes.on_retire()
 	apply_competition_controls()
 
 func reset_competition_car() -> void:
+	_cancel_active_rescue()
 	course.reset_attempt()
 	pacenotes.on_retry()
 	vehicle.reset_to_pose(start_position, start_heading)
@@ -1316,6 +1526,7 @@ func _advance_event_stage() -> void:
 	stage_transition_running = false
 
 func load_event_stage(next_id: String) -> void:
+	_cancel_active_rescue()
 	# Bloquear el bucle de físicas ANTES de cualquier awaits. Si no, en el
 	# primer frame el `course` todavía terminado del tramo anterior llama a
 	# competition.update() con la simulación ya reconfigurada del nuevo tramo
