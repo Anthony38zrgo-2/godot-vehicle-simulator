@@ -978,7 +978,7 @@ func _on_oob_trigger_entered(body: Node3D, _trigger_area: Area3D) -> void:
 	_start_rescue_sequence("Rescate — salida de pista")
 
 
-func _start_rescue_sequence(reason: String) -> void:
+func _start_rescue_sequence(reason: String, extra_penalty_ms: int = 0) -> void:
 	if not session_ready or vehicle == null or rescue_in_progress or competition.complete or awaiting_setup or stage_transition_running:
 		return
 	rescue_in_progress = true
@@ -992,7 +992,7 @@ func _start_rescue_sequence(reason: String) -> void:
 	vehicle.angular_velocity = Vector3.ZERO
 	event_clock.set_paused(true)
 	var should_penalize := course.running
-	var penalty_ms := maxi(RESCUE_PENALTY_MS, int(competition.balance.get("reset_penalty_ms", RESCUE_PENALTY_MS)))
+	var penalty_ms := maxi(RESCUE_PENALTY_MS, int(competition.balance.get("reset_penalty_ms", RESCUE_PENALTY_MS))) + maxi(0, extra_penalty_ms)
 	if should_penalize:
 		competition.add_penalty("player", penalty_ms, reason)
 	var use_fade := rescue_fade_enabled and _rescue_fade_overlay != null
@@ -1136,24 +1136,48 @@ func _rescue_pose_on_road(
 	return pose
 
 
-func on_vehicle_reset_requested() -> void:
+func on_vehicle_reset_requested(extra_penalty_ms: int = 0) -> void:
 	if competition.complete or rescue_in_progress:
 		return
-	_start_rescue_sequence("Rescate")
+	_start_rescue_sequence("Reparación en tramo" if extra_penalty_ms > 0 else "Rescate", extra_penalty_ms)
 
 
 func on_quick_repair_radiator_requested(heavy: bool = false) -> bool:
-	if (competition.complete and not can_open_between_stage_workshop()) or vehicle == null or vehicle.simulation == null or vehicle.simulation.thermal_model == null:
+	return on_quick_repair_requested("cooling", heavy)
+
+
+func on_quick_repair_requested(target: String, heavy: bool = false) -> bool:
+	if (competition.complete and not can_open_between_stage_workshop()) or vehicle == null or vehicle.simulation == null:
 		return false
-	var tm: VehicleThermalModel = vehicle.simulation.thermal_model
 	vehicle.ensure_tire_inventory()
 	var kit_index := 1 if heavy else 0
 	if not vehicle.tire_inventory.repair_kits[kit_index]:
 		return false
 	var recovery := 0.50 if heavy else 0.20
-	if not tm.quick_repair_cooling(recovery):
+	var repaired := false
+	match target:
+		"cooling", "radiator":
+			var tm: VehicleThermalModel = vehicle.simulation.thermal_model
+			if tm != null:
+				repaired = tm.quick_repair_cooling(recovery)
+		"brakes":
+			var brakes: Array[float] = vehicle.simulation.brake_collision_loss
+			for i in brakes.size():
+				if brakes[i] > 0.001:
+					brakes[i] = maxf(0.0, brakes[i] - recovery)
+					repaired = true
+		"alignment":
+			var align: Array[float] = vehicle.simulation.alignment_collision_damage
+			for i in align.size():
+				if align[i] > 0.001:
+					align[i] = maxf(0.0, align[i] - recovery)
+					repaired = true
+		_:
+			return false
+	if not repaired:
 		return false
 	vehicle.tire_inventory.repair_kits[kit_index] = false
+	_sync_repaired_published_state()
 	var penalty := 60000 if heavy else 30000
 	if competition.complete:
 		var charges: Dictionary = event_manager.service_penalties_ms
@@ -1163,6 +1187,44 @@ func on_quick_repair_radiator_requested(heavy: bool = false) -> bool:
 	if repair_sound != null:
 		repair_sound.play()
 	return true
+
+
+func on_between_stage_pressure_commit(penalty_ms: int) -> void:
+	if penalty_ms <= 0 or not competition.complete or not can_open_between_stage_workshop():
+		return
+	var charges: Dictionary = event_manager.service_penalties_ms
+	charges[session_track_id] = int(charges.get(session_track_id, 0)) + penalty_ms
+	_sync_event_manager_axle_pressures()
+	_save_mounted_tire_condition()
+	event_manager.save()
+
+
+func _sync_event_manager_axle_pressures() -> void:
+	if practice_mode or event_manager == null or vehicle == null or vehicle.simulation == null:
+		return
+	var current: Dictionary = vehicle.simulation.current_setup_values()
+	if event_manager.get("setup_values") is Dictionary:
+		event_manager.setup_values["garage.front_pressure"] = float(current.get("garage.front_pressure", 180.0))
+		event_manager.setup_values["garage.rear_pressure"] = float(current.get("garage.rear_pressure", 180.0))
+
+
+func _sync_repaired_published_state() -> void:
+	if vehicle == null or vehicle.simulation == null:
+		return
+	var pub: Variant = vehicle.get("published_state")
+	if not (pub is Dictionary):
+		return
+	var wheels: Variant = (pub as Dictionary).get("wheels", [])
+	if wheels is Array:
+		var brakes: Array[float] = vehicle.simulation.brake_collision_loss
+		var align: Array[float] = vehicle.simulation.alignment_collision_damage
+		for i in (wheels as Array).size():
+			var w: Variant = (wheels as Array)[i]
+			if w is Dictionary:
+				if i < brakes.size():
+					(w as Dictionary)["brake_collision_loss"] = brakes[i]
+				if i < align.size():
+					(w as Dictionary)["alignment_collision_damage"] = align[i]
 
 
 var _weather_visual_elapsed := 0.1
@@ -2580,6 +2642,7 @@ func _save_mounted_tire_condition() -> void:
 	if practice_mode or event_manager == null or vehicle == null:
 		return
 	vehicle.sync_tire_inventory()
+	_sync_event_manager_axle_pressures()
 	event_manager.vehicle_damage_state = vehicle.damage_snapshot()
 	event_manager.tire_inventory_state = vehicle.tire_inventory.snapshot()
 	event_manager.tire_inventory_state["brake_collision_loss"] = vehicle.simulation.brake_collision_loss.duplicate()

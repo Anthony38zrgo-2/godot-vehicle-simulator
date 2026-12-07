@@ -39,6 +39,12 @@ var current_view: String = "menu"
 
 var wheel_action_sound: AudioStreamPlayer
 var _pending_rescue_on_resume: bool = false
+var _pending_repair_penalty_ms: int = 0
+var _opening_front_pressure_kpa: float = 180.0
+var _opening_rear_pressure_kpa: float = 180.0
+var _pressure_baseline_captured: bool = false
+var _damage_strip_container: HBoxContainer
+const AXLE_PRESSURE_PENALTY_MS := 30000
 
 
 func _process(_delta: float) -> void:
@@ -223,17 +229,16 @@ func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
 		child.queue_free()
 	var specs := [
 		{"id": "wheels", "label": "RUEDAS"},
+		{"id": "repairs", "label": "REPARAR"},
 	]
-	var cooling_label := cooling_damage_label()
-	if not cooling_label.is_empty():
-		specs.append({"id": "radiator", "label": cooling_label})
+	var normalized_cat := "repairs" if active_category == "radiator" else active_category
 	for spec in specs:
 		var tab_id := str(spec["id"])
 		var btn := Button.new()
 		btn.set_meta("custom_button_sound", true)
 		btn.text = str(spec["label"])
 		btn.custom_minimum_size = Vector2(118, 36)
-		var is_active := (tab_id == active_category)
+		var is_active := (tab_id == normalized_cat)
 		_Theme.apply_tone_button(btn, "accent" if is_active else "muted", 16, 18, 6)
 		btn.pressed.connect(func() -> void: on_select.call(tab_id))
 		header_tabs_hbox.add_child(btn)
@@ -278,21 +283,94 @@ func open_from_results() -> void:
 		return
 	opened_from_results = true
 	session.vehicle.ensure_tire_inventory()
+	_capture_opening_pressures()
 	get_tree().paused = true
 	modal.show()
 	backdrop.show()
 	show_inventory()
 
 
-func mark_service_change() -> void:
+func _capture_opening_pressures() -> void:
+	_opening_front_pressure_kpa = get_axle_pressure_kpa(true)
+	_opening_rear_pressure_kpa = get_axle_pressure_kpa(false)
+	_pressure_baseline_captured = true
+
+
+func get_axle_pressure_kpa(is_front: bool) -> float:
+	if session != null:
+		var v: Variant = session.get("vehicle")
+		if v != null and v.get("simulation") != null:
+			var vals: Dictionary = v.simulation.current_setup_values()
+			return float(vals.get("garage.front_pressure" if is_front else "garage.rear_pressure", 180.0))
+	return 180.0
+
+
+func get_opening_axle_pressure_kpa(is_front: bool) -> float:
+	if not _pressure_baseline_captured:
+		_capture_opening_pressures()
+	return _opening_front_pressure_kpa if is_front else _opening_rear_pressure_kpa
+
+
+func get_modified_pressure_axle_count() -> int:
+	if not _pressure_baseline_captured:
+		return 0
+	var count := 0
+	if absf(roundf(get_axle_pressure_kpa(true)) - roundf(_opening_front_pressure_kpa)) >= 0.5:
+		count += 1
+	if absf(roundf(get_axle_pressure_kpa(false)) - roundf(_opening_rear_pressure_kpa)) >= 0.5:
+		count += 1
+	return count
+
+
+func get_pending_pressure_penalty_ms() -> int:
+	return get_modified_pressure_axle_count() * AXLE_PRESSURE_PENALTY_MS
+
+
+func set_axle_pressure_kpa(is_front: bool, target_kpa: float) -> float:
+	if session == null or session.get("vehicle") == null or session.vehicle.get("simulation") == null:
+		return target_kpa
+	if not _pressure_baseline_captured:
+		_capture_opening_pressures()
+	var applied: float = session.vehicle.simulation.set_axle_tire_pressure(is_front, target_kpa)
+	session.vehicle.sync_tire_inventory()
+	var axle_label := "delantera" if is_front else "trasera"
+	var modified_axles := get_modified_pressure_axle_count()
+	if opened_from_results:
+		if modified_axles > 0:
+			notice = "Presión %s: %d kPa (+%d s al cerrar · %d %s)." % [axle_label, roundi(applied), modified_axles * 30, modified_axles, "eje" if modified_axles == 1 else "ejes"]
+		else:
+			notice = "Presión %s restaurada (%d kPa · sin penalización)." % [axle_label, roundi(applied)]
+	else:
+		var total_s := get_pending_resume_penalty_seconds()
+		if total_s > 0:
+			notice = "Presión %s: %d kPa (+%d s al reanudar)." % [axle_label, roundi(applied), total_s]
+		else:
+			notice = "Presión %s restaurada (%d kPa · sin penalización)." % [axle_label, roundi(applied)]
+	return applied
+
+
+func mark_service_change(extra_penalty_ms: int = 0) -> void:
 	if not opened_from_results:
 		_pending_rescue_on_resume = true
+		_pending_repair_penalty_ms += maxi(0, extra_penalty_ms)
+
+
+func get_pending_resume_penalty_seconds() -> int:
+	var pressure_ms := get_pending_pressure_penalty_ms()
+	if not _pending_rescue_on_resume and pressure_ms <= 0:
+		return 0
+	return 30 + int(roundi(float(_pending_repair_penalty_ms + pressure_ms) / 1000.0))
 
 
 func toggle() -> void:
 	if opened_from_results:
+		var between_pressure_ms := get_pending_pressure_penalty_ms()
 		opened_from_results = false
 		_pending_rescue_on_resume = false
+		_pending_repair_penalty_ms = 0
+		_pressure_baseline_captured = false
+		if between_pressure_ms > 0 and session != null and session.has_method("on_between_stage_pressure_commit"):
+			session.on_between_stage_pressure_commit(between_pressure_ms)
 		modal.hide()
 		backdrop.hide()
 		clear()
@@ -300,8 +378,14 @@ func toggle() -> void:
 		results_workshop_closed.emit()
 		return
 	if modal.visible:
-		var should_rescue := _pending_rescue_on_resume
+		var pressure_ms := get_pending_pressure_penalty_ms()
+		var should_rescue := _pending_rescue_on_resume or pressure_ms > 0
+		var extra_penalty_ms := _pending_repair_penalty_ms + pressure_ms
 		_pending_rescue_on_resume = false
+		_pending_repair_penalty_ms = 0
+		_pressure_baseline_captured = false
+		if pressure_ms > 0:
+			persist()
 		modal.hide()
 		backdrop.hide()
 		pause_button.hide()
@@ -313,14 +397,19 @@ func toggle() -> void:
 		if session != null and session.get("pacenotes") != null:
 			session.pacenotes.on_pause(false)
 		if should_rescue and session != null and session.has_method("on_vehicle_reset_requested"):
-			session.on_vehicle_reset_requested()
+			if extra_penalty_ms > 0:
+				session.on_vehicle_reset_requested(extra_penalty_ms)
+			else:
+				session.on_vehicle_reset_requested()
 		return
 	if not allowed() or get_tree().paused:
 		return
 	_pending_rescue_on_resume = false
+	_pending_repair_penalty_ms = 0
 	if session != null and session.get("vehicle") != null:
 		session.vehicle.ensure_tire_inventory()
 		session.vehicle.sync_tire_inventory()
+	_capture_opening_pressures()
 	get_tree().paused = true
 	if session != null and session.get("pacenotes") != null:
 		session.pacenotes.on_pause(true)
@@ -397,8 +486,30 @@ func get_cooling_damage() -> float:
 	return 0.0
 
 
+func get_brake_collision_damage() -> float:
+	if session != null:
+		var v: Variant = session.get("vehicle")
+		if v != null and v.get("simulation") != null and v.simulation.get("brake_collision_loss") != null:
+			var worst := 0.0
+			for val in v.simulation.brake_collision_loss:
+				worst = maxf(worst, clampf(float(val), 0.0, 1.0))
+			return worst
+	return 0.0
+
+
+func get_alignment_damage() -> float:
+	if session != null:
+		var v: Variant = session.get("vehicle")
+		if v != null and v.get("simulation") != null and v.simulation.get("alignment_collision_damage") != null:
+			var worst := 0.0
+			for val in v.simulation.alignment_collision_damage:
+				worst = maxf(worst, clampf(float(val), 0.0, 1.0))
+			return worst
+	return 0.0
+
+
 func has_quick_repairs() -> bool:
-	return get_cooling_damage() >= 0.05
+	return get_cooling_damage() >= 0.05 or get_brake_collision_damage() >= 0.05 or get_alignment_damage() >= 0.05
 
 
 func show_menu() -> void:
@@ -414,8 +525,7 @@ func show_menu() -> void:
 	button("Reanudar", toggle)
 	button("Reparaciones · Taller 3D e inventario", show_inventory)
 	if has_quick_repairs():
-		var damaged_part := "Ventilación dañada" if cooling_damage_label() == "VENTILACIÓN" else "Radiador dañado"
-		_add_hint_label(damaged_part + ": disponible en el taller 3D.")
+		_add_hint_label("Daño reparable en ruta: disponible en el taller 3D.")
 	button("Pedir rescate", request_rescue)
 	_add_hint_label("Reubica el vehículo sobre el trazado oficial (+30 s penalización fija).")
 	button("Abandonar etapa", abandon_stage)
@@ -424,29 +534,40 @@ func show_menu() -> void:
 
 func show_quick_repairs() -> void:
 	show_inventory()
-	content.get_child(0)._category("radiator", false)
+	content.get_child(0)._category("repairs", false)
 
 
 func repair_radiator() -> void:
 	if not modal.visible or not allowed():
 		return
 	if session.on_quick_repair_radiator_requested():
-		mark_service_change()
+		mark_service_change(30000)
 	toggle()
 
 
 func request_rescue() -> void:
 	if not modal.visible or not allowed():
 		return
+	var pressure_ms := get_pending_pressure_penalty_ms()
+	var extra_penalty_ms := _pending_repair_penalty_ms + pressure_ms
 	_pending_rescue_on_resume = false
+	_pending_repair_penalty_ms = 0
+	_pressure_baseline_captured = false
+	if pressure_ms > 0:
+		persist()
 	toggle()
-	session.on_vehicle_reset_requested()
+	if extra_penalty_ms > 0:
+		session.on_vehicle_reset_requested(extra_penalty_ms)
+	else:
+		session.on_vehicle_reset_requested()
 
 
 func abandon_stage() -> void:
 	if not modal.visible or not allowed():
 		return
 	_pending_rescue_on_resume = false
+	_pending_repair_penalty_ms = 0
+	_pressure_baseline_captured = false
 	toggle()
 	session.retire_competition_player()
 
@@ -527,11 +648,20 @@ func _add_minimal_damage_strip() -> void:
 	strip_div.color = _Tokens.get_color("border_subtle")
 	content.add_child(strip_div)
 
-	var strip := HBoxContainer.new()
-	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_theme_constant_override("separation", 16)
-	content.add_child(strip)
+	_damage_strip_container = HBoxContainer.new()
+	_damage_strip_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_damage_strip_container.alignment = BoxContainer.ALIGNMENT_CENTER
+	_damage_strip_container.add_theme_constant_override("separation", 16)
+	content.add_child(_damage_strip_container)
+	refresh_damage_strip()
+
+
+func refresh_damage_strip() -> void:
+	if _damage_strip_container == null or not is_instance_valid(_damage_strip_container):
+		return
+	for child in _damage_strip_container.get_children():
+		_damage_strip_container.remove_child(child)
+		child.queue_free()
 
 	var metrics := _collect_hud_damage_metrics()
 	for idx in metrics.size():
@@ -540,7 +670,7 @@ func _add_minimal_damage_strip() -> void:
 			vsep.custom_minimum_size = Vector2(1, 18)
 			vsep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			vsep.color = _Tokens.get_color("border_subtle")
-			strip.add_child(vsep)
+			_damage_strip_container.add_child(vsep)
 		var item: Dictionary = metrics[idx]
 		var key := str(item["key"])
 		var ratio := clampf(float(item["ratio"]), 0.0, 1.0)
@@ -549,7 +679,7 @@ func _add_minimal_damage_strip() -> void:
 		var cell := HBoxContainer.new()
 		cell.add_theme_constant_override("separation", 7)
 		cell.alignment = BoxContainer.ALIGNMENT_CENTER
-		strip.add_child(cell)
+		_damage_strip_container.add_child(cell)
 
 		var icon_path := str(HudPanelsScript.DAMAGE_ICON_PATHS.get(key, ""))
 		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):

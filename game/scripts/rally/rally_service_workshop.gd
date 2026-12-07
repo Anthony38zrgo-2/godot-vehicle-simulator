@@ -3,8 +3,13 @@ extends VBoxContainer
 const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
 const WHEELS := Tire3DViewScript.WHEELS
 const NAMES := ["FL", "FR", "RL", "RR", "RADIADOR", "", ""]
+const SLOT_COOLING := 4
+const SLOT_BRAKES := 10
+const SLOT_ALIGNMENT := 11
+const REPAIR_TARGETS := {4: "cooling", 10: "brakes", 11: "alignment"}
 const SLOT_SIZE := Vector2(204, 212)
 const TOOL_SLOT_SIZE := Vector2(224, 210)
 const WHEEL_VIEW_SIZE := Vector2(118, 118)
@@ -16,6 +21,8 @@ var board: Control
 var info: Label
 var buttons: Array[Button] = []
 var copies: Array[MeshInstance3D] = []
+var pressure_sliders: Dictionary = {}
+var _pressure_cost_labels: Dictionary = {}
 var pad := false
 
 func _ready() -> void:
@@ -36,12 +43,16 @@ func _build() -> void:
 		child.queue_free()
 	buttons.clear()
 	copies.clear()
+	pressure_sliders.clear()
+	_pressure_cost_labels.clear()
 	if host != null and host.has_method("set_workshop_tabs"):
 		host.set_workshop_tabs(category, func(cat: String) -> void: _category(cat))
 	board = Control.new()
-	board.custom_minimum_size = Vector2(960, 480)
+	board.custom_minimum_size = Vector2(960, 440)
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if category == "wheels":
+		_add_axle_pressure_bar(true)
 	add_child(board)
 	var backdrop := ColorRect.new()
 	backdrop.color = RallyUITheme.BG_WELL
@@ -69,29 +80,40 @@ func _build() -> void:
 			_populate_wheel_card(tile, index, NAMES[index], tire)
 		var bin := _slot(9, "DESCARTAR", Vector2(0.89, 0.52), false, Vector2(176, 190))
 		_style_discard_slot(bin)
+		_add_axle_pressure_bar(false)
+		_refresh_pressure_cost_label()
 	else:
 		_section_heading("MALETERA", 0.14, 0.04, 224.0)
 		_add_vertical_divider(0.28)
-		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(230, 300), false, copies, SubViewport.UPDATE_ONCE)
-		_place(car, 0.64, 0.51, Vector2(230, 300))
+		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(220, 290), false, copies, SubViewport.UPDATE_ONCE)
+		_place(car, 0.54, 0.48, Vector2(220, 290))
 		if tool_available(7):
-			var quick_cost := "30 s" if host.opened_from_results else "+30 s al reanudar"
-			_tool_slot(7, "RÁPIDA · 1 USO", "+20 salud · %s" % quick_cost, Vector2(0.14, 0.295), Color("eadcc0"))
+			var quick_cost := "+30 s" if host.opened_from_results else "+30 s extra"
+			_tool_slot(7, "RÁPIDA · 1 USO", "+20%% salud · %s" % quick_cost, Vector2(0.14, 0.295), Color("eadcc0"))
 		else:
 			_caption("Rápida: agotada", 0.14, 0.295)
 		if tool_available(8):
-			var heavy_cost := "60 s" if host.opened_from_results else "+30 s al reanudar"
-			_tool_slot(8, "GRAVE · 1 USO", "+50 salud · %s" % heavy_cost, Vector2(0.14, 0.755), Color("f28b87"))
+			var heavy_cost := "+60 s" if host.opened_from_results else "+60 s extra"
+			_tool_slot(8, "GRAVE · 1 USO", "+50%% salud · %s" % heavy_cost, Vector2(0.14, 0.755), Color("f28b87"))
 		else:
 			_caption("Grave: agotada", 0.14, 0.755)
 		var tm = host.session.vehicle.simulation.thermal_model
+		var sim = host.session.vehicle.simulation
 		var air_cooled := bool(tm.engine_config.get("air_cooled", false))
 		var cooling_label: String = host.cooling_damage_label()
 		if not cooling_label.is_empty():
 			var rad_health := roundi(clampf(1.0 - host.get_cooling_damage(), 0.0, 1.0) * 100.0)
-			var radiator := _slot(4, "", Vector2(0.64, 0.79 if air_cooled else 0.11), false, Vector2(250, 62))
+			var radiator := _slot(SLOT_COOLING, "", Vector2(0.54, 0.78 if air_cooled else 0.11), false, Vector2(236, 62))
 			_populate_radiator_slot(radiator, rad_health, cooling_label)
-		_add_thermal_strip(0.64, 0.90, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
+		var brake_health := roundi(clampf(1.0 - host.get_brake_collision_damage(), 0.0, 1.0) * 100.0)
+		var brake_sub := _damaged_corners_text(sim.brake_collision_loss)
+		var brakes_slot := _slot(SLOT_BRAKES, "", Vector2(0.84, 0.34), false, Vector2(220, 84))
+		_populate_system_slot(brakes_slot, brake_health, "FRENOS", brake_sub)
+		var align_health := roundi(clampf(1.0 - host.get_alignment_damage(), 0.0, 1.0) * 100.0)
+		var align_sub := _damaged_corners_text(sim.alignment_collision_damage)
+		var align_slot := _slot(SLOT_ALIGNMENT, "", Vector2(0.84, 0.62), false, Vector2(220, 84))
+		_populate_system_slot(align_slot, align_health, "ALINEACIÓN", align_sub)
+		_add_thermal_strip(0.64, 0.91, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.text = host.notice
@@ -100,6 +122,79 @@ func _build() -> void:
 	info.add_theme_font_size_override("font_size", 13)
 	add_child(info)
 	if not buttons.is_empty(): buttons[0].grab_focus()
+
+
+func _add_axle_pressure_bar(is_front: bool) -> void:
+	var r := _Tokens.get_radius("default")
+	var row_wrap := HBoxContainer.new()
+	row_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(row_wrap)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 0)
+	panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(_Tokens.get_color("bg_card"), _Tokens.get_color("border_subtle"), 1, r, 12, 6))
+	row_wrap.add_child(panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
+	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(hbox)
+
+	var path := "garage.front_pressure" if is_front else "garage.rear_pressure"
+	var label_text := "Presión del." if is_front else "Presión tras."
+	var slider_row := _SliderRowScript.new()
+	slider_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cur_kpa: float = host.get_axle_pressure_kpa(is_front)
+	var base_kpa: float = host.get_opening_axle_pressure_kpa(is_front)
+	slider_row.configure(
+		path,
+		label_text,
+		RallySetupCatalog.PRESSURE_MIN,
+		RallySetupCatalog.PRESSURE_MAX,
+		1.0,
+		cur_kpa,
+		base_kpa,
+		" kPa",
+		0,
+		false
+	)
+	slider_row.value_changed.connect(func(_p: String, new_val: float) -> void:
+		host.set_axle_pressure_kpa(is_front, new_val)
+		_refresh_pressure_cost_label()
+		if info != null:
+			info.text = host.notice
+			info.visible = not host.notice.is_empty()
+	)
+	hbox.add_child(slider_row)
+	pressure_sliders[path] = slider_row
+
+	var cost_lbl := Label.new()
+	cost_lbl.custom_minimum_size = Vector2(96, 0)
+	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cost_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_Theme.apply_label(cost_lbl, "muted", 11, true, true)
+	hbox.add_child(cost_lbl)
+	_pressure_cost_labels[path] = cost_lbl
+
+
+func _refresh_pressure_cost_label() -> void:
+	for spec in [
+		{"path": "garage.front_pressure", "is_front": true},
+		{"path": "garage.rear_pressure", "is_front": false},
+	]:
+		var path: String = str(spec["path"])
+		var lbl: Variant = _pressure_cost_labels.get(path)
+		if lbl == null or not is_instance_valid(lbl):
+			continue
+		var is_front: bool = bool(spec["is_front"])
+		var modified: bool = absf(roundf(host.get_axle_pressure_kpa(is_front)) - roundf(host.get_opening_axle_pressure_kpa(is_front))) >= 0.5
+		if modified:
+			(lbl as Label).text = "+30 s"
+			(lbl as Label).add_theme_color_override("font_color", _Tokens.get_color("accent_alert"))
+		else:
+			(lbl as Label).text = "+30 s / eje"
+			(lbl as Label).add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 
 
 func _add_vertical_divider(x: float) -> void:
@@ -243,6 +338,75 @@ func _populate_radiator_slot(btn: Button, health_pct: int, cooling_label: String
 	val_lbl.add_theme_font_size_override("font_size", 18)
 	val_lbl.add_theme_color_override("font_color", accent_col)
 	vbox.add_child(val_lbl)
+
+
+func _populate_system_slot(btn: Button, health_pct: int, title_text: String, detail_text: String) -> void:
+	var r := _Tokens.get_radius("default")
+	var accent_col := _Tokens.get_color("status_success")
+	if health_pct < 35:
+		accent_col = _Tokens.get_color("status_danger")
+	elif health_pct < 70:
+		accent_col = _Tokens.get_color("accent_alert")
+	btn.add_theme_stylebox_override("normal", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_card"), 0.94), accent_col, 1, r, 12, 8))
+	btn.add_theme_stylebox_override("hover", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_hover"), 0.98), accent_col, 2, r, 12, 8))
+	btn.add_theme_stylebox_override("focus", _Tokens.get_flat_stylebox(Color(_Tokens.get_color("bg_elevated"), 0.98), _Tokens.get_color("border_focus"), 2, r, 12, 8))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	btn.add_child(margin)
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	margin.add_child(vbox)
+	var title_lbl := Label.new()
+	title_lbl.text = title_text
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
+	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	vbox.add_child(title_lbl)
+	var val_lbl := Label.new()
+	val_lbl.text = "Salud %d%%" % health_pct
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
+	val_lbl.add_theme_font_size_override("font_size", 18)
+	val_lbl.add_theme_color_override("font_color", accent_col)
+	vbox.add_child(val_lbl)
+	var sub_lbl := Label.new()
+	sub_lbl.text = detail_text
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
+	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	vbox.add_child(sub_lbl)
+
+
+func _damaged_corners_text(values: Array) -> String:
+	var affected: Array[String] = []
+	for i in mini(values.size(), 4):
+		if float(values[i]) > 0.005:
+			affected.append(NAMES[i])
+	return "Sin daño" if affected.is_empty() else " · ".join(affected)
+
+
+func _repair_target_damage(slot_index: int) -> float:
+	match slot_index:
+		SLOT_COOLING:
+			return host.get_cooling_damage()
+		SLOT_BRAKES:
+			return host.get_brake_collision_damage()
+		SLOT_ALIGNMENT:
+			return host.get_alignment_damage()
+		_:
+			return 0.0
 
 
 func _add_thermal_strip(x: float, y: float, water_c: float, oil_c: float, engine_c: float) -> void:
@@ -406,9 +570,10 @@ func _tool_view(paint: Color) -> SubViewportContainer:
 	return view
 
 func _category(value: String, play_sound: bool = true) -> void:
-	if play_sound and category != value:
+	var normalized := "repairs" if value == "radiator" else value
+	if play_sound and category != normalized:
 		get_node("/root/UIButtonAudio").play_tab_click()
-	category = value
+	category = normalized
 	held = -1
 	_build()
 
@@ -594,10 +759,11 @@ func tool_available(index: int) -> bool:
 	return index in [7,8] and bool(host.session.vehicle.tire_inventory.repair_kits[index-7])
 
 func compatible(source: int, target: int) -> bool:
-	if source in [7,8]: return target == 4 and tool_available(source)
+	if source in [7, 8]:
+		return REPAIR_TARGETS.has(target) and tool_available(source) and _repair_target_damage(target) > 0.001
 	if tire_at(source).is_empty(): return false
 	if target == 9: return source >= 5
-	if target == 4: return false
+	if REPAIR_TARGETS.has(target): return false
 	return target < 4 or (source < 4 and not tire_at(target).is_empty())
 
 func select_slot(index: int) -> void:
@@ -610,15 +776,25 @@ func activate() -> void:
 	elif compatible(held,selected):
 		var source := held
 		held = -1
-		if selected == 4:
-			if host.session.on_quick_repair_radiator_requested(source == 8):
-				var repair_message := "Ventilación reparada" if host.cooling_damage_label() == "VENTILACIÓN" else "Radiador reparado"
+		if REPAIR_TARGETS.has(selected):
+			var target_id: String = REPAIR_TARGETS[selected]
+			var heavy := (source == 8)
+			var ok := false
+			if host.session.has_method("on_quick_repair_requested"):
+				ok = bool(host.session.on_quick_repair_requested(target_id, heavy))
+			elif target_id == "cooling" and host.session.has_method("on_quick_repair_radiator_requested"):
+				ok = bool(host.session.on_quick_repair_radiator_requested(heavy))
+			if ok:
+				var repair_message := "Frenos reparados" if target_id == "brakes" else ("Alineación reparada" if target_id == "alignment" else ("Ventilación reparada" if host.cooling_damage_label() == "VENTILACIÓN" else "Radiador reparado"))
+				var extra_ms := 60000 if heavy else 30000
 				if host.opened_from_results:
-					host.notice = "%s · +%d s. Caja consumida." % [repair_message, 60 if source == 8 else 30]
+					host.notice = "%s · +%d s. Caja consumida." % [repair_message, 60 if heavy else 30]
 				else:
-					host.mark_service_change()
-					host.notice = repair_message + " · Caja consumida (+30 s al reanudar)."
+					host.mark_service_change(extra_ms)
+					host.notice = "%s · Caja consumida (+%d s al reanudar)." % [repair_message, host.get_pending_resume_penalty_seconds()]
 				host.persist()
+				if host.has_method("refresh_damage_strip"):
+					host.refresh_damage_strip()
 			_build()
 		elif selected == 9:
 			var id: int = tire_at(source).id
@@ -702,7 +878,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
 			JOY_BUTTON_LEFT_SHOULDER: _category("wheels")
-			JOY_BUTTON_RIGHT_SHOULDER: _category("radiator")
+			JOY_BUTTON_RIGHT_SHOULDER: _category("repairs")
 			JOY_BUTTON_A:
 				if not buttons.has(get_viewport().gui_get_focus_owner()): return
 				activate()
@@ -715,7 +891,16 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_UP:
 				_move_spatial(Vector2.UP)
 			JOY_BUTTON_X:
-				if held in [7,8]: selected = 4; activate()
+				if held in [7, 8]:
+					var best_target := SLOT_COOLING
+					var best_dmg := -1.0
+					for t in [SLOT_COOLING, SLOT_BRAKES, SLOT_ALIGNMENT]:
+						var dmg := _repair_target_damage(t)
+						if dmg > best_dmg:
+							best_dmg = dmg
+							best_target = t
+					selected = best_target
+					activate()
 			_: return
 		get_viewport().set_input_as_handled()
 

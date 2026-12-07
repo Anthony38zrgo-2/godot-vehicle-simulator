@@ -604,6 +604,24 @@ func adjust_live_tire_pressure(delta_kpa: float) -> void:
 	pressure["cold_kpa_gauge"] = cold
 
 
+func set_axle_tire_pressure(is_front: bool, target_kpa: float) -> float:
+	var tires_root: Dictionary = domains.get("tires", {}).get("tires", {})
+	var pressure: Dictionary = tires_root.get("pressure", {})
+	var cold: Dictionary = pressure.get("cold_kpa_gauge", {})
+	var reference_temp := float(pressure.get("reference_temperature_c", 25.0))
+	var clamped_kpa := clampf(roundf(target_kpa), RallySetupCatalog.PRESSURE_MIN, RallySetupCatalog.PRESSURE_MAX)
+	var indices: Array = [0, 1] if is_front else [2, 3]
+	var keys := ["FL", "FR", "RL", "RR"]
+	for idx in indices:
+		var i := int(idx)
+		cold[keys[i]] = clamped_kpa
+		thermal_model.set_pressure_reference(i, clamped_kpa / 100.0, reference_temp)
+	pressure["cold_kpa_gauge"] = cold
+	tires_root["pressure"] = pressure
+	setup_values["garage.front_pressure" if is_front else "garage.rear_pressure"] = clamped_kpa
+	return clamped_kpa
+
+
 func active_differential_profile() -> String:
 	if not active_profile_id.is_empty():
 		return active_profile_id

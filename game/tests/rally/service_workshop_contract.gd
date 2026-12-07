@@ -156,9 +156,28 @@ func _process(_delta: float) -> bool:
 		assert(manager.service_penalties_ms["russia_stage1"] == 30000)
 		assert(is_equal_approx(manager.vehicle_damage_state.radiator, 0.15))
 		assert(manager.tire_inventory_state.repair_kits == [false, false])
+		# Brakes & alignment repairs with universal +20% / +50% kits and zero-damage guard.
+		vehicle.tire_inventory.repair_kits = [true, true]
+		vehicle.simulation.brake_collision_loss = [0.0, 0.0, 0.0, 0.0]
+		assert(not repair_session.on_quick_repair_requested("brakes", false))
+		assert(vehicle.tire_inventory.repair_kits == [true, true])
+		vehicle.simulation.brake_collision_loss = [0.45, 0.15, 0.0, 0.60]
+		assert(repair_session.on_quick_repair_requested("brakes", false))
+		assert(is_equal_approx(vehicle.simulation.brake_collision_loss[0], 0.25))
+		assert(is_zero_approx(vehicle.simulation.brake_collision_loss[1]))
+		assert(is_zero_approx(vehicle.simulation.brake_collision_loss[2]))
+		assert(is_equal_approx(vehicle.simulation.brake_collision_loss[3], 0.40))
+		assert(manager.service_penalties_ms["russia_stage1"] == 60000)
+		vehicle.simulation.alignment_collision_damage = [0.70, 0.30, 0.0, 0.0]
+		assert(repair_session.on_quick_repair_requested("alignment", true))
+		assert(is_equal_approx(vehicle.simulation.alignment_collision_damage[0], 0.20))
+		assert(is_zero_approx(vehicle.simulation.alignment_collision_damage[1]))
+		assert(manager.service_penalties_ms["russia_stage1"] == 120000)
+		assert(is_equal_approx(manager.tire_inventory_state.alignment_collision_damage[0], 0.20))
+		assert(manager.tire_inventory_state.repair_kits == [false, false])
 		var results: Dictionary = repair_session.get_competition_panel_state()
 		var player: Dictionary = results.rows.filter(func(row): return row.player)[0]
-		assert(player.penalty_ms == before + 30000)
+		assert(player.penalty_ms == before + 120000)
 		assert(repair_session.competition.player_penalty_ms == before)
 		pause_menu.modal.hide()
 		var original_session: Node = pause_menu.session
@@ -166,17 +185,56 @@ func _process(_delta: float) -> bool:
 		repair_session.pause_inventory = pause_menu
 		repair_session._open_between_stage_workshop()
 		assert(paused and pause_menu.opened_from_results)
+		# Between-stage axle pressure modification commits +30s per modified axle on close.
+		var bs_front_before: float = pause_menu.get_axle_pressure_kpa(true)
+		var bs_front_target: float = bs_front_before - 10.0 if bs_front_before > 120.0 else bs_front_before + 10.0
+		pause_menu.set_axle_pressure_kpa(true, bs_front_target)
+		assert(pause_menu.get_modified_pressure_axle_count() == 1)
 		repair_session.continue_competition()
 		assert(manager.cursor == 0)
 		pause_menu.toggle()
 		assert(not paused and not pause_menu.opened_from_results and not pause_menu.modal.visible)
+		assert(manager.service_penalties_ms["russia_stage1"] == 150000)
+		assert(is_equal_approx(float(manager.setup_values.get("garage.front_pressure", 0.0)), bs_front_target))
 		pause_menu.session = original_session
 		repair_session.free()
+		# Live-stage deferred penalty math: +30s base + 30s quick + 60s heavy.
+		pause_menu._pending_rescue_on_resume = false
+		pause_menu._pending_repair_penalty_ms = 0
+		pause_menu._capture_opening_pressures()
+		pause_menu.mark_service_change(30000)
+		assert(pause_menu.get_pending_resume_penalty_seconds() == 60)
+		pause_menu.mark_service_change(60000)
+		assert(pause_menu.get_pending_resume_penalty_seconds() == 120)
+		pause_menu._pending_rescue_on_resume = false
+		pause_menu._pending_repair_penalty_ms = 0
 		pause_menu.show_inventory()
 		workshop = pause_menu.content.get_child(0)
-		workshop._category("radiator")
-		assert(workshop.buttons.size() == 1)
-		assert(not workshop.compatible(7,4) and not workshop.compatible(8,4))
+		assert(workshop.pressure_sliders.has("garage.front_pressure") and workshop.pressure_sliders.has("garage.rear_pressure"))
+		var open_f: float = pause_menu.get_opening_axle_pressure_kpa(true)
+		var open_r: float = pause_menu.get_opening_axle_pressure_kpa(false)
+		var next_f: float = open_f - 10.0 if open_f > 120.0 else open_f + 10.0
+		var next_r: float = open_r - 10.0 if open_r > 120.0 else open_r + 10.0
+		pause_menu.set_axle_pressure_kpa(true, next_f)
+		assert(pause_menu.get_modified_pressure_axle_count() == 1)
+		assert(pause_menu.get_pending_pressure_penalty_ms() == 30000)
+		assert(pause_menu.get_pending_resume_penalty_seconds() == 60)
+		pause_menu.set_axle_pressure_kpa(false, next_r)
+		assert(pause_menu.get_modified_pressure_axle_count() == 2)
+		assert(pause_menu.get_pending_pressure_penalty_ms() == 60000)
+		assert(pause_menu.get_pending_resume_penalty_seconds() == 90)
+		pause_menu.set_axle_pressure_kpa(true, open_f)
+		pause_menu.set_axle_pressure_kpa(false, open_r)
+		assert(pause_menu.get_modified_pressure_axle_count() == 0)
+		assert(pause_menu.get_pending_resume_penalty_seconds() == 0)
+		workshop._category("repairs")
+		assert(workshop.buttons.size() == 3)
+		assert(not workshop.compatible(7, 4) and not workshop.compatible(8, 4))
+		assert(not workshop.compatible(7, 10) and not workshop.compatible(8, 11))
+		vehicle.tire_inventory.repair_kits = [true, true]
+		assert(workshop.compatible(7, 10) and workshop.compatible(8, 11))
+		vehicle.simulation.brake_collision_loss = [0.0, 0.0, 0.0, 0.0]
+		assert(not workshop.compatible(7, 10))
 		pause_menu.show_menu()
 		pause_menu.free()
 		root_node.free()
