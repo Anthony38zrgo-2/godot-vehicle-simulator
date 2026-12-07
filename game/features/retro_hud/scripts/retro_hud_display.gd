@@ -155,11 +155,13 @@ func set_state(next_state: RetroHudState) -> void:
 
 func reload_config() -> void:
 	config = CONFIG_SCRIPT.load_from_json(config_path)
-	_cached_vehicle_max_rpm = _load_vehicle_max_rpm_from_json()
-	_cached_vehicle_idle_rpm = _load_vehicle_idle_rpm_from_json()
-	if _cached_vehicle_max_rpm > 0.0 and not _powertrain_configuration.has("max_rpm"):
+	var configured_max := float(_powertrain_configuration.get("max_rpm", 0.0))
+	_cached_vehicle_max_rpm = configured_max if configured_max > 0.0 else _load_vehicle_max_rpm_from_json()
+	var configured_idle := float(_powertrain_configuration.get("idle_rpm", 0.0))
+	_cached_vehicle_idle_rpm = configured_idle if configured_idle > 0.0 else _load_vehicle_idle_rpm_from_json()
+	if _cached_vehicle_max_rpm > 0.0 and configured_max <= 0.0:
 		_powertrain_configuration["max_rpm"] = _cached_vehicle_max_rpm
-	if _cached_vehicle_idle_rpm > 0.0 and not _powertrain_configuration.has("idle_rpm"):
+	if _cached_vehicle_idle_rpm > 0.0 and configured_idle <= 0.0:
 		_powertrain_configuration["idle_rpm"] = _cached_vehicle_idle_rpm
 	config.apply_powertrain_configuration(_powertrain_configuration)
 	_card_style_box.bg_color = config.background_color
@@ -196,14 +198,16 @@ func set_powertrain_configuration(powertrain_configuration: Dictionary) -> void:
 func get_vehicle_max_rpm() -> float:
 	if _cached_vehicle_max_rpm > 0.0:
 		return _cached_vehicle_max_rpm
-	_cached_vehicle_max_rpm = _load_vehicle_max_rpm_from_json()
+	var configured_max := float(_powertrain_configuration.get("max_rpm", 0.0))
+	_cached_vehicle_max_rpm = configured_max if configured_max > 0.0 else _load_vehicle_max_rpm_from_json()
 	return _cached_vehicle_max_rpm
 
 
 func get_vehicle_idle_rpm() -> float:
 	if _cached_vehicle_idle_rpm > 0.0:
 		return _cached_vehicle_idle_rpm
-	_cached_vehicle_idle_rpm = _load_vehicle_idle_rpm_from_json()
+	var configured_idle := float(_powertrain_configuration.get("idle_rpm", 0.0))
+	_cached_vehicle_idle_rpm = configured_idle if configured_idle > 0.0 else _load_vehicle_idle_rpm_from_json()
 	return _cached_vehicle_idle_rpm
 
 
@@ -289,7 +293,7 @@ func get_vehicle_shift_thresholds(vehicle_max: float) -> Dictionary:
 	var explicit_urgent := float(_powertrain_configuration.get("urgent_shift_rpm", pt.get("redline_rpm", pt.get("urgent_shift_rpm", 0.0))))
 
 	var upshift_full := clampf(float(auto_shift.get("upshift_normalized_rpm_full_throttle", 0.92)), 0.78, 0.96)
-	var urgent_rpm := explicit_urgent if explicit_urgent > 0.0 else clampf(vehicle_max * upshift_full, 1500.0, vehicle_max * 0.96)
+	var urgent_rpm := minf(explicit_urgent, vehicle_max * 0.98) if explicit_urgent > 0.0 else clampf(vehicle_max * upshift_full, 1500.0, vehicle_max * 0.96)
 
 	var peak_power_frac := 0.87
 	var torque_curve: Variant = pt.get("torque_curve")

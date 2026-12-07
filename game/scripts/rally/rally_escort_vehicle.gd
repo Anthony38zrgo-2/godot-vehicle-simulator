@@ -240,6 +240,8 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	var fuel_kg := simulation.thermal_model.fuel_remaining_litres * simulation.mass_model.fuel_density_kg_per_litre
 	_apply_resolved_mass(simulation.mass_model.resolve(fuel_kg))
 	_applied_fuel_mass_kg = fuel_kg
+	if tire_inventory != null and not tire_inventory.mounted.is_empty():
+		sync_tire_inventory()
 	return result
 
 
@@ -1385,6 +1387,19 @@ func apply_tire_inventory() -> void:
 	_applied_fuel_mass_kg = -1.0
 	_sync_mass_from_fuel()
 
+func _apply_setup_pressures_to_mounted() -> void:
+	if simulation == null or simulation.thermal_model == null:
+		return
+	var pressure: Dictionary = simulation.domains.get("tires", {}).get("tires", {}).get("pressure", {})
+	var cold_pressures: Dictionary = pressure.get("cold_kpa_gauge", {})
+	var reference_temp := float(pressure.get("reference_temperature_c", 25.0))
+	for i in mini(4, simulation.thermal_model.tire_states.size()):
+		var wheel_key: String = ["FL", "FR", "RL", "RR"][i]
+		var cold_bar := float(cold_pressures.get(wheel_key, 180.0)) / 100.0
+		simulation.thermal_model.set_pressure_reference(i, cold_bar, reference_temp)
+	if tire_inventory != null and not tire_inventory.mounted.is_empty():
+		sync_tire_inventory()
+
 func exchange_tire(wheel: int, spare_id: int, keep_removed: bool) -> bool:
 	ensure_tire_inventory()
 	sync_tire_inventory()
@@ -1455,6 +1470,7 @@ func apply_pool_plan(mounted_ids: Array, spare_ids: Array) -> Dictionary:
 	for td in next_stock:
 		tire_inventory.service_stock.append(td)
 	apply_tire_inventory()
+	_apply_setup_pressures_to_mounted()
 	for i in mini(4, tire_inventory.mounted.size()):
 		if i >= old_mounted_ids.size() or int(tire_inventory.mounted[i].get("id", -1)) != old_mounted_ids[i]:
 			simulation.tire_model.reset_patch(i)
@@ -1476,6 +1492,7 @@ func service_tire_inventory(wheel_compounds: Dictionary, spare_count: int, repla
 		while tire_inventory.spares.size() < count:
 			tire_inventory.spares.append(tire_inventory.item(simulation.active_compound_id, fresh_tire_state(simulation.active_compound_id)))
 		apply_tire_inventory()
+		_apply_setup_pressures_to_mounted()
 		return {"ok": true}
 	var reserved_ids: Array[int] = []
 	var need_replace: Array[int] = []
@@ -1580,6 +1597,7 @@ func service_tire_inventory(wheel_compounds: Dictionary, spare_count: int, repla
 	for td in next_stock:
 		tire_inventory.service_stock.append(td)
 	apply_tire_inventory()
+	_apply_setup_pressures_to_mounted()
 	for i in mini(4, tire_inventory.mounted.size()):
 		if i >= old_mounted_ids.size() or int(tire_inventory.mounted[i].get("id", -1)) != old_mounted_ids[i]:
 			simulation.tire_model.reset_patch(i)

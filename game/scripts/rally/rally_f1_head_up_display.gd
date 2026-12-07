@@ -19,6 +19,9 @@ var published: Dictionary = {}
 var start_lights: Control
 var competition_panel: Control
 var hud_palette: RetroHudConfig
+var _synced_max_rpm: float = -1.0
+var _synced_idle_rpm: float = -1.0
+var _synced_profile_path: String = ""
 
 
 func _ready() -> void:
@@ -45,23 +48,35 @@ func _ready() -> void:
 	hud_theme.default_font_size = 18
 	theme = hud_theme
 	vehicle = get_node_or_null(vehicle_path) as RallyEscortVehicle
-	if retro_hud != null and vehicle != null:
-		retro_hud.set_powertrain_configuration({
-			"max_rpm": vehicle.max_rpm,
-			"idle_rpm": vehicle.idle_rpm,
-			"vehicle_profile_path": vehicle.rally_profile_path
-		})
+	_sync_retro_hud_powertrain()
 
 
 func set_vehicle(target_vehicle: RallyEscortVehicle) -> void:
 	vehicle = target_vehicle
 	vehicle_path = vehicle.get_path()
-	if retro_hud != null:
-		retro_hud.set_powertrain_configuration({
-			"max_rpm": vehicle.max_rpm,
-			"idle_rpm": vehicle.idle_rpm,
-			"vehicle_profile_path": vehicle.rally_profile_path
-		})
+	_sync_retro_hud_powertrain()
+
+
+func _sync_retro_hud_powertrain() -> void:
+	if retro_hud == null or vehicle == null:
+		return
+	var next_max := vehicle.max_rpm
+	var next_idle := vehicle.idle_rpm
+	var next_profile := vehicle.rally_profile_path
+	if (
+		is_equal_approx(next_max, _synced_max_rpm)
+		and is_equal_approx(next_idle, _synced_idle_rpm)
+		and next_profile == _synced_profile_path
+	):
+		return
+	_synced_max_rpm = next_max
+	_synced_idle_rpm = next_idle
+	_synced_profile_path = next_profile
+	retro_hud.set_powertrain_configuration({
+		"max_rpm": next_max,
+		"idle_rpm": next_idle,
+		"vehicle_profile_path": next_profile
+	})
 
 
 func set_telemetry_path(path: String) -> void:
@@ -108,6 +123,7 @@ func _process(_delta: float) -> void:
 func update_retro_hud() -> void:
 	if retro_hud == null:
 		return
+	_sync_retro_hud_powertrain()
 	var speed_kilometres_per_hour := float(published.get("speed_kph", 0.0))
 	var revolutions_per_minute := float(published.get("rpm", 0.0))
 	var gear := int(published.get("gear", 0))
