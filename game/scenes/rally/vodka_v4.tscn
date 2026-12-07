@@ -78,5 +78,5 @@ script = ExtResource("7_audio")
 engine_bank_manifest_path = "res://sounds/banks/gt3-bank/trueno-gt-apex/manifest.json"
 vehicle_path = NodePath("..")
 use_emitter_position_override = true
-engine_position_override = Vector3(0, 0.48, 1.36)
+engine_position_override = Vector3(0, 0.43, 0.822685)
 exhaust_position_override = Vector3(-0.45, 0.28, 1.98)

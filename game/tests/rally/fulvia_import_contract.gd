@@ -83,19 +83,15 @@ func run() -> void:
 		check(meshes.size() == 1, "one pack wheel mesh: " + node_name)
 		if meshes.size() == 1:
 			var tire := meshes[0] as MeshInstance3D
-			var wheel_materials: Array[String] = []
-			for surface in tire.mesh.get_surface_count():
-				var material := tire.get_active_material(surface) as StandardMaterial3D
-				check(material != null, "wheel surface bypasses PSX conversion: " + node_name)
-				if material != null:
-					wheel_materials.append(material.resource_name)
-					check(material.texture_filter in [BaseMaterial3D.TEXTURE_FILTER_LINEAR,
-						BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
-						BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC],
-						"wheel texture uses linear filtering: " + node_name)
-			wheel_materials.sort()
-			check(wheel_materials == ["Fulvia_Pack_Rubber", "Fulvia_Pack_Silver_Wheel"],
-				"rubber and silver rim have separate materials: " + node_name)
+			var material := tire.get_active_material(0) as ShaderMaterial
+			check(material != null and material.resource_name == "Fulvia_LiveryWheel",
+				"Fulvia has the masked livery wheel: " + node_name)
+			if material != null:
+				check(bool(material.get_shader_parameter("use_wheel_livery")), "rim follows the active livery: " + node_name)
+				check(material.get_shader_parameter("use_pixel_albedo") != true, "wheel uses linear filtering: " + node_name)
+				check(is_zero_approx(float(material.get_shader_parameter("psx_snap_strength")))
+					and is_zero_approx(float(material.get_shader_parameter("psx_affine_strength"))),
+					"wheel projection is free of PSX distortion: " + node_name)
 			check(absf(tire.get_aabb().size.x - 0.221115) < 0.001, "native Sanremo tire width: " + node_name)
 			check(absf(tire.get_aabb().size.y - 0.56809) < 0.001, "native Sanremo tire diameter: " + node_name)
 			check(absf(tire.get_aabb().size.z - 0.56809) < 0.001, "native Sanremo tire rolling diameter: " + node_name)

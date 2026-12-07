@@ -4,6 +4,7 @@ extends Node3D
 ## geometry imprecision (vertex snapping) and affine texture wobble.
 
 @export var pixel_albedo := false
+@export var pixel_albedo_wheels := true
 @export var gt2_vehicle_shading := false
 @export var banded_paint_materials: PackedStringArray
 @export var banded_paint_mask: Texture2D
@@ -370,7 +371,7 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 					if wheel_livery_mask != null and source.resource_name == wheel_livery_material:
 						surface_material.set_shader_parameter("wheel_livery_mask", wheel_livery_mask)
 						_wheel_livery_surfaces.append(surface_material)
-				if pixel_albedo and source.albedo_texture != null:
+				if pixel_albedo and (not is_wheel or pixel_albedo_wheels) and source.albedo_texture != null:
 					surface_material.set_shader_parameter("use_pixel_albedo", true)
 					surface_material.set_shader_parameter("pixel_albedo", source.albedo_texture)
 				converted[cache_key] = surface_material
