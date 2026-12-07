@@ -11,23 +11,23 @@
   "wheels": {
     "front_left": {
       "path": "front_left.glb",
-      "sha256": "66ac7a8d6d6ed01b0eca9a795db38f9720adabe4a412562a36be26d34d2bb76b",
-      "size_bytes": 108160
+      "sha256": "c63b3b1d4030f972b9a69b660505193f01d85e3ffe216a8f2f2069e93682fb68",
+      "size_bytes": 598548
     },
     "front_right": {
       "path": "front_right.glb",
-      "sha256": "3fb97ef7c7a3758b2c9e3073af1f2617dba450d13a71e583d5185ceba85a113f",
-      "size_bytes": 104788
+      "sha256": "15fc2750049fee3094443620f38c6b6ec8c928593a006e2e85e1acf6dd0ddc4c",
+      "size_bytes": 598552
     },
     "rear_left": {
       "path": "rear_left.glb",
-      "sha256": "6543cd224b6e5a6bf7fe2764b95b2ea8c489edd5be2877758ed88b1a9462a6c6",
-      "size_bytes": 108064
+      "sha256": "4893fd67563cafae6b25cbea0d1dd9f6e237bb1ab08fd2e65f2842bbc911b00e",
+      "size_bytes": 598548
     },
     "rear_right": {
       "path": "rear_right.glb",
-      "sha256": "8a691c3e35e66ae7495f901b121e463532c1abe4415f9134a60430293ee7f5ce",
-      "size_bytes": 104684
+      "sha256": "a8b9117ab97b9b2159cccf41a911968ddc819caeac063cff20dd52b91d83bf1c",
+      "size_bytes": 598548
     }
   },
   "wheel_pivots": {
@@ -38,7 +38,7 @@
         "z": -1.45796
       },
       "radius_metres": 0.351536,
-      "width_metres": 0.218948
+      "width_metres": 0.25
     },
     "front_right": {
       "center_metres": {
@@ -47,7 +47,7 @@
         "z": -1.45796
       },
       "radius_metres": 0.351536,
-      "width_metres": 0.218948
+      "width_metres": 0.25
     },
     "rear_left": {
       "center_metres": {
@@ -56,7 +56,7 @@
         "z": 1.45796
       },
       "radius_metres": 0.351536,
-      "width_metres": 0.218948
+      "width_metres": 0.25
     },
     "rear_right": {
       "center_metres": {
@@ -65,7 +65,7 @@
         "z": 1.45796
       },
       "radius_metres": 0.351536,
-      "width_metres": 0.218948
+      "width_metres": 0.25
     }
   },
   "chassis": {
@@ -76,5 +76,19 @@
   "collision": {
     "path": "ford_f100_1970_collision.json",
     "sha256": "38691546a6dca6d6ebd008dcc4c60f7b46644a9c32b47e2ebf53609c20ed03fa"
+  },
+  "source": {
+    "active_wheels": {
+      "archive": "hello-neighbor-old-wheel.zip",
+      "mesh": "source/wheel.fbx",
+      "mesh_sha256": "fa9b64d23b5f7d1f36d8e1f5af76471aefa033605efe348ba7abb5d836ee4a73",
+      "mask_generator": "D:\\RallyManiacAssets\\cdi_stylized\\vodka-v4\\livery-wheel\\mask.py",
+      "fit": "Original Ford F-250 wheel pivots and diameter (0.703072 m); 0.250 m section width."
+    }
+  },
+  "wheel_livery_mask": {
+    "path": "../vodka-v4/wheel_livery_mask.png",
+    "sha256": "2247baf88f2f33f0340eb36afb555e7481718c062d03e3b3acc54c45196e0da8",
+    "size_bytes": 29845
   }
 }

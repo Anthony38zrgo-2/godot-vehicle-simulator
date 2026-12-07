@@ -71,23 +71,23 @@
       "snubber_stiffness_factor": 6.0,
       "transaxle_pitch_fraction": 0.0
     },
-    "final_drive": 3.73,
+    "final_drive": 3.55,
     "front_torque_split": 0.0,
     "gear_inertia": 0.02,
     "gear_ratios": [
-      6.69,
-      3.34,
-      1.66,
+      3.32,
+      2.1,
+      1.38,
       1.0
     ],
     "handbrake_torque_fraction": 1.0,
     "idle_disengagement_hysteresis_rpm": 120.0,
     "idle_rpm": 650,
     "max_clutch_torque_ratio": 1.4,
-    "max_rpm": 4800,
-    "max_torque": 443.352,
+    "max_rpm": 5200,
+    "max_torque": 460.0,
     "motor_moment": 0.26,
-    "reverse_ratio": 8.26,
+    "reverse_ratio": 3.6,
     "shift_time": 0.18,
     "thermal": {
       "engine_block_heat_capacity_joules_per_kelvin": 65000.0,
@@ -141,44 +141,44 @@
       "water_optimal_maximum_temperature_celsius": 95.0,
       "water_optimal_minimum_temperature_celsius": 75.0
     },
-    "torque_attack_rate_nm_s": 2200.0,
+    "torque_attack_rate_nm_s": 1800.0,
     "torque_curve": [
       [
         0.0,
-        0.42
+        0.36
       ],
       [
-        0.13541666666666666,
-        0.62
+        0.125,
+        0.52
       ],
       [
-        0.25,
-        0.78
+        0.23076923076923078,
+        0.68
       ],
       [
-        0.375,
-        0.91
+        0.38461538461538464,
+        0.84
       ],
       [
-        0.5416666666666666,
-        1
+        0.5769230769230769,
+        1.0
       ],
       [
-        0.7083333333333334,
-        0.95
+        0.7307692307692307,
+        0.94
       ],
       [
-        0.9166666666666666,
-        0.785
+        0.8846153846153846,
+        0.82
       ],
       [
         1.0,
-        0.66
+        0.7
       ]
     ],
     "variable_drag_ratio": 0.038,
-    "final_drive_gravel": 3.73,
-    "final_drive_tarmac": 3.73,
+    "final_drive_gravel": 3.55,
+    "final_drive_tarmac": 3.55,
     "final_drive_preset": "gravel",
     "clutch": {
       "bite_start": 0.26,

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/rally/rally_escort_vehicle.gd" id="1_vehicle"]
 [ext_resource type="PackedScene" path="res://assets/rally/ford_f100_1970/chassis.glb" id="2_chassis"]
@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" path="res://assets/rally/liveries/f10070_glass_reflection.png" id="glass_mask"]
 
 [ext_resource type="Texture2D" path="res://assets/rally/liveries/f10070_livery_data.png" id="paint_mask"]
+[ext_resource type="Texture2D" path="res://assets/rally/vodka-v4/wheel_livery_mask.png" id="wheel_mask"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_f100"]
 friction = 0.9
@@ -35,6 +36,8 @@ cockpit_camera_enabled = false
 [node name="Chassis" parent="." instance=ExtResource("2_chassis")]
 script = ExtResource("9_toon")
 pixel_albedo = true
+wheel_livery_material = "FordF1001970_LiveryWheel"
+wheel_livery_mask = ExtResource("wheel_mask")
 banded_paint_materials = PackedStringArray("Paint")
 banded_paint_mask = ExtResource("paint_mask")
 banded_paint_height_range = Vector2(0.40, 1.24)
