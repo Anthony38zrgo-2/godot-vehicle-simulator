@@ -8,21 +8,26 @@
   },
   "estimates": [
     "Fictional rally specification, Volga calibration, Fulvia power curve and Porsche-style component placement.",
-    "39/61 front/rear is an authored target; thermal coefficients are initial estimates."
+    "39/61 front/rear is an authored target; thermal coefficients are initial estimates.",
+    "The four tire sections are widened to 200 mm at the original pivot positions and diameters. Transverse wheel inertia is adjusted at constant mass.",
+    "Mid-rear engine mass center at Y = 0.360 m and Z = 0.822685 m, 0.250 m ahead of the rear axle.",
+    "Fulvia-derived tuned V4: 200 Nm at 5100 rpm and 180 Nm at 7125 rpm before modeled engine drag.",
+    "Brake conversion: front ventilated and rear solid discs; 63% nominal front bias and retained brake torque capacity.",
+    "Front and rear tracks widened by 40 mm to 1.142024 m; outboard suspension points follow the wheel pivots."
   ],
   "profile_json_sha256": {
     "aerodynamics.json": "551a076c32c65402c024825c93057c40e3bb9880573300721ce326c625eabe28",
-    "brakes.json": "208a1985447a575704eba745644ac53d4711d77dec5804e664ada48016cd54e8",
-    "chassis.json": "e9a61ed08492e6467abb7fbb486467c7e49fc2aea37e66516d3c7f67773e7854",
+    "brakes.json": "bf465d203599698b7976736c8a639600df5a62124afc918e7e05cdce8c2d510c",
+    "chassis.json": "f194b810691840fe3ce7a3fddd302b9cb84af89dfe9b3b3a0878c0c9b8b69ab0",
     "coupled_world.json": "776cc06c290e4aadb92faf8145372daaeb03fdebe11eaaa26d5b3873fd370c65",
     "damage.json": "bef4e44cb1d7cde244d4503ff5e35917d09df708a4ec93a25afb6727f857578d",
     "driving_assistance.json": "ad523206225a63eb55c0edb4584aabc02277a3a9348eb0a66fda7c4f2d37bb23",
     "fuel.json": "c28767e208f386fc30c5ce4857131a7559fefa4c0ad04c91e19bcf6162a434f9",
-    "powertrain.json": "a778b2eec25422270f9ba94ed579d57aa8fd0940ca65e427815f75862b0b34b3",
+    "powertrain.json": "41ea7a73498dbfef72deff0df1b6e766694b195563b50bb9d91bcc11016e19d2",
     "steering.json": "2d0d849ce2fb2ed8e22fbb6c257f7c1274d5bdb6914f445d67fe1cddfa79e89b",
-    "suspension.json": "e53f1408c48720481464ca6ddf9a34ae2c887c574ab4cee241ea573ce49aa7b1",
+    "suspension.json": "097fa3612ea7affb88aba2b83e91011921d855efab298e7c6145318e440abe00",
     "suspension_filters.json": "6c39e6aa5e734f16af9aed3d66950f53ea42fbb754f0b6573afd2a6a94a404bc",
-    "tires.json": "51caf5579d6db2f703863cf77beab34a9bfd9a34f1ac3a8aca24a42920791732",
+    "tires.json": "5872f7ebbebcc556e4be7661c086c06cbeff41b86b8854af6f3429887029588a",
     "underfloor_contact.json": "9809fc4bbe2fad4e3e06fdefb328b6ff09d729fbe498b003c9c5f702f5be5f1e",
     "vehicle.json": "edb3cc75cd69bf563ab844407eb6c53dc46d2311f7ea56512a8a4c72a7742018"
   }

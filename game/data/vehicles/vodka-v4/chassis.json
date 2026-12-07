@@ -16,8 +16,8 @@
     "front_axle_z": -1.072685,
     "rear_axle_z": 1.072685,
     "wheelbase": 2.14537,
-    "front_track": 1.102024,
-    "rear_track": 1.102024
+    "front_track": 1.142024,
+    "rear_track": 1.142024
   },
   "physical_mass_inventory": {
     "schema_version": 2,
@@ -44,7 +44,7 @@
         "component_perimeter": "body_structure_trim_and_remaining_fixed_equipment",
         "properties": {
           "name": "body_structure_trim_and_remaining_fixed_equipment",
-          "mass_kilograms": 482.0,
+          "mass_kilograms": 470.0,
           "attachment": {
             "kind": "body"
           },
@@ -56,19 +56,19 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                594.21362,
+                594.17362,
                 0,
                 0
               ],
               [
                 0,
-                659.44428,
+                659.36428,
                 0
               ],
               [
                 0,
                 0,
-                117.93737
+                117.83737
               ]
             ]
           },
@@ -82,7 +82,36 @@
       },
       {
         "budget": "vehicle_and_driver",
-        "component_perimeter": "Rear-mounted air-cooled V4 and fan",
+        "component_perimeter": "front battery",
+        "properties": {
+          "name": "front_battery",
+          "mass_kilograms": 12.0,
+          "attachment": {
+            "kind": "body"
+          },
+          "center_of_mass_in_attachment_metres": {
+            "x": 0,
+            "y": 0.547241,
+            "z": -1.14
+          },
+          "inertia_about_center_of_mass": {
+            "entries_kilogram_square_metres": [
+              [0.04, 0, 0],
+              [0, 0.08, 0],
+              [0, 0, 0.10]
+            ]
+          },
+          "provenance": {
+            "source": "Estimated battery mass and inertia split from the fixed equipment allowance. Original position assumed to coincide with that group's center of mass.",
+            "mass_origin": "estimated",
+            "center_of_mass_origin": "estimated",
+            "inertia_origin": "estimated_box"
+          }
+        }
+      },
+      {
+        "budget": "vehicle_and_driver",
+        "component_perimeter": "Mid-rear air-cooled V4 and fan",
         "properties": {
           "name": "rear_air_cooled_v4",
           "mass_kilograms": 125,
@@ -91,8 +120,8 @@
           },
           "center_of_mass_in_attachment_metres": {
             "x": 0.0,
-            "y": 0.41,
-            "z": 1.36269
+            "y": 0.36,
+            "z": 0.822685
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -565,7 +594,7 @@
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.39,
-            "z": -1.35
+            "z": -1.60
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -618,13 +647,13 @@
               ],
               [
                 0,
-                0.329484,
+                0.333397,
                 0
               ],
               [
                 0,
                 0,
-                0.329484
+                0.333397
               ]
             ]
           },
@@ -661,13 +690,13 @@
               ],
               [
                 0,
-                0.329484,
+                0.333397,
                 0
               ],
               [
                 0,
                 0,
-                0.329484
+                0.333397
               ]
             ]
           },
@@ -704,13 +733,13 @@
               ],
               [
                 0,
-                0.329484,
+                0.333397,
                 0
               ],
               [
                 0,
                 0,
-                0.329484
+                0.333397
               ]
             ]
           },
@@ -747,13 +776,13 @@
               ],
               [
                 0,
-                0.329484,
+                0.333397,
                 0
               ],
               [
                 0,
                 0,
-                0.329484
+                0.333397
               ]
             ]
           },

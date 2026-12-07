@@ -10,15 +10,15 @@
       "bump_stop_multiplier": 1.0,
       "camber": -0.017453,
       "camber_gain_rad_per_m": -0.08,
-      "damping_ratio": 0.34,
+      "damping_ratio": 0.38,
       "rebound_damp_multiplier": 1.3333333333333333,
       "resting_ratio": 0.35,
       "spring_length": 0.32,
       "toe": 0.001745,
       "toe_gain_rad_per_m": 0.01,
-      "ride_frequency_hz": 1.15,
+      "ride_frequency_hz": 1.25,
       "spring_rate_N_per_m": 36480.0,
-      "anti_dive_ratio": 0.08
+      "anti_dive_ratio": 0.18
     },
     "geometry_physical": {
       "corners": {
@@ -31,7 +31,7 @@
             ]
           },
           "hub_center": [
-            -0.551012,
+            -0.571012,
             -0.304247,
             -1.072685
           ],
@@ -47,14 +47,14 @@
               -0.660744
             ],
             "outer": [
-              -0.40893,
+              -0.42893,
               -0.335947,
               -1.076583
             ]
           },
           "provenance": {
             "origin": "reconstructed",
-            "note": "Reanchored to Mustang native GLB wheelbase 2.81144m and track 1.51192m; target hub (-0.75596, -0.23436, -1.40572); SLA coil-over-upper-arm proxy."
+            "note": "Reanchored to Vodka V4 hubs with a 20 mm lateral offset per side; inboard mounting points retained."
           },
           "rocker": {
             "axis": [
@@ -81,7 +81,7 @@
           "rod": {
             "attachment": "lower",
             "outer": [
-              -0.378254,
+              -0.398254,
               -0.323521,
               -1.036614
             ],
@@ -94,7 +94,7 @@
               -1.204012
             ],
             "outer": [
-              -0.405665,
+              -0.425665,
               -0.337653,
               -1.183763
             ]
@@ -111,7 +111,7 @@
               -0.794317
             ],
             "outer": [
-              -0.40893,
+              -0.42893,
               -0.167597,
               -1.076583
             ]
@@ -135,13 +135,13 @@
               1.085487
             ],
             "outer": [
-              -0.551012,
+              -0.571012,
               -0.304247,
               1.072685
             ]
           },
           "hub_center": [
-            -0.551012,
+            -0.571012,
             -0.304247,
             1.072685
           ],
@@ -157,14 +157,14 @@
               1.272685
             ],
             "outer": [
-              -0.431012,
+              -0.451012,
               -0.404247,
               1.072685
             ]
           },
           "provenance": {
             "origin": "reconstructed",
-            "note": "Reanchored to Mustang native GLB wheelbase 2.81144m and track 1.51192m; live-axle leaf proxy."
+            "note": "Reanchored to Vodka V4 hubs with a 20 mm lateral offset per side; inboard mounting points retained."
           },
           "rocker": {
             "axis": [
@@ -191,7 +191,7 @@
           "rod": {
             "attachment": "lower",
             "outer": [
-              -0.431012,
+              -0.451012,
               -0.404247,
               1.072685
             ],
@@ -204,7 +204,7 @@
               1.222685
             ],
             "outer": [
-              -0.431012,
+              -0.451012,
               -0.304247,
               1.222685
             ]
@@ -221,7 +221,7 @@
               1.272685
             ],
             "outer": [
-              -0.431012,
+              -0.451012,
               -0.204247,
               1.072685
             ]
@@ -253,8 +253,8 @@
         "spring_rate_N_per_m": 36480.0,
         "wheel_bump_m": 0.16,
         "wheel_droop_m": 0.18,
-        "track_width_m": 1.51192,
-        "anti_dive_ratio": 0.08
+        "track_width_m": 1.142024,
+        "anti_dive_ratio": 0.18
       },
       "front_arb": {
         "mode": "legacy_ratio",
@@ -282,7 +282,7 @@
         "spring_rate_N_per_m": 34925.0,
         "wheel_bump_m": 0.16,
         "wheel_droop_m": 0.18,
-        "track_width_m": 1.51192
+        "track_width_m": 1.142024
       },
       "rear_arb": {
         "mode": "legacy_ratio",

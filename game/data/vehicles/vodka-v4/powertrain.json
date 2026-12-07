@@ -25,15 +25,14 @@
     "clutch_out_rpm_offset": 300.0,
     "constant_brake_ratio": 0.012,
     "differential": {
-      "type": "open",
-      "preload_nm": 0.0,
-      "clutches": 0.0,
-      "clutch_friction_coefficient": 0.0,
-      "coast_friction_coefficient": 0.0,
-      "lock_pct_power": 0.0,
-      "lock_pct_coast": 0.0,
-      "power_ramp_angle_deg": 45.0,
-      "coast_ramp_angle_deg": 45.0,
+      "type": "clutch_lsd",
+      "preload_nm": 15.0,
+      "clutches": 4.0,
+      "clutch_friction_coefficient": 0.10,
+      "coast_friction_coefficient": 0.10,
+      "ramp_gain": 0.16,
+      "power_ramp_angle_deg": 50.0,
+      "coast_ramp_angle_deg": 50.0,
       "preset_id": ""
     },
     "downshift_blip_torque_fraction": 0.8,
@@ -86,7 +85,7 @@
     "idle_rpm": 900.0,
     "max_clutch_torque_ratio": 1.4,
     "max_rpm": 7500.0,
-    "max_torque": 172.0,
+    "max_torque": 200.0,
     "motor_moment": 0.115,
     "reverse_ratio": 2.0,
     "shift_time": 0.08,
@@ -132,39 +131,47 @@
       ],
       [
         0.145,
-        0.45
+        0.387
       ],
       [
         0.25,
-        0.65
+        0.559
       ],
       [
         0.4,
-        0.8
+        0.74
+      ],
+      [
+        0.466666667,
+        0.84
       ],
       [
         0.55,
-        0.94
+        0.93
       ],
       [
-        0.67,
+        0.68,
         1
       ],
       [
-        0.79,
+        0.733333333,
         0.99
+      ],
+      [
+        0.79,
+        0.97
       ],
       [
         0.9,
-        0.99
+        0.935
       ],
       [
         0.95,
-        0.95
+        0.9
       ],
       [
         1,
-        0.86
+        0.82
       ]
     ],
     "variable_drag_ratio": 0.038,

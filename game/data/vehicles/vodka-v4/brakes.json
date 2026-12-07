@@ -7,27 +7,12 @@
       "stock_balance_position": 0
     },
     "fitment": {
-      "front": "self_energizing_drum",
-      "rear": "self_energizing_drum"
+      "front": "ventilated_disc",
+      "rear": "solid_disc"
     },
     "fitment_reference": {
-      "basis": "GAZ-24 drum architecture used as proxy for 24-24",
-      "source": "https://s1.avtoclassika.com/uploads/docs/car/6/docs/overhaul-of-gas-24-doc.pdf",
-      "response_basis": "Estimated in-game calibration"
-    },
-    "axle_bite_exponent": {
-      "front": 1.14,
-      "rear": 1.22
-    },
-    "axle_response": {
-      "front": {
-        "apply_tau_s": 0.078,
-        "release_tau_s": 0.043
-      },
-      "rear": {
-        "apply_tau_s": 0.088,
-        "release_tau_s": 0.047
-      }
+      "basis": "Fictional front ventilated and rear solid disc conversion using the shared rally brake catalog.",
+      "response_basis": "Brake catalog defaults; front duct flow estimated for the conversion."
     },
     "abs_pulse_time": 0.03,
     "abs_spin_diff_threshold": 10.0,
@@ -55,7 +40,7 @@
         "rotor_solar_soak_k": 0.02,
         "rotor_radiation_emissivity": 0.7,
         "rotor_to_rim_w_k": 12.0,
-        "rotor_ventilation": "solid",
+        "rotor_ventilation": "vented",
         "thermal_mass_scale": 1.0
       },
       "front_duct": {
@@ -66,9 +51,9 @@
         "discharge_coefficient": 0.65,
         "drag_coefficient": 0.15,
         "heat_exchanger_ua_w_k": 250.0,
-        "max_inlet_area_m2_per_wheel": 0.008,
+        "max_inlet_area_m2_per_wheel": 0.01,
         "minimum_cooling_flow_ratio": 0.15,
-        "opening": 0.2,
+        "opening": 0.25,
         "pressure_recovery": 0.6,
         "rotor_cooling_fraction": 0.85
       },

@@ -5,8 +5,8 @@
       "radius": 0.255913,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 15,
-      "width": 0.192015,
-      "nominal_section_width_m": 0.192015,
+      "width": 0.2,
+      "nominal_section_width_m": 0.2,
       "rolling_radius_m": 0.255913,
       "pressure_kpa": 165.5,
       "compound": "road_bias_ply_1967"
@@ -16,8 +16,8 @@
       "radius": 0.255913,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 15,
-      "width": 0.192015,
-      "nominal_section_width_m": 0.192015,
+      "width": 0.2,
+      "nominal_section_width_m": 0.2,
       "rolling_radius_m": 0.255913,
       "pressure_kpa": 165.5,
       "compound": "road_bias_ply_1967"

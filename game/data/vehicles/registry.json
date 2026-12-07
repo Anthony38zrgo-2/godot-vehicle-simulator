@@ -168,9 +168,9 @@
       "ValidateSoundHashes": true,
       "DisplayName": "Vodka V4",
       "EngineType": "V4",
-      "DifficultyTier": "medium",
-      "DifficultyRank": 9,
-      "HandlingNote": "Motor trasero y tracción trasera"
+      "DifficultyTier": "hard",
+      "DifficultyRank": 19,
+      "HandlingNote": "Motor central trasero y tracción trasera"
     },
     "gaz24": {
       "Id": "gaz_24_24_volga",

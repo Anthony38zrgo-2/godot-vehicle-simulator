@@ -43,14 +43,14 @@
     "rt-volvo-amazon",
     "rt-porsche-356b-2000gs",
     "gaz24",
-    "vodka-v4",
     "mustang67",
     "f10070",
     "escort",
     "rt-alpine-a110",
     "fiat131",
     "porsche911",
-    "rt-lancia-stratos"
+    "rt-lancia-stratos",
+    "vodka-v4"
   ],
   "stage_metadata": {
     "russia_stage1": {"km": "5.0 KM", "surface": "Grava y barro", "tag": "Técnico"},
