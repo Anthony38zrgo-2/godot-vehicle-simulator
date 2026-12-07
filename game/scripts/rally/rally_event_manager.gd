@@ -36,6 +36,8 @@ var stage_forecasts: Array = []
 var climate_seed: int = 0
 var initial_weather: String = ""
 var selected_livery_id: String = ""
+var selected_vehicle_key: String = ""
+var player_car_name: String = "Ford Escort RS2000"
 var weather_generator_version: int = 1
 var surface_continuity: Dictionary = {}
 var confirmed_compound_id: String = "gravel_normal"
@@ -125,6 +127,8 @@ func begin_event(choices: Dictionary = {}) -> bool:
 	single_day = bool(choices.get("single_day", false))
 	initial_weather = str(choices.get("initial_weather", choices.get("weather", choices.get("start_weather", ""))))
 	selected_livery_id = str(choices.get("livery_id", choices.get("selected_livery_id", ""))).strip_edges().to_lower()
+	selected_vehicle_key = str(choices.get("vehicle_key", choices.get("selected_vehicle_key", ""))).strip_edges()
+	player_car_name = _resolve_player_car_name(selected_vehicle_key, str(choices.get("player_car_name", "")))
 	cursor = 0
 	official.clear()
 	points_ledger.clear()
@@ -201,8 +205,10 @@ func begin_event(choices: Dictionary = {}) -> bool:
 	var CompetitionScript := load("res://scripts/rally/rally_competition.gd")
 	sim = CompetitionScript.new()
 	sim.save_path = ""
+	sim.player_car_name = player_car_name
 	var first_config: String = loader.stage_config_path(str(stage_order[0]))
-	if not sim.configure(first_config, seed_value):
+	var comp_profile: Dictionary = (event_doc.get("competition_profile", {}) as Dictionary).duplicate(true)
+	if not sim.configure(first_config, seed_value, [], comp_profile):
 		error = "No se pudo configurar la primera especial: " + sim.error
 		return false
 	sim.leg = 1
@@ -516,9 +522,12 @@ func close_current_stage(player: Dictionary) -> Dictionary:
 	var reference_total = sim.stage_reference_total_ms()
 	player = player.duplicate(true)
 	player["penalty_ms"] = int(player.get("penalty_ms", 0)) + int(service_penalties_ms.get(stage_id, 0))
-	var rejoin_penalty: int = int(((event_doc.get("retirement_policy", {}) as Dictionary).get("rejoin_penalty_ms", 300000)))
+	var ret_policy: Dictionary = event_doc.get("retirement_policy", {}) as Dictionary
+	var rejoin_penalty: int = int(ret_policy.get("rejoin_penalty_ms", 300000))
+	var allow_ai_rejoin: bool = bool(ret_policy.get("allow_ai_rejoin", true))
+	var allow_player_rejoin: bool = bool(ret_policy.get("allow_player_rejoin", true))
 	var readout: Dictionary = sim.readout()
-	# Oficiales CPU bajo la misma política que el jugador.
+	# Oficiales CPU bajo la política de retiro del evento.
 	for row in readout.get("rows", []):
 		if bool(row.get("player", false)):
 			continue
@@ -527,8 +536,12 @@ func close_current_stage(player: Dictionary) -> Dictionary:
 			_set_official(pid, stage_id, 0, 0, "definitive", false, false, "Retiro definitivo previo")
 			continue
 		if row.get("retired", false):
-			var adj = reference_total + rejoin_penalty
-			_set_official(pid, stage_id, adj, 0, "adjudicated", false, false, "CPU reenganche: referencia + 300s")
+			if not allow_ai_rejoin:
+				definitive_withdrawals[pid] = true
+				_set_official(pid, stage_id, 0, 0, "definitive", false, false, str(row.get("status", "Abandono definitivo")))
+			else:
+				var adj = reference_total + rejoin_penalty
+				_set_official(pid, stage_id, adj, 0, "adjudicated", false, false, "CPU reenganche: referencia + %ds" % (rejoin_penalty / 1000))
 		else:
 			var total_ms := int(row.get("stage_ms", 0))
 			if total_ms <= 0 and (row.get("splits", []) as Array).is_empty():
@@ -536,7 +549,7 @@ func close_current_stage(player: Dictionary) -> Dictionary:
 			_set_official(pid, stage_id, total_ms, int(row.get("penalty_ms", 0)), "finished", true, true, "CPU finished")
 	# Jugador.
 	var pid_player := "player"
-	if bool(player.get("definitive", false)):
+	if bool(player.get("definitive", false)) or (bool(player.get("retired", false)) and not allow_player_rejoin):
 		definitive_withdrawals[pid_player] = true
 		_set_official(pid_player, stage_id, 0, int(player.get("penalty_ms", 0)), "definitive", false, false, str(player.get("reason", "Retiro definitivo")))
 	elif bool(player.get("retired", false)):
@@ -574,14 +587,27 @@ func advance() -> bool:
 	var prev_id := current_stage_id()
 	if sim == null:
 		_ensure_sim_restored({})
-	if sim != null and prev_id in event_doc.get("service", {}).get("after_stage_ids", []):
-		sim.apply_event_service()
+	var next_id_preview := str(stage_order[cursor + 1])
+	var next_config: String = loader.stage_config_path(next_id_preview)
+	var next_stage_doc := _read_json(next_config)
+	var next_surface := str(next_stage_doc.get("surface", "gravel_mud"))
+	if sim != null:
+		# Sync cumulative rally totals from official ledger into sim before advancing.
+		for pid in official:
+			var off_rec: Dictionary = official[pid] as Dictionary
+			var grand := int(off_rec.get("grand_total_ms", 0))
+			if str(pid) == "player":
+				sim.player_previous_ms = grand
+			else:
+				sim.previous_totals[str(pid)] = grand
+		if prev_id in event_doc.get("service", {}).get("after_stage_ids", []):
+			var svc_window := _service_window_between(prev_id, next_id_preview)
+			sim.apply_event_service(svc_window, next_surface)
 	var carried = sim.rows.duplicate(true) if sim != null else []
 	cursor += 1
 	var next_id := current_stage_id()
 	if _start_order_enabled() and not start_order_by_stage.has(next_id):
 		_resolve_and_freeze_start_order(next_id, prev_id)
-	var next_config: String = loader.stage_config_path(next_id)
 	if not sim.reconfigure_for_event_stage(next_config, carried):
 		error = "No se pudo cargar " + next_id + ": " + sim.error
 		cursor -= 1
@@ -698,6 +724,8 @@ func save() -> bool:
 		"climate_seed": climate_seed,
 		"initial_weather": initial_weather,
 		"selected_livery_id": selected_livery_id,
+		"selected_vehicle_key": selected_vehicle_key,
+		"player_car_name": player_car_name,
 		"generator_version": weather_generator_version,
 		"surface_continuity": surface_continuity,
 		"confirmed_compound": confirmed_compound_id,
@@ -797,6 +825,8 @@ func restore() -> bool:
 	climate_seed = int(doc.get("climate_seed", 0))
 	initial_weather = str(doc.get("initial_weather", ""))
 	selected_livery_id = str(doc.get("selected_livery_id", "")).strip_edges().to_lower()
+	selected_vehicle_key = str(doc.get("selected_vehicle_key", "")).strip_edges()
+	player_car_name = _resolve_player_car_name(selected_vehicle_key, str(doc.get("player_car_name", "")))
 	weather_generator_version = int(doc.get("generator_version", 1))
 	surface_continuity = doc.get("surface_continuity", {})
 	confirmed_compound_id = str(doc.get("confirmed_compound", "gravel_normal"))
@@ -846,9 +876,11 @@ func _ensure_sim_restored(doc: Dictionary) -> void:
 	var CompetitionScript := load("res://scripts/rally/rally_competition.gd")
 	var restored_sim = CompetitionScript.new()
 	restored_sim.save_path = ""
+	restored_sim.player_car_name = player_car_name
 	var saved_rows: Variant = doc.get("sim_rows", [])
 	var carried: Array = saved_rows.duplicate(true) if saved_rows is Array else []
-	if restored_sim.configure(cfg_path, seed_value, carried):
+	var comp_profile: Dictionary = (event_doc.get("competition_profile", {}) as Dictionary).duplicate(true)
+	if restored_sim.configure(cfg_path, seed_value, carried, comp_profile):
 		restored_sim.leg = cursor + 1
 		if doc.get("sim_previous_totals", {}) is Dictionary:
 			restored_sim.previous_totals = (doc.get("sim_previous_totals", {}) as Dictionary).duplicate(true)
@@ -866,6 +898,28 @@ func migrate_legacy_v2() -> Dictionary:
 	if int(doc.get("version", -1)) != 2:
 		return {"ok": false, "error": "Solo migra guardados v2"}
 	return {"ok": false, "error": "Guardado v2 sin cronograma climático: inicie un evento nuevo para usar clima por zonas y dos compuestos", "needs_new_event": true}
+
+func _service_window_between(prev_id: String, next_id: String) -> Dictionary:
+	for w in setup_windows():
+		var wd: Dictionary = w
+		if str(wd.get("after_stage_id", "")) == prev_id and str(wd.get("before_stage_id", "")) == next_id:
+			return wd.duplicate(true)
+	return {}
+
+
+func _resolve_player_car_name(vehicle_key: String, explicit_name: String) -> String:
+	var clean_explicit := explicit_name.strip_edges()
+	if not clean_explicit.is_empty():
+		return clean_explicit
+	if not vehicle_key.is_empty():
+		var reg := _read_json("res://data/vehicles/registry.json")
+		var vehicles: Dictionary = reg.get("vehicles", {}) as Dictionary
+		if vehicles.has(vehicle_key):
+			var disp := str((vehicles[vehicle_key] as Dictionary).get("DisplayName", "")).strip_edges()
+			if not disp.is_empty():
+				return disp
+	return "Ford Escort RS2000"
+
 
 func _register_participants() -> void:
 	official.clear()

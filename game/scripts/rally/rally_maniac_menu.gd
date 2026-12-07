@@ -1023,6 +1023,7 @@ func _launch_session() -> void:
 			"start_stage_id": selected_stage_id,
 			"initial_weather": selected_weather,
 			"livery_id": active_livery_id,
+			"vehicle_key": selected_car_key,
 			"event_path": str(EVENT_PATH_BY_COUNTRY.get(country, EVENT_PATH_BY_COUNTRY["russia"])),
 		}
 		if selected_mode == "championship":

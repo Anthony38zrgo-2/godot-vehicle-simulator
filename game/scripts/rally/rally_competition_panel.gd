@@ -827,9 +827,10 @@ func _present_results(state: Dictionary) -> void:
 		header_subtitle.text = "ESPECIAL %d DE %d · %s · CRONOMETRAJE OFICIAL" % [num, total, sid]
 
 	var retired := bool(state.get("event_player_retired", state.get("player_retired", false)))
+	var rejoin_s := int(state.get("rejoin_penalty_s", 300))
 	if retired:
 		badge_label.text = "SITUACIÓN DEL PILOTO"
-		badge_value.text = "REENGANCHE (+300s)"
+		badge_value.text = "REENGANCHE (+%ds)" % rejoin_s
 		badge_value.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
 	elif is_single_stage:
 		badge_label.text = "MODO DE PRUEBA"
@@ -920,8 +921,11 @@ func _present_final(state: Dictionary) -> void:
 	var rows: Array = state.get("event_final_rows", [])
 	var points: Dictionary = state.get("event_points", {})
 	var mode_name: String = str(state.get("session_mode", "rally"))
-	title.text = "RESULTADO FINAL · CAMPEONATO DE RUSIA" if mode_name == "championship" else "RESULTADO FINAL · RALLY DE RUSIA"
-	header_subtitle.text = "EVENTO DE 10 ESPECIALES FINALIZADO · PUNTUACIÓN SEGÚN BAREMO OFICIAL WRC"
+	var event_name: String = str(state.get("event_name", "Rally de Rusia"))
+	var total_stages: int = int(state.get("event_total", 10))
+	var event_upper := event_name.to_upper()
+	title.text = "RESULTADO FINAL · CAMPEONATO %s" % event_upper if mode_name == "championship" else "RESULTADO FINAL · %s" % event_upper
+	header_subtitle.text = "EVENTO DE %d ESPECIALES FINALIZADO · CLASIFICACIÓN OFICIAL" % total_stages
 
 	var winner_id := str(points.get("winner", ""))
 	var winner_name := ""
@@ -933,7 +937,7 @@ func _present_final(state: Dictionary) -> void:
 	badge_value.text = winner_name if not winner_name.is_empty() else "SIN GANADOR"
 	badge_value.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
 
-	notice.text = "Ganador: %s · Diez especiales completadas · Puntos: general + domingo + Power Stage." % winner_name if not winner_name.is_empty() else "Rally finalizado sin participantes clasificados."
+	notice.text = "Ganador: %s · %d especiales completadas · %s." % [winner_name, total_stages, event_name] if not winner_name.is_empty() else "Rally finalizado sin participantes clasificados."
 
 	restart_button.text = "FINALIZAR / NUEVO RALLY ▶"
 	_Theme.apply_tone_button(restart_button, "gold", 16, 24, 8)
@@ -1133,7 +1137,8 @@ func _event_notice(state: Dictionary) -> String:
 		if not sched.is_empty():
 			base += " Horario %s %s." % [str(sched.get("day_label", "")), str(sched.get("start", ""))]
 		if bool(state.get("event_player_retired", state.get("player_retired", false))):
-			base += " Se ha registrado abandono: aplica reenganche (+300 s) para la siguiente especial."
+			var r_pen := int(state.get("rejoin_penalty_s", 300))
+			base += " Se ha registrado abandono: aplica reenganche (+%d s) para la siguiente especial." % r_pen
 		if not str(state.get("error", "")).is_empty():
 			base += "  " + str(state.get("error", ""))
 		return base + next_info

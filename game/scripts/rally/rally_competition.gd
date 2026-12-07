@@ -3,8 +3,13 @@ extends RefCounted
 ## Random streams depend on entry, leg, sector and purpose, never render order.
 const VERSION := 1
 const DATA := "res://data/competition/"
+const EnduranceModel := preload("res://scripts/rally/rally_endurance_model.gd")
 var balance: Dictionary = {}
 var stage: Dictionary = {}
+var competition_profile: Dictionary = {}
+var simulator_mode: String = "legacy_v1"
+var vehicles_catalog: Dictionary = {}
+var player_car_name: String = "Ford Escort RS2000"
 var entries: Array = []
 var rows: Array = []
 var reference: Array = []
@@ -48,32 +53,53 @@ func read_json(path: String) -> Dictionary:
 		return {}
 	return parsed
 
-func configure(stage_path: String = DATA + "stages/russia_stage1.json", race_seed: int = 1974, carried_rows: Array = []) -> bool:
+func _resolve_competition_profile(stage_doc: Dictionary, profile_override: Dictionary) -> Dictionary:
+	if not profile_override.is_empty():
+		return profile_override.duplicate(true)
+	if not competition_profile.is_empty():
+		return competition_profile.duplicate(true)
+	var sid := str(stage_doc.get("id", ""))
+	if sid.begins_with("cdi_"):
+		var cdi_evt := read_json(DATA + "events/cdi_rally.json")
+		var prof: Variant = cdi_evt.get("competition_profile", {})
+		if prof is Dictionary and not (prof as Dictionary).is_empty():
+			return (prof as Dictionary).duplicate(true)
+	return {}
+
+
+func configure(stage_path: String = DATA + "stages/russia_stage1.json", race_seed: int = 1974, carried_rows: Array = [], profile_override: Dictionary = {}) -> bool:
 	error = ""
 	seed_value = race_seed
-	balance = read_json(DATA + "simulation_balance.json")
 	stage = read_json(stage_path)
+	if not error.is_empty():
+		return false
+	competition_profile = _resolve_competition_profile(stage, profile_override)
+	var balance_path := str(competition_profile.get("balance_path", DATA + "simulation_balance.json"))
+	var profiles_path := str(competition_profile.get("profiles_path", DATA + "historical_profiles_1974.json"))
+	var entries_path := str(competition_profile.get("entries_path", DATA + "entries.json"))
+	balance = read_json(balance_path)
+	simulator_mode = str(competition_profile.get("simulator_mode", balance.get("simulator_mode", "legacy_v1")))
 	if stage.has("timing_gates_path"):
 		stage.timing_gates = read_json(stage.timing_gates_path).get("gates", [])
-	var catalog := read_json(DATA + "historical_profiles_1974.json")
-	var field := read_json(DATA + "entries.json")
+	var catalog := read_json(profiles_path)
+	var field := read_json(entries_path)
 	if not error.is_empty():
 		return false
 	var drivers: Dictionary = {}
-	var vehicles: Dictionary = {}
+	vehicles_catalog.clear()
 	for driver: Dictionary in catalog.drivers:
 		drivers[driver.id] = driver
 	for vehicle: Dictionary in catalog.vehicles:
-		vehicles[vehicle.id] = vehicle
+		vehicles_catalog[vehicle.id] = vehicle
 	entries.clear()
 	for entry: Dictionary in field.entries:
-		if not drivers.has(entry.driver_id) or not vehicles.has(entry.vehicle_id):
+		if not drivers.has(entry.driver_id) or not vehicles_catalog.has(entry.vehicle_id):
 			error = "Inscripción inválida"
 			return false
 		var driver: Dictionary = drivers[entry.driver_id]
 		var ratings: Dictionary = driver.ratings if driver.ratings != null else {}
 		if ratings.is_empty():
-			if not entry.estimated_ratings is Array or entry.estimated_ratings.size() != field.rating_order.size():
+			if not entry.get("estimated_ratings", null) is Array or entry.estimated_ratings.size() != field.rating_order.size():
 				error = "Perfil incompleto: " + str(driver.id)
 				return false
 			for i in field.rating_order.size():
@@ -83,15 +109,26 @@ func configure(stage_path: String = DATA + "stages/russia_stage1.json", race_see
 				error = "Puntuación fuera de rango"
 				return false
 		var data := entry.duplicate(true)
-		data.merge({"name": driver.name, "ratings": ratings, "car": vehicles[entry.vehicle_id].name})
+		data.merge({
+			"name": driver.name,
+			"alias": str(driver.get("alias", driver.name)),
+			"real_name": str(driver.get("real_name", driver.name)),
+			"blacklist_rank": int(driver.get("blacklist_rank", 0)),
+			"bounty": int(driver.get("bounty", 0)),
+			"specialty": str(driver.get("specialty", "")),
+			"specialty_id": str(driver.get("specialty_id", "")),
+			"ratings": ratings,
+			"car": vehicles_catalog[entry.vehicle_id].name,
+		})
 		entries.append(data)
 	var reverse_route := bool(stage.get("reverse_route", false))
-	if reverse_route:
+	var directional_reference := bool(stage.get("directional_reference", false))
+	if reverse_route and not directional_reference:
 		stage.sector_lengths_km.reverse()
 	var original := read_json(stage.fallback_path)
 	reference.clear()
 	for i in stage.sector_checkpoint_indices.size():
-		var key := "CPUSplit%d" % (stage.sector_checkpoint_indices.size() - 1 - i if reverse_route else i)
+		var key := "CPUSplit%d" % (stage.sector_checkpoint_indices.size() - 1 - i if (reverse_route and not directional_reference) else i)
 		if not original.get("values_seconds", {}).has(key):
 			error = "Este tramo no tiene respaldo CPU original"
 			return false
@@ -102,6 +139,7 @@ func configure(stage_path: String = DATA + "stages/russia_stage1.json", race_see
 		reference.append(seconds)
 	if not error.is_empty():
 		return false
+	level = float(balance.get("initial_level", 1.0))
 	begin_stage(carried_rows)
 	return true
 
@@ -128,12 +166,65 @@ func begin_stage(carried: Array = []) -> void:
 			health[component] = 1.0
 		var retired := false
 		var old_events: Array = []
+		var carried_tires: Dictionary = {}
+		var carried_kits: Array = [true, true]
+		var carried_flats := 0
+		var carried_service_pen := 0
+		var carried_service_pens: Array = []
 		for old: Dictionary in carried:
 			if old.id == entry.driver_id:
-				health = old.health.duplicate(true)
+				for component: String in balance.components:
+					if old.health.has(component):
+						health[component] = float(old.health[component])
 				retired = old.retired
 				old_events = old.get("events", []).duplicate(true)
-		var row := {"id": entry.driver_id, "name": entry.name, "car": entry.car, "team": entry.team, "ratings": entry.ratings, "vehicle_id": entry.vehicle_id, "support": entry.support, "health": health, "retired": retired, "start_status": "pending", "status": "Retirado del rally" if retired else "En carrera", "time_ms": 0, "penalty_ms": 0, "penalties": [], "splits": [], "events": [], "past_events": old_events, "fatigue": minf(0.5, (leg - 1) * 0.04)}
+				if old.get("tire_state", null) is Dictionary:
+					carried_tires = (old.tire_state as Dictionary).duplicate(true)
+				if old.get("repair_kits", null) is Array:
+					carried_kits = (old.repair_kits as Array).duplicate(true)
+				carried_flats = int(old.get("unrepaired_flats", 0))
+				carried_service_pen = int(old.get("service_overtime_penalty_ms", 0))
+				if carried_service_pen > 0:
+					for p: Dictionary in old.get("penalties", []):
+						if int(p.get("sector", 0)) == -1:
+							carried_service_pens.append(p.duplicate(true))
+		var row := {
+			"id": entry.driver_id,
+			"name": entry.name,
+			"alias": str(entry.get("alias", entry.name)),
+			"real_name": str(entry.get("real_name", entry.name)),
+			"blacklist_rank": int(entry.get("blacklist_rank", 0)),
+			"bounty": int(entry.get("bounty", 0)),
+			"specialty": str(entry.get("specialty", "")),
+			"specialty_id": str(entry.get("specialty_id", "")),
+			"car": entry.car,
+			"team": entry.team,
+			"ratings": entry.ratings,
+			"vehicle_id": entry.vehicle_id,
+			"support": entry.support,
+			"health": health,
+			"retired": retired,
+			"start_status": "pending",
+			"status": "Retirado del rally" if retired else "En carrera",
+			"time_ms": 0,
+			"penalty_ms": carried_service_pen,
+			"penalties": carried_service_pens,
+			"service_overtime_penalty_ms": 0,
+			"splits": [],
+			"events": [],
+			"past_events": old_events,
+			"fatigue": minf(0.5, (leg - 1) * 0.04),
+			"tactic": "BALANCED",
+			"repair_kits": carried_kits,
+			"unrepaired_flats": carried_flats,
+		}
+		if simulator_mode == "endurance_rally_v2":
+			if carried_tires.is_empty():
+				row["tire_state"] = EnduranceModel.init_tire_pool(entry)
+				EnduranceModel.fit_tires_for_surface(row, str(stage.get("surface", "gravel_mud")), false)
+			else:
+				row["tire_state"] = carried_tires
+				row["mounted_compound"] = str(carried_tires.get("mounted_compound", "gravel_normal"))
 		if not retired:
 			var random := stream(row.id, "preparation")
 			var lowest := 1.0
@@ -150,7 +241,7 @@ func begin_stage(carried: Array = []) -> void:
 			else:
 				row.start_status = "started"
 				if stream(row.id, "start_discipline").randf() < float(balance.get("false_start_probability", 0.008)):
-					row.penalty_ms = 10000
+					row.penalty_ms = int(row.penalty_ms) + 10000
 					row.penalties.append({"reason": "Salida anticipada", "milliseconds": 10000, "sector": 0})
 		rows.append(row)
 	initial_rows = rows.duplicate(true)
@@ -199,17 +290,20 @@ func update(course: Dictionary) -> void:
 		var elapsed_ms := int(split.time_ms)
 		var duration_s := float(elapsed_ms - player_ms) / 1000.0
 		var observed := duration_s / float(reference[sector])
-		if sector == 0 and observed_seconds >= 15.0 and observed_factors.size() >= 10:
-			var sorted := observed_factors.duplicate()
-			sorted.sort()
-			var clean_factor := float(sorted[sorted.size() / 2])
-			level = clampf(lerpf(initial_level, clean_factor, float(balance.first_split_calibration_weight)), float(balance.minimum_level), float(balance.maximum_level))
-			confidence = 0.75
-		# Long stops and accidents remain on the official clock, but never slow rivals.
-		if observed >= 0.5 and observed <= 1.8:
-			var desired := lerpf(level, observed, float(balance.adaptation_alpha))
-			level += clampf(desired - level, -float(balance.adaptation_limit), float(balance.adaptation_limit))
-			confidence = minf(1.0, confidence + 0.1)
+		if simulator_mode != "endurance_rally_v2" and float(balance.get("adaptation_alpha", 0.0)) > 0.0:
+			if sector == 0 and observed_seconds >= 15.0 and observed_factors.size() >= 10:
+				var sorted := observed_factors.duplicate()
+				sorted.sort()
+				var clean_factor := float(sorted[sorted.size() / 2])
+				level = clampf(lerpf(initial_level, clean_factor, float(balance.first_split_calibration_weight)), float(balance.minimum_level), float(balance.maximum_level))
+				confidence = 0.75
+			# Long stops and accidents remain on the official clock, but never slow rivals.
+			if observed >= 0.5 and observed <= 1.8:
+				var desired := lerpf(level, observed, float(balance.adaptation_alpha))
+				level += clampf(desired - level, -float(balance.adaptation_limit), float(balance.adaptation_limit))
+				confidence = minf(1.0, confidence + 0.1)
+		else:
+			confidence = 1.0
 		player_ms = elapsed_ms
 		player_splits.append(elapsed_ms + player_penalty_ms)
 		advance_sector()
@@ -219,7 +313,7 @@ func update(course: Dictionary) -> void:
 		finalize()
 
 func observe_progress(course: Dictionary) -> void:
-	if sector != 0:
+	if sector != 0 or simulator_mode == "endurance_rally_v2":
 		return
 	var checkpoints: Array = course.get("checkpoint_times", [])
 	# Imported stages may only provide official sector reference times.
@@ -291,6 +385,9 @@ func _rival_compound_factor(pid: String) -> float:
 
 
 func advance_sector() -> void:
+	if simulator_mode == "endurance_rally_v2":
+		_advance_sector_endurance()
+		return
 	var km := float(stage.sector_lengths_km[sector])
 	for row: Dictionary in rows:
 		if row.retired:
@@ -349,6 +446,53 @@ func advance_sector() -> void:
 				var loss := 0 if terminal else int(random.randf_range(5.0, 45.0) * 1000.0)
 				seconds = seconds * random.randf() if terminal else seconds + float(loss) / 1000.0
 				add_event(row, "crash" if terminal else "off_road", "driver", loss, severity, km * random.randf())
+		row.time_ms = int(row.time_ms) + maxi(1, int(round(seconds * 1000.0)))
+		if not row.retired:
+			row.splits.append(int(row.time_ms) + int(row.get("penalty_ms", 0)))
+	sector += 1
+
+
+func _advance_sector_endurance() -> void:
+	var leader_total_ms := -1
+	for r: Dictionary in rows:
+		if bool(r.get("retired", false)):
+			continue
+		var t := int(previous_totals.get(str(r.id), 0)) + int(r.time_ms) + int(r.get("penalty_ms", 0))
+		if leader_total_ms < 0 or t < leader_total_ms:
+			leader_total_ms = t
+	if not player_retired and player_ms > 0:
+		var pt := player_previous_ms + player_ms + player_penalty_ms
+		if leader_total_ms < 0 or pt < leader_total_ms:
+			leader_total_ms = pt
+	if leader_total_ms < 0:
+		leader_total_ms = 0
+
+	var zone_water := _zone_water_for_sector(sector)
+	var event_cb := Callable(self, "add_event")
+	for row: Dictionary in rows:
+		if row.retired:
+			continue
+		var random := stream(row.id, "sector", sector)
+		var form_rng := stream(row.id, "form")
+		var vehicle: Dictionary = vehicles_catalog.get(row.vehicle_id, {})
+		var own_total := int(previous_totals.get(str(row.id), 0)) + int(row.time_ms) + int(row.get("penalty_ms", 0))
+		var seconds := EnduranceModel.simulate_sector(
+			row,
+			vehicle,
+			stage,
+			balance,
+			sector,
+			reference.size(),
+			float(reference[sector]),
+			level,
+			leg,
+			leader_total_ms,
+			own_total,
+			zone_water,
+			random,
+			form_rng,
+			event_cb
+		)
 		row.time_ms = int(row.time_ms) + maxi(1, int(round(seconds * 1000.0)))
 		if not row.retired:
 			row.splits.append(int(row.time_ms) + int(row.get("penalty_ms", 0)))
@@ -419,7 +563,12 @@ func stage_reference_total_ms() -> int:
 		total += int(round(float(seconds) * 1000.0))
 	return total
 
-func apply_event_service() -> void:
+func apply_event_service(window_cfg: Dictionary = {}, next_surface: String = "") -> void:
+	if simulator_mode == "endurance_rally_v2":
+		var surf := next_surface if not next_surface.is_empty() else str(stage.get("surface", "gravel_mud"))
+		for row: Dictionary in rows:
+			EnduranceModel.apply_service(row, balance, window_cfg, surf)
+		return
 	for row: Dictionary in rows:
 		if bool(row.get("retired", false)):
 			continue
@@ -438,13 +587,16 @@ func reconfigure_for_event_stage(stage_path: String, carried_health: Array = [])
 	var keep_confidence := confidence
 	var keep_previous := previous_totals.duplicate(true)
 	var keep_player_previous := player_previous_ms
-	if not configure(stage_path, keep_seed, carried_health):
+	var keep_profile := competition_profile.duplicate(true)
+	var keep_car_name := player_car_name
+	if not configure(stage_path, keep_seed, carried_health, keep_profile):
 		return false
 	leg = keep_leg
 	level = keep_level
 	confidence = keep_confidence
 	previous_totals = keep_previous
 	player_previous_ms = keep_player_previous
+	player_car_name = keep_car_name
 	return true
 
 func _best_rival_split_ms(split_index: int) -> Variant:
@@ -536,7 +688,7 @@ func readout(extra_player_penalty_ms: int = 0) -> Dictionary:
 		result.partial_ms = null if row_splits.is_empty() else row_splits[-1]
 		result.player = false
 		ordered.append(result)
-	ordered.append({"id": "player", "name": "Jugador", "car": "Ford Escort RS2000", "team": "Privado", "stage_ms": null if player_retired else player_ms + total_player_penalty, "total_ms": null if player_retired else player_previous_ms + player_ms + total_player_penalty, "retired": player_retired, "status": player_status, "player": true, "penalty_ms": total_player_penalty, "penalties": player_penalties.duplicate(true), "partial_index": player_splits.size(), "partial_ms": null if player_splits.is_empty() else player_ms + total_player_penalty, "splits": player_splits.duplicate()})
+	ordered.append({"id": "player", "name": "Jugador", "car": player_car_name, "team": "Privado", "stage_ms": null if player_retired else player_ms + total_player_penalty, "total_ms": null if player_retired else player_previous_ms + player_ms + total_player_penalty, "retired": player_retired, "status": player_status, "player": true, "penalty_ms": total_player_penalty, "penalties": player_penalties.duplicate(true), "partial_index": player_splits.size(), "partial_ms": null if player_splits.is_empty() else player_ms + total_player_penalty, "splits": player_splits.duplicate()})
 	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.retired != b.retired:
 			return not a.retired

@@ -5,11 +5,11 @@
   "timing_gates_path": "res://data/competition/stages/cdi_stage1_timing_gates.json",
   "surface": "gravel_mud",
   "puddle_threshold_scale": 0.5,
-  "fallback_path": "res://data/competition/stages/cdi_stage1_reference.json",
+  "fallback_path": "res://data/competition/stages/cdi_stage8_reference.json",
   "difficulty": 0,
   "reference_scale": 1.0,
-  "roughness": 0.1,
-  "jumps": 0,
+  "roughness": 0.655,
+  "jumps": 0.25,
   "visibility": 1,
   "wetness": 0,
   "blind_route": false,
@@ -36,5 +36,56 @@
     "route_profile_path": "res://assets/rally/cdi_stage1/climate_route_profile.json"
   },
   "map_id": "cdi_stage1",
-  "reverse_route": true
+  "reverse_route": true,
+  "directional_reference": true,
+  "sector_profiles": [
+    {
+      "surface": "gravel_mud",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4668.2,
+      "net_elevation_m": 64.0,
+      "steep_up_fraction": 0.85,
+      "steep_down_fraction": 0.0,
+      "curvature_index": 0.215,
+      "roughness": 0.65,
+      "jumps": 0.25,
+      "reference_avg_kmh": 69.7
+    },
+    {
+      "surface": "gravel_mud",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4734.7,
+      "net_elevation_m": 93.8,
+      "steep_up_fraction": 0.802,
+      "steep_down_fraction": 0.0,
+      "curvature_index": 0.352,
+      "roughness": 0.669,
+      "jumps": 0.25,
+      "reference_avg_kmh": 64.3
+    },
+    {
+      "surface": "gravel_mud",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4818.1,
+      "net_elevation_m": 53.4,
+      "steep_up_fraction": 0.573,
+      "steep_down_fraction": 0.0,
+      "curvature_index": 0.337,
+      "roughness": 0.667,
+      "jumps": 0.25,
+      "reference_avg_kmh": 66.5
+    },
+    {
+      "surface": "gravel_mud",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4840.5,
+      "net_elevation_m": -42.4,
+      "steep_up_fraction": 0.159,
+      "steep_down_fraction": 0.633,
+      "curvature_index": 0.1,
+      "roughness": 0.634,
+      "jumps": 0.25,
+      "reference_avg_kmh": 84.5
+    }
+  ]
 }

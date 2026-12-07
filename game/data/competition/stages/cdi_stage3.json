@@ -7,8 +7,8 @@
   "fallback_path": "res://data/competition/stages/cdi_stage3_reference.json",
   "difficulty": 0,
   "reference_scale": 1.0,
-  "roughness": 0.1,
-  "jumps": 0,
+  "roughness": 0.183,
+  "jumps": 0.05,
   "visibility": 1,
   "wetness": 0,
   "blind_route": false,
@@ -29,5 +29,56 @@
     "mode": "five_sector_snapshot",
     "climate_profile_path": "res://data/weather/cdi_ss04_climate.json",
     "route_profile_path": "res://assets/rally/cdi_stage3/climate_route_profile.json"
-  }
+  },
+  "directional_reference": true,
+  "sector_profiles": [
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4351.7,
+      "net_elevation_m": -28.6,
+      "steep_up_fraction": 0.0,
+      "steep_down_fraction": 0.168,
+      "curvature_index": 0.072,
+      "roughness": 0.184,
+      "jumps": 0.05,
+      "reference_avg_kmh": 105.9
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4350.3,
+      "net_elevation_m": 47.6,
+      "steep_up_fraction": 0.611,
+      "steep_down_fraction": 0.066,
+      "curvature_index": 0.134,
+      "roughness": 0.188,
+      "jumps": 0.05,
+      "reference_avg_kmh": 100.5
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4418.2,
+      "net_elevation_m": 71.2,
+      "steep_up_fraction": 0.693,
+      "steep_down_fraction": 0.046,
+      "curvature_index": 0.0,
+      "roughness": 0.18,
+      "jumps": 0.05,
+      "reference_avg_kmh": 140.6
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4484.5,
+      "net_elevation_m": 63.9,
+      "steep_up_fraction": 0.6,
+      "steep_down_fraction": 0.0,
+      "curvature_index": 0.0,
+      "roughness": 0.18,
+      "jumps": 0.05,
+      "reference_avg_kmh": 142.0
+    }
+  ]
 }

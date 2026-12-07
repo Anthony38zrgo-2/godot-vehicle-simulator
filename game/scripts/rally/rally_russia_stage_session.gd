@@ -118,18 +118,25 @@ func _ready() -> void:
 	var stage_config_path: String = (resolved_stage["paths"] as Dictionary)["stage_config"]
 	if practice_mode or session_mode == "single_stage":
 		competition.save_path = ""
+		if not selected_vehicle_key.is_empty():
+			competition.player_car_name = _resolve_vehicle_display_name(selected_vehicle_key)
 		if not competition.configure(stage_config_path, event_seed):
 			push_error("Rally competition: " + competition.error)
 			return
 	else:
 		if event_manager == null:
 			event_manager = EventManagerScript.new()
-			if not event_manager.begin_event({"seed": event_seed}):
+			if not event_manager.begin_event({"seed": event_seed, "vehicle_key": selected_vehicle_key}):
 				push_error("Rally event: " + event_manager.error)
 				return
 		# La simulación de la especial la lleva competition; los acumulados
 		# oficiales los lleva el manager. Aquí se configura la especial actual.
-		if not competition.configure(stage_config_path, event_manager.seed_value):
+		var comp_profile: Dictionary = (event_manager.event_doc.get("competition_profile", {}) as Dictionary).duplicate(true)
+		if not selected_vehicle_key.is_empty() and event_manager.selected_vehicle_key.is_empty():
+			event_manager.selected_vehicle_key = selected_vehicle_key
+			event_manager.player_car_name = _resolve_vehicle_display_name(selected_vehicle_key)
+		competition.player_car_name = event_manager.player_car_name
+		if not competition.configure(stage_config_path, event_manager.seed_value, [], comp_profile):
 			push_error("Rally competition: " + competition.error)
 			return
 		competition.save_path = ""
@@ -2424,6 +2431,8 @@ func get_competition_panel_state() -> Dictionary:
 	if session_track_id.begins_with("cdi_stage"):
 		state["event_next_is_service"] = session_track_id in event_manager.event_doc.get("service", {}).get("after_stage_ids", [])
 	state["event_stage_id"] = session_track_id
+	state["event_name"] = str(event_manager.event_doc.get("event_name", "Rally de Rusia"))
+	state["rejoin_penalty_s"] = int(int((event_manager.event_doc.get("retirement_policy", {}) as Dictionary).get("rejoin_penalty_ms", 300000)) / 1000)
 	state["event_cursor"] = event_manager.cursor
 	state["event_total"] = event_manager.stage_order.size()
 	state["event_schedule"] = event_manager.schedule_for(session_track_id)
@@ -2435,6 +2444,19 @@ func get_competition_panel_state() -> Dictionary:
 		state["event_points"] = event_manager.points_ledger
 		state["event_final_rows"] = event_manager.standings()
 	return state
+
+
+func _resolve_vehicle_display_name(vkey: String) -> String:
+	if vkey.is_empty() or not FileAccess.file_exists("res://data/vehicles/registry.json"):
+		return "Ford Escort RS2000"
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/vehicles/registry.json"))
+	if parsed is Dictionary:
+		var vehicles: Dictionary = (parsed as Dictionary).get("vehicles", {}) as Dictionary
+		if vehicles.has(vkey):
+			var disp := str((vehicles[vkey] as Dictionary).get("DisplayName", "")).strip_edges()
+			if not disp.is_empty():
+				return disp
+	return "Ford Escort RS2000"
 
 
 func may_refuel() -> bool:

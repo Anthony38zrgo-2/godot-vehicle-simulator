@@ -1,17 +1,17 @@
 {
-  "basis": "Synthetic standalone defaults at 50 km/h",
+  "basis": "Physics curvature/grade/altitude/surface velocity integration (baseline 170 CV/t LSD rally car, CDI stage 4, forward)",
   "values_seconds": {
     "CPUSplit0": [
-      111.5407987266704
+      59.0542
     ],
     "CPUSplit1": [
-      111.72602061506313
+      68.6825
     ],
     "CPUSplit2": [
-      111.22117749617303
+      84.1342
     ],
     "CPUSplit3": [
-      111.78960976051877
+      74.0086
     ]
   }
 }

@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "roster_id": "cdi_blacklist_nfsmw",
+  "description": "Parrilla de 15 oponentes Blacklist (NFS Most Wanted) con los 15 coches jugables de Caminos del Inca.",
+  "entries": [
+    {
+      "driver_id": "razor",
+      "vehicle_id": "rt-lancia-stratos",
+      "team": "Blacklist #1 · $10M",
+      "support": 0.98,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 4, "asphalt_mixed": 2 },
+      "spares_carried": 1
+    },
+    {
+      "driver_id": "bull",
+      "vehicle_id": "fiat131",
+      "team": "Blacklist #2 · $7.55M",
+      "support": 0.95,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "ronnie",
+      "vehicle_id": "porsche911",
+      "team": "Blacklist #3 · $5.55M",
+      "support": 0.91,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 4, "asphalt_mixed": 2 },
+      "spares_carried": 1
+    },
+    {
+      "driver_id": "jv",
+      "vehicle_id": "escort",
+      "team": "Blacklist #4 · $4.05M",
+      "support": 0.88,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "webster",
+      "vehicle_id": "rt-alpine-a110",
+      "team": "Blacklist #5 · $3.05M",
+      "support": 0.85,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "ming",
+      "vehicle_id": "fulvia",
+      "team": "Blacklist #6 · $2.30M",
+      "support": 0.82,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "kaze",
+      "vehicle_id": "vodka-v4",
+      "team": "Blacklist #7 · $1.68M",
+      "support": 0.79,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 4, "asphalt_mixed": 2 },
+      "spares_carried": 1
+    },
+    {
+      "driver_id": "jewels",
+      "vehicle_id": "mustang67",
+      "team": "Blacklist #8 · $1.18M",
+      "support": 0.76,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "earl",
+      "vehicle_id": "golfmk1",
+      "team": "Blacklist #9 · $790K",
+      "support": 0.73,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "baron",
+      "vehicle_id": "rt-porsche-356b-2000gs",
+      "team": "Blacklist #10 · $500K",
+      "support": 0.70,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 4, "asphalt_mixed": 2 },
+      "spares_carried": 1
+    },
+    {
+      "driver_id": "big_lou",
+      "vehicle_id": "f10070",
+      "team": "Blacklist #11 · $300K",
+      "support": 0.67,
+      "tire_pool_plan": { "gravel_normal": 5, "asphalt_dry": 0, "asphalt_mixed": 5 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "izzy",
+      "vehicle_id": "rt-saab-96-v4",
+      "team": "Blacklist #12 · $180K",
+      "support": 0.64,
+      "tire_pool_plan": { "gravel_normal": 5, "asphalt_dry": 0, "asphalt_mixed": 5 },
+      "spares_carried": 2
+    },
+    {
+      "id_note": "Vic in GAZ-24-24 Volga V8",
+      "driver_id": "vic",
+      "vehicle_id": "gaz24",
+      "team": "Blacklist #13 · $100K",
+      "support": 0.61,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4 },
+      "spares_carried": 2
+    },
+    {
+      "driver_id": "taz",
+      "vehicle_id": "rt-mini-cooper-s",
+      "team": "Blacklist #14 · $50K",
+      "support": 0.58,
+      "tire_pool_plan": { "gravel_normal": 4, "asphalt_dry": 4, "asphalt_mixed": 2 },
+      "spares_carried": 1
+    },
+    {
+      "driver_id": "sonny",
+      "vehicle_id": "rt-volvo-amazon",
+      "team": "Blacklist #15 · $20K",
+      "support": 0.55,
+      "tire_pool_plan": { "gravel_normal": 5, "asphalt_dry": 0, "asphalt_mixed": 5 },
+      "spares_carried": 2
+    }
+  ]
+}

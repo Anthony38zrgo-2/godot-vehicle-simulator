@@ -4,11 +4,11 @@
   "route_path": "res://data/rally/cdi_stage3_route.json",
   "timing_gates_path": "res://data/competition/stages/cdi_stage3_timing_gates.json",
   "surface": "asphalt",
-  "fallback_path": "res://data/competition/stages/cdi_stage3_reference.json",
+  "fallback_path": "res://data/competition/stages/cdi_stage6_reference.json",
   "difficulty": 0,
   "reference_scale": 1.0,
-  "roughness": 0.1,
-  "jumps": 0,
+  "roughness": 0.183,
+  "jumps": 0.05,
   "visibility": 1,
   "wetness": 0,
   "blind_route": false,
@@ -31,5 +31,56 @@
     "route_profile_path": "res://assets/rally/cdi_stage3/climate_route_profile.json"
   },
   "map_id": "cdi_stage3",
-  "reverse_route": true
+  "reverse_route": true,
+  "directional_reference": true,
+  "sector_profiles": [
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4484.2,
+      "net_elevation_m": -63.9,
+      "steep_up_fraction": 0.0,
+      "steep_down_fraction": 0.6,
+      "curvature_index": 0.0,
+      "roughness": 0.18,
+      "jumps": 0.05,
+      "reference_avg_kmh": 128.4
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4417.8,
+      "net_elevation_m": -71.2,
+      "steep_up_fraction": 0.046,
+      "steep_down_fraction": 0.693,
+      "curvature_index": 0.0,
+      "roughness": 0.18,
+      "jumps": 0.05,
+      "reference_avg_kmh": 149.2
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4350.0,
+      "net_elevation_m": -47.6,
+      "steep_up_fraction": 0.066,
+      "steep_down_fraction": 0.611,
+      "curvature_index": 0.134,
+      "roughness": 0.188,
+      "jumps": 0.05,
+      "reference_avg_kmh": 102.1
+    },
+    {
+      "surface": "asphalt",
+      "snow_fraction": 0.0,
+      "avg_altitude_m": 4351.9,
+      "net_elevation_m": 28.6,
+      "steep_up_fraction": 0.168,
+      "steep_down_fraction": 0.0,
+      "curvature_index": 0.081,
+      "roughness": 0.185,
+      "jumps": 0.05,
+      "reference_avg_kmh": 107.8
+    }
+  ]
 }

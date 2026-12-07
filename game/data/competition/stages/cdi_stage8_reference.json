@@ -1,0 +1,17 @@
+{
+  "basis": "Physics curvature/grade/altitude/surface velocity integration (baseline 170 CV/t LSD rally car, CDI stage 8, reverse)",
+  "values_seconds": {
+    "CPUSplit0": [
+      64.7949
+    ],
+    "CPUSplit1": [
+      69.9984
+    ],
+    "CPUSplit2": [
+      68.0476
+    ],
+    "CPUSplit3": [
+      53.3367
+    ]
+  }
+}

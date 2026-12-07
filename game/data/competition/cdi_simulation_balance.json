@@ -1,0 +1,75 @@
+{
+  "version": 2,
+  "simulator_mode": "endurance_rally_v2",
+  "basis": "Calibrated single-standard endurance rally model for Caminos del Inca (no player rubber-banding). Validated via 1000-rally Monte Carlo.",
+  "initial_level": 1.0,
+  "adaptation_alpha": 0.0,
+  "adaptation_limit": 0.0,
+  "first_split_calibration_weight": 0.0,
+  "minimum_level": 1.0,
+  "maximum_level": 1.0,
+  "dns_probability": 0.004,
+  "false_start_probability": 0.008,
+  "reset_penalty_ms": 30000,
+  "base_wear_per_km": 0.0048,
+  "base_mechanical_hazard_per_km": 0.00145,
+  "base_error_rate_per_km": 0.0036,
+  "terminal_mechanical_severity": 0.86,
+  "terminal_crash_severity": 0.84,
+  "open_diff_loose_pace_penalty": 0.028,
+  "open_diff_snow_pace_penalty": 0.042,
+  "spare_mass_pace_penalty_per_wheel": 0.0025,
+  "puncture_swap_min_s": 75.0,
+  "puncture_swap_max_s": 115.0,
+  "emergency_kit_min_s": 60.0,
+  "emergency_kit_max_s": 150.0,
+  "emergency_kit_recovery": 0.32,
+  "service_default_minutes": 30.0,
+  "service_overtime_penalty_s_per_min": 10,
+  "service_max_overtime_minutes": 8.0,
+  "service_repair_minutes_full": {
+    "engine": 45.0,
+    "cooling": 20.0,
+    "transmission": 35.0,
+    "suspension": 22.0,
+    "steering": 18.0,
+    "brakes": 16.0,
+    "tyres": 6.0,
+    "electrical": 14.0,
+    "structure": 24.0
+  },
+  "tactic_modifiers": {
+    "ATTACK": { "pace": 0.982, "wear": 1.42, "hazard": 1.48, "error": 1.50 },
+    "BALANCED": { "pace": 1.000, "wear": 1.00, "hazard": 1.00, "error": 1.00 },
+    "CONSERVE": { "pace": 1.022, "wear": 0.68, "hazard": 0.62, "error": 0.58 },
+    "LIMP": { "pace": 1.120, "wear": 0.55, "hazard": 0.85, "error": 0.70 }
+  },
+  "compound_surface_matrix": {
+    "gravel_normal": {
+      "gravel_mud": { "pace": 1.000, "wear": 1.00, "error": 1.00, "puncture": 1.00 },
+      "asphalt": { "pace": 1.032, "wear": 1.75, "error": 1.15, "puncture": 1.15 },
+      "asphalt_snow": { "pace": 1.055, "wear": 1.10, "error": 1.30, "puncture": 1.00 }
+    },
+    "asphalt_dry": {
+      "gravel_mud": { "pace": 1.110, "wear": 2.60, "error": 1.95, "puncture": 2.80 },
+      "asphalt": { "pace": 0.986, "wear": 1.00, "error": 0.95, "puncture": 0.85 },
+      "asphalt_snow": { "pace": 1.115, "wear": 1.20, "error": 2.10, "puncture": 1.00 }
+    },
+    "asphalt_mixed": {
+      "gravel_mud": { "pace": 1.038, "wear": 1.35, "error": 1.20, "puncture": 1.30 },
+      "asphalt": { "pace": 1.004, "wear": 1.12, "error": 1.00, "puncture": 0.90 },
+      "asphalt_snow": { "pace": 1.018, "wear": 1.05, "error": 1.02, "puncture": 0.95 }
+    }
+  },
+  "components": {
+    "engine": "motor",
+    "cooling": "refrigeración",
+    "transmission": "transmisión",
+    "suspension": "suspensión",
+    "steering": "dirección",
+    "brakes": "frenos",
+    "tyres": "neumáticos",
+    "electrical": "electricidad",
+    "structure": "estructura"
+  }
+}
