@@ -134,7 +134,7 @@ func update_visuals(delta: float) -> void:
 	var cover := clampf(float(climate.get("cumulus_coverage", 0.2)), 0.0, 1.0)
 	var cirrus := clampf(float(climate.get("cirrus_coverage", 0.0)), 0.0, 1.0)
 	var precip := float(climate.get("precipitation_mm_h", 0.0))
-	var fog_weight := clampf(float(climate.get("fog_density", 0.0004)) / maxf(float(visual.get("fog_density_reference", 0.0052)), 0.00001), 0.0, 1.0)
+	var fog_weight := clampf(float(climate.get("fog_density", 0.0004)) / maxf(float(visual.get("fog_density_reference", 0.0045)), 0.00001), 0.0, 1.0)
 	var precipitation_cover := smoothstep(0.08, 1.80, precip) * lerpf(0.76, 0.97, smoothstep(0.6, 8.0, precip))
 	cover = maxf(cover, maxf(precipitation_cover, fog_weight * 0.84))
 	var overcast := smoothstep(0.28, 0.95, cover)
@@ -162,11 +162,14 @@ func update_visuals(delta: float) -> void:
 		_bind_sky(variants["cloudy"] if cloudy else variants["day"], variants["verycloudy"] if cloudy else variants["cloudy"], twilight_id,
 			blend, smoothstep(0.02, 0.35, altitude), twilight_yaw, 0.0, weather_tint, weather_tint, twilight_tint)
 	var mist_boost := fog_weight * (1.0 - smoothstep(0.5, 4.0, precip))
+	var mist_close := smoothstep(0.45, 0.85, fog_weight) * (1.0 - smoothstep(0.5, 4.0, precip))
+	var snow_fog_boost := snow_ratio * smoothstep(0.05, 0.4, precip) * lerpf(0.35, 1.0, smoothstep(0.4, 6.0, precip))
 	var clear_col: Array = visual.get("fog_color_clear", [0.68, 0.76, 0.86])
 	var storm_col: Array = visual.get("fog_color_overcast", [0.57, 0.61, 0.66])
 	var storm_horizon := Color(float(storm_col[0]), float(storm_col[1]), float(storm_col[2])).lerp(Color(0.67, 0.71, 0.74), mist_boost * 0.65)
+	storm_horizon = storm_horizon.lerp(Color(0.80, 0.84, 0.89), snow_fog_boost * 0.75)
 	var horizon := Color(float(clear_col[0]), float(clear_col[1]), float(clear_col[2])).lerp(
-		storm_horizon, maxf(overcast, fog_weight * 0.85))
+		storm_horizon, maxf(overcast, maxf(fog_weight * 0.85, snow_fog_boost * 0.90)))
 	horizon = horizon.lerp(Color(0.58, 0.42, 0.36), twilight * daylight * (1.0 - overcast) * 0.55)
 	horizon *= lerpf(0.10, 1.0, daylight)
 	_set_uniform("horizon_color", horizon)
@@ -185,10 +188,20 @@ func update_visuals(delta: float) -> void:
 	environment.ambient_light_color = clear_amb.lerp(Color(0.71, 0.75, 0.80), overcast)
 	environment.ambient_light_energy = lerpf(0.06, lerpf(float(visual.get("ambient_energy_clear", 0.70)),
 		float(visual.get("ambient_energy_overcast", 0.86)), overcast), daylight)
-	var fog_end := lerpf(float(visual.get("fog_clear_end_m", 420.0)), float(visual.get("fog_storm_end_m", 165.0)), fog_weight)
-	var fog_begin := fog_end * lerpf(float(visual.get("fog_start_fraction", 0.22)), 0.16, mist_boost)
+	var precip_fog_weight := smoothstep(0.4, 12.0, precip)
+	var effective_fog_weight := maxf(fog_weight, precip_fog_weight * 0.85)
+	var fog_clear_end := float(visual.get("fog_clear_end_m", 260.0))
+	var fog_storm_end := float(visual.get("fog_storm_end_m", 85.0))
+	var fog_mist_end := float(visual.get("fog_mist_end_m", 58.0))
+	var fog_snow_end := float(visual.get("fog_snow_end_m", 58.0))
+	var fog_end := lerpf(fog_clear_end, fog_storm_end, effective_fog_weight)
+	fog_end = lerpf(fog_end, minf(fog_end, fog_mist_end), mist_close)
+	fog_end = lerpf(fog_end, minf(fog_end, fog_snow_end), snow_fog_boost * 0.90)
+	var close_boost := maxf(mist_close, snow_fog_boost)
+	var fog_start_frac := lerpf(float(visual.get("fog_start_fraction", 0.25)), 0.15, maxf(effective_fog_weight * 0.45, close_boost))
+	var fog_begin := fog_end * fog_start_frac
 	var fog_sky := lerpf(float(visual.get("fog_sky_affect_clear", 0.08)),
-		float(visual.get("fog_sky_affect_storm", 0.44)), maxf(fog_weight, overcast * 0.35))
+		float(visual.get("fog_sky_affect_storm", 0.44)), maxf(effective_fog_weight, maxf(overcast * 0.35, snow_fog_boost)))
 	environment.fog_light_color = horizon
 	environment.fog_depth_end = fog_end
 	environment.fog_depth_begin = fog_begin
@@ -198,7 +211,7 @@ func update_visuals(delta: float) -> void:
 		psx_effect.set("fog_begin", fog_begin)
 		psx_effect.set("fog_end", fog_end)
 		psx_effect.set("fog_sky_affect", fog_sky)
-		psx_effect.set("fog_max", lerpf(0.85, 1.0, maxf(fog_weight, overcast * 0.5)))
+		psx_effect.set("fog_max", lerpf(0.85, 1.0, maxf(effective_fog_weight, maxf(overcast * 0.5, snow_fog_boost))))
 	if environment.adjustment_enabled:
 		var sat_clear := float(visual.get("saturation_clear", 1.08))
 		var sat_storm := float(visual.get("saturation_storm", 0.92))

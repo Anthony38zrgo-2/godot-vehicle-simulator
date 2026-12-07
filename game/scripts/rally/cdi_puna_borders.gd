@@ -3,8 +3,7 @@ extends Node3D
 const HEIGHT_M := 2.0
 const TILE_M := 6.0
 const FOREGROUND_OFFSET_M := 0.60
-const CLIFF_PROBE_STEP_M := 3.0
-const MIN_CLIFF_RUN_M := 5.0
+const SLOPE_PROBE_STEP_M := 3.0
 const MAX_SEGMENT_M := 2.0
 const TEXTURE_DIR := "res://assets/rally/cdi_stage1/puna_seca/"
 enum Style { START, MIDDLE, END, LOW, MIXED, HIGH }
@@ -61,7 +60,7 @@ func build(collision: RallyTrackCollisionBuilder, grass: Node3D, stream: RallyVi
 			_connect(neighbors, keys[1], keys[0])
 
 	var sectors := {}
-	var cliff_length := 0.0
+	var visible_length := 0.0
 	var keys := neighbors.keys()
 	# Start at open ends, then consume any closed loops.
 	for endpoints_only in [true, false]:
@@ -81,10 +80,10 @@ func build(collision: RallyTrackCollisionBuilder, grass: Node3D, stream: RallyVi
 						break
 				var closed: bool = current == key
 				var inside := _route_side(run, route)
-				for cliff in _cliff_runs(run, closed, inside, collision.collision_layer):
-					var rim: Array[Vector3] = cliff.points
-					var loop: bool = cliff.closed
-					cliff_length += cliff.length
+				for section in _open_side_runs(run, closed, inside, collision.collision_layer):
+					var rim: Array[Vector3] = section.points
+					var loop: bool = section.closed
+					visible_length += section.length
 					_add_run(rim, loop, HEIGHT_M, sectors, grass, stream, collision.collision_layer)
 					var front := _foreground_run(rim, loop, inside)
 					_add_run(front, loop, HEIGHT_M * 0.5, sectors, grass, stream, collision.collision_layer)
@@ -98,7 +97,7 @@ func build(collision: RallyTrackCollisionBuilder, grass: Node3D, stream: RallyVi
 			stream.register_content(path, _spawn.bind(bucket))
 		else:
 			_spawn(self, bucket)
-	print("CDI_PUNA_BORDERS_READY panels=", panels, " sectors=", sectors.size(), " cliff_m=", roundi(cliff_length))
+	print("CDI_PUNA_BORDERS_READY panels=", panels, " sectors=", sectors.size(), " visible_m=", roundi(visible_length))
 
 
 func _connect(neighbors: Dictionary, a: Vector2i, b: Vector2i) -> void:
@@ -127,7 +126,7 @@ func _route_side(run: Array[Vector3], route: Array[Vector3]) -> float:
 	return 1.0 if votes >= 0 else -1.0
 
 
-func _cliff_runs(run: Array[Vector3], closed: bool, inside: float, mask: int) -> Array[Dictionary]:
+func _open_side_runs(run: Array[Vector3], closed: bool, inside: float, mask: int) -> Array[Dictionary]:
 	var sections: Array[Dictionary] = []
 	var points: Array[Vector3] = []
 	var length := 0.0
@@ -135,12 +134,12 @@ func _cliff_runs(run: Array[Vector3], closed: bool, inside: float, mask: int) ->
 		var a := run[i - 1]
 		var b := run[i]
 		var horizontal := Vector2(b.x - a.x, b.z - a.z).length()
-		var count := maxi(1, ceili(horizontal / CLIFF_PROBE_STEP_M))
+		var count := maxi(1, ceili(horizontal / SLOPE_PROBE_STEP_M))
 		var inward := Vector3.UP.cross(b - a).normalized() * inside
 		for j in count:
 			var p := a.lerp(b, float(j) / count)
 			var q := a.lerp(b, float(j + 1) / count)
-			if _faces_cliff((p + q) * 0.5, inward, mask):
+			if not _faces_uphill_bank((p + q) * 0.5, inward, mask):
 				if points.is_empty():
 					points.append(p)
 				points.append(q)
@@ -159,26 +158,21 @@ func _cliff_runs(run: Array[Vector3], closed: bool, inside: float, mask: int) ->
 			sections[0].length += length
 		else:
 			sections.append({"points": points, "length": length, "closed": false})
-	return sections.filter(func(section: Dictionary) -> bool: return section.length >= MIN_CLIFF_RUN_M)
+	return sections
 
 
-func _faces_cliff(p: Vector3, inward: Vector3, mask: int) -> bool:
-	# Confirm a descending profile away from the road and reject rims reached
-	# by climbing the nearby slope. A missing terrain hit cannot confirm a drop.
+func _faces_uphill_bank(p: Vector3, inward: Vector3, mask: int) -> bool:
+	# Also identify a wall already on a bank or crest by checking the approach
+	# from the playable side. Level ground and descending slopes remain eligible.
 	var inside_near := _terrain_height(p + inward * 3.0, mask)
-	if inside_near < p.y - 1.1:
-		return false
+	if is_finite(inside_near) and p.y - inside_near > 1.1:
+		return true
 	var inside_far := _terrain_height(p + inward * 8.0, mask)
-	if inside_far < p.y - 2.0:
-		return false
-	var near := _terrain_height(p - inward * 2.0, mask)
-	if near > p.y - 0.25 or not is_finite(near):
-		return false
-	var mid := _terrain_height(p - inward * 6.0, mask)
-	if mid > p.y - 1.4 or not is_finite(mid):
-		return false
-	var far := _terrain_height(p - inward * 14.0, mask)
-	return is_finite(far) and p.y - far >= 4.5 and mid - far >= 1.8
+	if is_finite(inside_far) and p.y - inside_far > 2.0:
+		return true
+	var near := _terrain_height(p - inward * 3.0, mask)
+	var far := _terrain_height(p - inward * 8.0, mask)
+	return near - p.y > 0.9 or far - p.y > 1.8
 
 
 func _terrain_height(p: Vector3, mask: int) -> float:

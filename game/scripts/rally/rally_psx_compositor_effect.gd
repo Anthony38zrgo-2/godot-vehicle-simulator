@@ -25,8 +25,8 @@ void main() {
 """
 
 @export var fog_color: Color = Color(0.68, 0.76, 0.86)
-@export var fog_begin: float = 90.0
-@export var fog_end: float = 420.0
+@export var fog_begin: float = 65.0
+@export var fog_end: float = 260.0
 @export_range(0.0, 1.0) var fog_max: float = 0.88
 @export_range(0.0, 1.0) var fog_sky_affect: float = 0.08
 @export_range(0.0, 64.0) var fog_bands: float = 32.0
