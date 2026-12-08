@@ -42,8 +42,8 @@
   },
   "chassis": {
     "path": "fiat_131_abarth_chassis.glb",
-    "sha256": "5f226fe5928e5cc8b2fc8218cbb29907f2fe646ae37a4e475b313c41207318b9",
-    "size_bytes": 217632,
+    "sha256": "7732de6fda25c02697db54ee9458f444dfe9b4520c47940be8da0ddc4edcf3b5",
+    "size_bytes": 439348,
     "exported_nodes": [
       "Fiat_131_Abarth_Gr4_Carroceria"
     ],
