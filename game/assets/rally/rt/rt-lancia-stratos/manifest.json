@@ -54,8 +54,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "79644362c904841bb6ba692ea56af163a69079a3af9bc77345a64c1c363eb6d6",
-    "size_bytes": 187988,
+    "sha256": "3e651737eadafac841d5d9b0295b550fd39343004b8dc7ab180f63dec349ad6a",
+    "size_bytes": 318136,
     "exported_nodes": [
       "Stratos_Exterior"
     ],
