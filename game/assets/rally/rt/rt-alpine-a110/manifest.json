@@ -46,8 +46,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "fe95e977561f5cc92403e2b089206aa0d43cbf3bf7aa439d3241013c171a4520",
-    "size_bytes": 256320,
+    "sha256": "8404f7d08d660998d6c28d10348e6bedeae2a7ced1f5ee84b15b73bd42cd5c72",
+    "size_bytes": 716848,
     "exported_nodes": [
       "Alpine_A110_1600_Carroceria"
     ],
@@ -56,23 +56,23 @@
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "a40d6dca47662b7c417d81522661fa2abb93be5733d3b5fe0eb6093112b3a7ab",
-      "size_bytes": 45884
+      "sha256": "6ff7bd03a32a844c9ad8d5a6b05522c452420dd8b1be296c99be5e7464af6750",
+      "size_bytes": 82836
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "265cd41e32e6086a1c333a758eb6c0cf208d730dabf3200355b39ae2b96eb4c7",
-      "size_bytes": 45888
+      "sha256": "7c0033e450f7d0c7b23fba29b943e191f08bd8d971cffd4c9701de5b6be1304d",
+      "size_bytes": 82840
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "c133169b25f7ec1e9f62c329c4fa4727486f657f702d6709210756b2e2993daa",
-      "size_bytes": 45884
+      "sha256": "6387770cfaa0495afeaec2c0c30777311334d667e298de32c4c07c630d44bfcb",
+      "size_bytes": 82836
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "a2cbeafdc9af612f96f406b4f6623d5239e0fd2eb9ae7af4132dfb166063ffe3",
-      "size_bytes": 45884
+      "sha256": "42292cbb0b228a47b102619c59caacdd9a38d0f987340fcbead94cfa2ebed01b",
+      "size_bytes": 82836
     }
   },
   "wheel_pivots": {
