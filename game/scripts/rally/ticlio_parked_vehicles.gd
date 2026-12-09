@@ -2,6 +2,8 @@ extends Node3D
 ## Places only vehicles whose entire footprint is supported outside the road.
 
 const ROOT := "res://assets/rally/cdi_stage4/parked/"
+const ObjectMaterial := preload("res://scripts/rally/rally_object_psx_material.gd")
+const RoadSigns := preload("res://scripts/rally/ticlio_road_signs.gd")
 const MODELS := [
 	["van", 4.3, 1.61, 1.78],
 	["truck", 6.6, 2.73, 2.37],
@@ -16,6 +18,8 @@ var _mask: int
 var _stream: RallyVisualSectorStream
 var _occupied: Array[Vector3] = []
 var _add_road_sign: Callable
+var _materials: Dictionary = {}
+var _cargo_body_material: StandardMaterial3D
 
 
 func build(course: RallyStageProgress, route_doc: Dictionary, mask: int,
@@ -55,7 +59,7 @@ func build(course: RallyStageProgress, route_doc: Dictionary, mask: int,
 		uphill += _park(finish - 1400.0, finish - 185.0, 5 - uphill, uphill)
 	for site in _spaces:
 		var p: Vector3 = site.point
-		_stream.register_content(_stream.sector_for_point(p), _spawn.bind(site.model, p, site.forward, site.up))
+		_stream.register_content(_stream.sector_for_point(p), _spawn.bind(site.model, p, site.forward, site.up, true))
 	set_meta("arrival_count", arrival)
 	set_meta("uphill_count", uphill)
 	print("TICLIO_PARKED arrival=", arrival, " uphill=", uphill, " after_finish=", after_finish)
@@ -124,7 +128,12 @@ func _spawn_monument(parent: Node3D, asset: String, point: Vector3, forward: Vec
 	monument.collision_mask = 0
 	parent.add_child(monument)
 	monument.global_transform = Transform3D(Basis.looking_at(-forward, Vector3.UP, true), point)
-	monument.add_child(packed.instantiate())
+	var visual := packed.instantiate()
+	if asset == "cartel_verde_ticlio":
+		RoadSigns.prepare_ticlio_panel(visual, _materials)
+	else:
+		ObjectMaterial.apply_tree(visual, _materials, true)
+	monument.add_child(visual)
 	for side in [-1.0, 1.0]:
 		var shape := BoxShape3D.new()
 		shape.size = post_size
@@ -203,7 +212,20 @@ func _spawn_building(parent: Node3D, asset: String, point: Vector3, facing: Vect
 	building.collision_mask = 0
 	parent.add_child(building)
 	building.global_transform = Transform3D(Basis.looking_at(facing, Vector3.UP, true), point)
-	building.add_child(packed.instantiate())
+	var visual := packed.instantiate()
+	var facade := visual.find_child("Muro de fachada", true, false) as Node3D
+	if facade != null:
+		# The front wall shares a plane with the backs of the frames and door.
+		facade.position.z -= 0.02
+	ObjectMaterial.apply_tree(visual, _materials, true)
+	if asset in ["cobertizo", "galpon"]:
+		# These painted sheds import as fully metallic and lose their diffuse texture.
+		for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var material := mesh.get_active_material(surface) as ShaderMaterial
+				if material != null:
+					material.set_shader_parameter("metallic_value", 0.0)
+	building.add_child(visual)
 	var support := MeshInstance3D.new()
 	var block := BoxMesh.new()
 	block.size = Vector3(size.x * 0.86, maxf(foundation + 0.10, 0.15), size.z * 0.76)
@@ -335,7 +357,8 @@ func _ray(p: Vector3) -> Dictionary:
 	return hit
 
 
-func _spawn(parent: Node3D, model: Array, p: Vector3, forward: Vector3, up: Vector3) -> void:
+func _spawn(parent: Node3D, model: Array, p: Vector3, forward: Vector3, up: Vector3,
+		stable_projection: bool = false) -> void:
 	var packed := load(ROOT + str(model[0]) + ".glb") as PackedScene
 	var body := StaticBody3D.new()
 	body.name = "Parked_" + str(model[0])
@@ -343,7 +366,20 @@ func _spawn(parent: Node3D, model: Array, p: Vector3, forward: Vector3, up: Vect
 	body.collision_mask = 0
 	parent.add_child(body)
 	body.global_transform = Transform3D(Basis.looking_at(forward, up), p + Vector3.UP * 0.04)
-	body.add_child(packed.instantiate())
+	var visual := packed.instantiate()
+	if stable_projection and model[0] == "cargo":
+		# This GLB marks its fully opaque body atlas as alpha blended.
+		for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				var material := mesh.get_active_material(surface) as StandardMaterial3D
+				if material != null and material.resource_name == "lambert3":
+					if _cargo_body_material == null:
+						_cargo_body_material = material.duplicate() as StandardMaterial3D
+						_cargo_body_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+					mesh.set_surface_override_material(surface, _cargo_body_material)
+	if stable_projection:
+		ObjectMaterial.apply_tree(visual, _materials, true)
+	body.add_child(visual)
 	var box := BoxShape3D.new()
 	box.size = Vector3(float(model[2]), float(model[3]), float(model[1]))
 	var collision := CollisionShape3D.new()

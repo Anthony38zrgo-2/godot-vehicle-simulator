@@ -3,6 +3,7 @@ extends Node3D
 ## Uses the exact same MTC Peru sign set authored for SS04 (Abra Ticlio).
 
 const FACES := "res://assets/rally/CDI/senaletica/caras_mtc/"
+const ObjectMaterial := preload("res://scripts/rally/rally_object_psx_material.gd")
 
 # Default SS04 constants preserved for backwards compatibility
 const WARNINGS := [
@@ -122,6 +123,7 @@ const REAR_MATERIAL := preload("res://shaders/props/road_sign_rear.gdshader")
 var _boards := {}
 var _rear_boards := {}
 var _placed_signs: Array[Dictionary] = []
+var _panel_materials: Dictionary = {}
 
 
 func build(course: RallyStageProgress, mask: int, stream: RallyVisualSectorStream,
@@ -316,11 +318,21 @@ func _spawn_model(parent: Node3D, pose: Transform3D, sign: Dictionary) -> Node3D
 	var packed: PackedScene = sign.get("model")
 	var assembly: Node3D = packed.instantiate() if packed != null else Node3D.new()
 	assembly.name = "MTC_" + str(sign.face)
+	if packed != null:
+		prepare_ticlio_panel(assembly, _panel_materials)
 	parent.add_child(assembly)
 	assembly.global_transform = pose
 	if packed == null:
 		_add_sign_meshes(assembly, sign.face)
 	return assembly
+
+
+static func prepare_ticlio_panel(visual: Node3D, materials: Dictionary) -> void:
+	var face := visual.find_child("Cara turística", true, false) as Node3D
+	if face != null:
+		# Give the printed face enough depth separation from the aluminum plate.
+		face.position.z += 0.025
+	ObjectMaterial.apply_tree(visual, materials, true)
 
 
 func _add_sign_meshes(assembly: Node3D, face: String) -> void:

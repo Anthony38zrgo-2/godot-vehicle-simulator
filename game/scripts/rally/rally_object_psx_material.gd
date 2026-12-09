@@ -70,22 +70,29 @@ static func from_standard(source: Material, shader_override: Shader = null) -> M
 	return material
 
 
-static func apply_tree(node: Node, materials: Dictionary) -> void:
+static func apply_tree(node: Node, materials: Dictionary, stable_projection: bool = false) -> void:
 	if node is MeshInstance3D and node.mesh != null:
 		if node.material_override != null:
-			node.material_override = cached(node.material_override, materials)
+			node.material_override = cached(node.material_override, materials, stable_projection)
 		else:
 			for i in node.mesh.get_surface_count():
 				var source: Material = node.get_active_material(i)
 				if source != null:
-					var material := cached(source, materials)
+					var material := cached(source, materials, stable_projection)
 					if material != source:
 						node.set_surface_override_material(i, material)
 	for child in node.get_children():
-		apply_tree(child, materials)
+		apply_tree(child, materials, stable_projection)
 
 
-static func cached(source: Material, materials: Dictionary) -> Material:
-	if not materials.has(source):
-		materials[source] = from_standard(source)
-	return materials[source]
+static func cached(source: Material, materials: Dictionary, stable_projection: bool = false) -> Material:
+	if not source is StandardMaterial3D:
+		return source
+	var key: Array = [source, stable_projection]
+	if not materials.has(key):
+		var material := from_standard(source)
+		if stable_projection and material is ShaderMaterial:
+			material.set_shader_parameter("psx_snap_strength", 0.0)
+			material.set_shader_parameter("psx_affine_strength", 0.0)
+		materials[key] = material
+	return materials[key]
