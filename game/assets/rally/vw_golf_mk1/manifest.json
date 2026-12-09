@@ -43,8 +43,8 @@
   },
   "chassis": {
     "path": "vw_golf_mk1_chassis.glb",
-    "sha256": "9af101cfeec241c6db16bbb6b5ab3c5a6ff94f7418bda98477aa23433793fe1d",
-    "size_bytes": 1174332,
+    "sha256": "c6367b6bd7cf345e84f885473b238565357610d61d18c0a71875e056ff63bf35",
+    "size_bytes": 1213156,
     "exported_nodes": [
       "VWGolfMk1Exterior"
     ],
