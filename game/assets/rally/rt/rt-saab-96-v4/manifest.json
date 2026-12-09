@@ -46,8 +46,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "3d9601453554531e3117bf3caf89b700f737d290b9f5a25986b8b5f108ab04c5",
-    "size_bytes": 492288,
+    "sha256": "d6a21f9985bba365d1dd06d6c07e65d4e93c8655a49d03ab053451fc02797800",
+    "size_bytes": 366688,
     "exported_nodes": [
       "Saab96_Exterior"
     ]
