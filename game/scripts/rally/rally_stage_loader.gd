@@ -99,6 +99,8 @@ func resolve(track_id: String) -> Dictionary:
 	if not is_valid_track_id(map_id):
 		error = "map_id inválido: " + map_id
 		return {}
+	var track_pacenotes := str(stage_config.get("pacenotes_path", pacenotes_path(track_id)))
+	var resolved_pacenotes := track_pacenotes if FileAccess.file_exists(track_pacenotes) else pacenotes_path(map_id)
 	var paths := {
 		"manifest": manifest_path(map_id),
 		"visual": visual_path(map_id),
@@ -106,7 +108,7 @@ func resolve(track_id: String) -> Dictionary:
 		"route": str(stage_config.get("route_path", route_path(map_id))),
 		"stage_config": config_path,
 		"timing_gates": str(stage_config.get("timing_gates_path", timing_gates_path(map_id))),
-		"pacenotes": pacenotes_path(map_id),
+		"pacenotes": resolved_pacenotes,
 	}
 	var missing: Array = []
 	for key in paths:

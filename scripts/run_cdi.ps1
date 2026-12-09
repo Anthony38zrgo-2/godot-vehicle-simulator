@@ -1,9 +1,12 @@
 [CmdletBinding()]
 param(
     [string]$GodotPath,
+    [string]$PythonPath,
     [switch]$Import,
     [switch]$Headless,
-    [ValidateRange(0, 100000)][int]$QuitAfterFrames = 0
+    [ValidateRange(0, 100000)][int]$QuitAfterFrames = 0,
+    [switch]$RebuildPacenotes,
+    [switch]$SkipPacenotes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -87,6 +90,8 @@ $assetPaths += @(Get-ChildItem -LiteralPath (Join-Path $gameRoot 'assets/rally/g
     ForEach-Object { $_.FullName })
 $assetPaths += @(Get-ChildItem -LiteralPath (Join-Path $gameRoot 'assets/rally/liveries') -Filter '*.png' -File |
     ForEach-Object { $_.FullName })
+$assetPaths += @(Get-ChildItem -LiteralPath (Join-Path $gameRoot 'assets/rally/visual_pacenotes/cmr2') -Filter '*.svg' -File |
+    ForEach-Object { $_.FullName })
 foreach ($assetPath in $assetPaths) {
     $asset = Get-Item -LiteralPath $assetPath -ErrorAction SilentlyContinue
     if (-not $asset) { throw "Falta la malla $assetPath. Consulta PLAN_SS01.md para regenerarla." }
@@ -111,6 +116,69 @@ foreach ($assetPath in $assetPaths) {
         }
     }
 }
+if (-not $SkipPacenotes) {
+    $pacenoteGenerator = Join-Path $repositoryRoot 'tools/rally/generate_cdi_pacenotes.py'
+    $pacenoteDir = Join-Path $gameRoot 'data/rally/pacenotes'
+    $pacenoteSources = @(
+        $pacenoteGenerator,
+        (Join-Path $gameRoot 'scripts/rally/cdi_stage_guardrails.gd')
+    )
+    foreach ($track in @('cdi_stage1', 'cdi_stage2', 'cdi_stage3', 'cdi_stage4')) {
+        $pacenoteSources += (Join-Path $gameRoot "data/rally/${track}_route.json")
+        $pacenoteSources += (Join-Path $gameRoot "assets/rally/$track/manifest.json")
+        $pacenoteSources += (Join-Path $gameRoot "assets/rally/$track/${track}_collision.glb")
+    }
+    $newestSourceUtc = ($pacenoteSources |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+        ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc } |
+        Measure-Object -Maximum).Maximum
+
+    $needsPacenoteCheck = [bool]$RebuildPacenotes
+    $needsPacenoteBuild = [bool]$RebuildPacenotes
+    if (-not $needsPacenoteBuild) {
+        for ($i = 1; $i -le 8; $i++) {
+            $pacePath = Join-Path $pacenoteDir "cdi_stage$i.json"
+            if (-not (Test-Path -LiteralPath $pacePath -PathType Leaf)) {
+                $needsPacenoteBuild = $true
+                break
+            }
+            $paceItem = Get-Item -LiteralPath $pacePath
+            if ($paceItem.Length -lt 256) {
+                $needsPacenoteBuild = $true
+                break
+            }
+            if ($newestSourceUtc -and $paceItem.LastWriteTimeUtc -lt $newestSourceUtc) {
+                $needsPacenoteCheck = $true
+            }
+        }
+    }
+
+    if ($needsPacenoteBuild -or $needsPacenoteCheck) {
+        if (-not $PythonPath) { $PythonPath = $env:PYTHON_BIN }
+        if (-not $PythonPath) {
+            $pyCmd = Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($pyCmd) { $PythonPath = $pyCmd.Source }
+        }
+        if (-not $PythonPath -or -not (Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
+            throw 'No se encontro Python para generar pacenotes CDI. Indica -PythonPath, configura PYTHON_BIN o usa -SkipPacenotes.'
+        }
+        $python = (Resolve-Path -LiteralPath $PythonPath).Path
+        if (-not $needsPacenoteBuild -and $needsPacenoteCheck) {
+            & $python $pacenoteGenerator --check
+            if ($LASTEXITCODE -eq 2) {
+                $needsPacenoteBuild = $true
+            } elseif ($LASTEXITCODE -ne 0) {
+                exit $LASTEXITCODE
+            }
+        }
+        if ($needsPacenoteBuild) {
+            Write-Host 'Generando pacenotes CMR2 para Caminos del Inca (SS01-SS08)...'
+            & $python $pacenoteGenerator --all
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+    }
+}
+
 if ($Import) {
     Write-Host 'Importando recursos de Godot antes de abrir CDI...'
     & $godot --headless --path $gameRoot --import

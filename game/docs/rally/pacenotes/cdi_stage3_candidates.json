@@ -1,0 +1,870 @@
+{
+  "stage": "cdi_stage3",
+  "map_id": "cdi_stage3",
+  "reverse_route": false,
+  "generator": "generate_cdi_pacenotes.py",
+  "version": 1,
+  "events": [
+    {
+      "id": "EVT_001",
+      "type": "curve",
+      "s_start": 0.0,
+      "s_apex": 18.0,
+      "s_end": 36.0,
+      "direction": "right",
+      "angle_deg": 80.0,
+      "radius_geom": 24.11,
+      "grade_p85_down_pct": 0.7,
+      "severity_geometric": 6,
+      "severity_effective": 6,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        0
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_002",
+      "type": "curve",
+      "s_start": 46.0,
+      "s_apex": 72.0,
+      "s_end": 90.0,
+      "direction": "left",
+      "angle_deg": 33.29,
+      "radius_geom": 70.58,
+      "grade_p85_down_pct": 0.03,
+      "severity_geometric": 4,
+      "severity_effective": 4,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        1
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_003",
+      "type": "curve",
+      "s_start": 98.0,
+      "s_apex": 130.0,
+      "s_end": 182.0,
+      "direction": "right",
+      "angle_deg": 64.99,
+      "radius_geom": 66.48,
+      "grade_p85_down_pct": 1.17,
+      "severity_geometric": 4,
+      "severity_effective": 4,
+      "modifiers": [
+        "opens",
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        2
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_004",
+      "type": "curve",
+      "s_start": 272.0,
+      "s_apex": 314.0,
+      "s_end": 340.0,
+      "direction": "left",
+      "angle_deg": 30.46,
+      "radius_geom": 110.76,
+      "grade_p85_down_pct": -1.24,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [
+        "tightens"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        3
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_005",
+      "type": "curve",
+      "s_start": 444.0,
+      "s_apex": 456.0,
+      "s_end": 470.0,
+      "direction": "left",
+      "angle_deg": 10.61,
+      "radius_geom": 133.61,
+      "grade_p85_down_pct": -1.13,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        4
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_006",
+      "type": "curve",
+      "s_start": 564.0,
+      "s_apex": 610.0,
+      "s_end": 676.0,
+      "direction": "right",
+      "angle_deg": 32.6,
+      "radius_geom": 166.4,
+      "grade_p85_down_pct": 0.14,
+      "severity_geometric": 1,
+      "severity_effective": 1,
+      "modifiers": [
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        5
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_007",
+      "type": "curve",
+      "s_start": 694.0,
+      "s_apex": 716.0,
+      "s_end": 736.0,
+      "direction": "left",
+      "angle_deg": 18.73,
+      "radius_geom": 125.49,
+      "grade_p85_down_pct": 1.44,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        6
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_008",
+      "type": "curve",
+      "s_start": 860.0,
+      "s_apex": 874.0,
+      "s_end": 886.0,
+      "direction": "left",
+      "angle_deg": 14.44,
+      "radius_geom": 101.05,
+      "grade_p85_down_pct": -0.48,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        7
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_009",
+      "type": "curve",
+      "s_start": 902.0,
+      "s_apex": 976.0,
+      "s_end": 998.0,
+      "direction": "right",
+      "angle_deg": 46.97,
+      "radius_geom": 96.57,
+      "grade_p85_down_pct": -0.55,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        8
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_010",
+      "type": "curve",
+      "s_start": 1010.0,
+      "s_apex": 1070.0,
+      "s_end": 1088.0,
+      "direction": "left",
+      "angle_deg": 49.34,
+      "radius_geom": 76.47,
+      "grade_p85_down_pct": 0.72,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        9
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_011",
+      "type": "curve",
+      "s_start": 1216.0,
+      "s_apex": 1230.0,
+      "s_end": 1262.0,
+      "direction": "right",
+      "angle_deg": 21.23,
+      "radius_geom": 112.03,
+      "grade_p85_down_pct": -1.12,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        10
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_012",
+      "type": "curve",
+      "s_start": 1472.0,
+      "s_apex": 1504.0,
+      "s_end": 1564.0,
+      "direction": "right",
+      "angle_deg": 56.03,
+      "radius_geom": 80.29,
+      "grade_p85_down_pct": -2.26,
+      "severity_geometric": 3,
+      "severity_effective": 4,
+      "modifiers": [
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        11
+      ],
+      "review_reasons": [
+        "decel_demand 14.8>=12.5"
+      ]
+    },
+    {
+      "id": "EVT_013",
+      "type": "curve",
+      "s_start": 1570.0,
+      "s_apex": 1586.0,
+      "s_end": 1608.0,
+      "direction": "left",
+      "angle_deg": 48.87,
+      "radius_geom": 42.61,
+      "grade_p85_down_pct": -2.58,
+      "severity_geometric": 5,
+      "severity_effective": 5,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        12
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_014",
+      "type": "curve",
+      "s_start": 1646.0,
+      "s_apex": 1664.0,
+      "s_end": 1678.0,
+      "direction": "right",
+      "angle_deg": 42.56,
+      "radius_geom": 41.6,
+      "grade_p85_down_pct": 5.6,
+      "severity_geometric": 5,
+      "severity_effective": 5,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        13
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_015",
+      "type": "curve",
+      "s_start": 1686.0,
+      "s_apex": 1708.0,
+      "s_end": 1740.0,
+      "direction": "left",
+      "angle_deg": 60.09,
+      "radius_geom": 48.23,
+      "grade_p85_down_pct": 5.49,
+      "severity_geometric": 5,
+      "severity_effective": 5,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        14
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_016",
+      "type": "curve",
+      "s_start": 1752.0,
+      "s_apex": 1774.0,
+      "s_end": 1792.0,
+      "direction": "right",
+      "angle_deg": 25.19,
+      "radius_geom": 83.76,
+      "grade_p85_down_pct": 5.28,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        15
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_017",
+      "type": "curve",
+      "s_start": 1864.0,
+      "s_apex": 1876.0,
+      "s_end": 1886.0,
+      "direction": "left",
+      "angle_deg": 156.65,
+      "radius_geom": 10.53,
+      "grade_p85_down_pct": -8.19,
+      "severity_geometric": 8,
+      "severity_effective": 8,
+      "modifiers": [],
+      "linked_hazard_ids": [
+        "SLP_001"
+      ],
+      "status": "emitted",
+      "emitted_call_ids": [
+        16
+      ],
+      "review_reasons": [
+        "decel_demand 18.8>=12.5",
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_018",
+      "type": "curve",
+      "s_start": 1890.0,
+      "s_apex": 1912.0,
+      "s_end": 2056.0,
+      "direction": "right",
+      "angle_deg": 148.22,
+      "radius_geom": 32.16,
+      "grade_p85_down_pct": 5.18,
+      "severity_geometric": 5,
+      "severity_effective": 5,
+      "modifiers": [
+        "tightens",
+        "verylong"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        17
+      ],
+      "review_reasons": [
+        "absorbe EVT_019"
+      ]
+    },
+    {
+      "id": "EVT_019",
+      "type": "curve",
+      "s_start": 2014.0,
+      "s_apex": 2044.0,
+      "s_end": 2056.0,
+      "direction": "right",
+      "angle_deg": 13.4,
+      "radius_geom": 158.89,
+      "grade_p85_down_pct": 5.47,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [
+        "tightens"
+      ],
+      "linked_hazard_ids": [],
+      "status": "grouped_into",
+      "emitted_call_ids": [],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_020",
+      "type": "curve",
+      "s_start": 2318.0,
+      "s_apex": 2330.0,
+      "s_end": 2348.0,
+      "direction": "left",
+      "angle_deg": 11.29,
+      "radius_geom": 147.26,
+      "grade_p85_down_pct": 10.14,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        18
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_021",
+      "type": "curve",
+      "s_start": 2624.0,
+      "s_apex": 2636.0,
+      "s_end": 2682.0,
+      "direction": "right",
+      "angle_deg": 15.98,
+      "radius_geom": 182.07,
+      "grade_p85_down_pct": 6.29,
+      "severity_geometric": 1,
+      "severity_effective": 1,
+      "modifiers": [
+        "opens"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        19
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_022",
+      "type": "curve",
+      "s_start": 2714.0,
+      "s_apex": 2740.0,
+      "s_end": 2764.0,
+      "direction": "left",
+      "angle_deg": 26.64,
+      "radius_geom": 95.86,
+      "grade_p85_down_pct": 4.42,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        20
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_023",
+      "type": "curve",
+      "s_start": 3030.0,
+      "s_apex": 3070.0,
+      "s_end": 3110.0,
+      "direction": "left",
+      "angle_deg": 57.51,
+      "radius_geom": 71.2,
+      "grade_p85_down_pct": 4.11,
+      "severity_geometric": 4,
+      "severity_effective": 5,
+      "modifiers": [
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        21
+      ],
+      "review_reasons": [
+        "decel_demand 18.8>=12.5"
+      ]
+    },
+    {
+      "id": "EVT_024",
+      "type": "curve",
+      "s_start": 3354.0,
+      "s_apex": 3390.0,
+      "s_end": 3430.0,
+      "direction": "left",
+      "angle_deg": 30.99,
+      "radius_geom": 125.21,
+      "grade_p85_down_pct": 5.4,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        22
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_025",
+      "type": "curve",
+      "s_start": 3722.0,
+      "s_apex": 3748.0,
+      "s_end": 3778.0,
+      "direction": "left",
+      "angle_deg": 22.33,
+      "radius_geom": 137.5,
+      "grade_p85_down_pct": 5.64,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        23
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_026",
+      "type": "curve",
+      "s_start": 4970.0,
+      "s_apex": 4988.0,
+      "s_end": 5042.0,
+      "direction": "right",
+      "angle_deg": 37.82,
+      "radius_geom": 101.88,
+      "grade_p85_down_pct": 3.13,
+      "severity_geometric": 3,
+      "severity_effective": 4,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        27
+      ],
+      "review_reasons": [
+        "decel_demand 14.4>=12.5"
+      ]
+    },
+    {
+      "id": "EVT_027",
+      "type": "curve",
+      "s_start": 5084.0,
+      "s_apex": 5126.0,
+      "s_end": 5174.0,
+      "direction": "left",
+      "angle_deg": 32.57,
+      "radius_geom": 136.23,
+      "grade_p85_down_pct": 5.74,
+      "severity_geometric": 2,
+      "severity_effective": 2,
+      "modifiers": [
+        "long"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        28
+      ],
+      "review_reasons": []
+    },
+    {
+      "id": "EVT_028",
+      "type": "curve",
+      "s_start": 5228.0,
+      "s_apex": 5248.0,
+      "s_end": 5296.0,
+      "direction": "right",
+      "angle_deg": 34.36,
+      "radius_geom": 95.68,
+      "grade_p85_down_pct": 4.16,
+      "severity_geometric": 3,
+      "severity_effective": 3,
+      "modifiers": [
+        "opens"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        29
+      ],
+      "review_reasons": [
+        "degraded_L1"
+      ]
+    },
+    {
+      "id": "EVT_029",
+      "type": "curve",
+      "s_start": 5554.0,
+      "s_apex": 5578.0,
+      "s_end": 5594.0,
+      "direction": "left",
+      "angle_deg": 11.91,
+      "radius_geom": 182.69,
+      "grade_p85_down_pct": 4.31,
+      "severity_geometric": 1,
+      "severity_effective": 2,
+      "modifiers": [],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "emitted_call_ids": [
+        30
+      ],
+      "review_reasons": [
+        "decel_demand 16.5>=12.5"
+      ]
+    },
+    {
+      "id": "VRT_001",
+      "type": "crest",
+      "s": 670.0,
+      "station": 335,
+      "gamma": 0.05,
+      "delta_grade_pct": 6.5,
+      "priority": 72,
+      "source": "manifest",
+      "manifest_note": "Cresta firme en recta rapida inicial",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.05 src=manifest"
+      ],
+      "linked_hazard_ids": [],
+      "status": "absorbed",
+      "linked_curve": "EVT_006",
+      "emitted_call_ids": [
+        5
+      ]
+    },
+    {
+      "id": "VRT_002",
+      "type": "crest",
+      "s": 718.0,
+      "station": 359,
+      "gamma": 0.615,
+      "delta_grade_pct": 7.03,
+      "priority": 72,
+      "source": "geometry",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.615 src=geometry"
+      ],
+      "linked_hazard_ids": [],
+      "status": "absorbed",
+      "linked_curve": "EVT_007",
+      "emitted_call_ids": [
+        6
+      ]
+    },
+    {
+      "id": "VRT_003",
+      "type": "jump",
+      "s": 2300.0,
+      "station": 1150,
+      "gamma": 0.0,
+      "delta_grade_pct": 8.5,
+      "priority": 88,
+      "source": "manifest",
+      "manifest_note": "Salto franco en recta de 758 m (350+ m libres en ida y reversa SS06)",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.0 src=manifest"
+      ],
+      "linked_hazard_ids": [],
+      "status": "absorbed",
+      "linked_curve": "EVT_020",
+      "emitted_call_ids": [
+        18
+      ]
+    },
+    {
+      "id": "VRT_004",
+      "type": "jump",
+      "s": 2348.0,
+      "station": 1174,
+      "gamma": 1.486,
+      "delta_grade_pct": 11.18,
+      "priority": 88,
+      "source": "geometry",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=1.486 src=geometry"
+      ],
+      "linked_hazard_ids": [],
+      "status": "absorbed",
+      "linked_curve": "EVT_020",
+      "emitted_call_ids": [
+        18
+      ]
+    },
+    {
+      "id": "VRT_005",
+      "type": "jump",
+      "s": 4090.0,
+      "station": 2045,
+      "gamma": 0.0,
+      "delta_grade_pct": 8.5,
+      "priority": 88,
+      "source": "manifest",
+      "manifest_note": "Salto franco en recta larga (800+ m libres en ida y reversa SS06)",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.0 src=manifest"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "kind": "hazard",
+      "deg_level": 0,
+      "distance": 9,
+      "gap_prev_m": 312.0,
+      "link": null,
+      "emitted_call_ids": [
+        24
+      ]
+    },
+    {
+      "id": "VRT_006",
+      "type": "jump",
+      "s": 4138.0,
+      "station": 2069,
+      "gamma": 1.751,
+      "delta_grade_pct": 12.26,
+      "priority": 88,
+      "source": "geometry",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=1.751 src=geometry",
+        "degraded_L1"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "kind": "hazard",
+      "deg_level": 1,
+      "distance": 4,
+      "gap_prev_m": 48.0,
+      "link": null,
+      "emitted_call_ids": [
+        25
+      ]
+    },
+    {
+      "id": "VRT_007",
+      "type": "crest",
+      "s": 4304.0,
+      "station": 2152,
+      "gamma": 0.463,
+      "delta_grade_pct": 4.57,
+      "priority": 72,
+      "source": "geometry",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.463 src=geometry"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "kind": "hazard",
+      "deg_level": 0,
+      "distance": 8,
+      "gap_prev_m": 166.0,
+      "link": null,
+      "emitted_call_ids": [
+        26
+      ]
+    },
+    {
+      "id": "VRT_008",
+      "type": "crest",
+      "s": 5654.0,
+      "station": 2827,
+      "gamma": 0.0,
+      "delta_grade_pct": 6.5,
+      "priority": 72,
+      "source": "manifest",
+      "manifest_note": "Cresta rapida en tramo final de asfalto",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.0 src=manifest"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "kind": "hazard",
+      "deg_level": 0,
+      "distance": 5,
+      "gap_prev_m": 60.0,
+      "link": null,
+      "emitted_call_ids": [
+        31
+      ]
+    },
+    {
+      "id": "VRT_009",
+      "type": "crest",
+      "s": 5702.0,
+      "station": 2851,
+      "gamma": 0.438,
+      "delta_grade_pct": 6.97,
+      "priority": 72,
+      "source": "geometry",
+      "modifiers": [],
+      "review_reasons": [
+        "gamma=0.438 src=geometry",
+        "degraded_L1"
+      ],
+      "linked_hazard_ids": [],
+      "status": "emitted",
+      "kind": "hazard",
+      "deg_level": 1,
+      "distance": 4,
+      "gap_prev_m": 48.0,
+      "link": null,
+      "emitted_call_ids": [
+        32
+      ]
+    },
+    {
+      "id": "SLP_001",
+      "type": "steep_serpentin",
+      "s": 1864.0,
+      "s_start": 1864.0,
+      "s_end": 2056.0,
+      "station": 932,
+      "slope_direction": "downhill",
+      "grade_pct": -18.1,
+      "caution_level": 2,
+      "serpentin_curve_ids": [
+        "EVT_017",
+        "EVT_018"
+      ],
+      "linked_curve": "EVT_017",
+      "priority": 90,
+      "status": "absorbed",
+      "review_reasons": [
+        "serpentin (2 curvas cerradas) con pendiente downhill -18.1% -> caution=2"
+      ],
+      "emitted_call_ids": [
+        16
+      ]
+    }
+  ]
+}

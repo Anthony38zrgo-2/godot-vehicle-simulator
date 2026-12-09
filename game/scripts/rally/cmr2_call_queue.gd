@@ -43,7 +43,10 @@ func queue_call(word: int, prev_word: int = 0) -> bool:
 	var secondary_id := prev_word
 
 	if secondary_id == 0:
-		if is_hazard_call:
+		if is_hazard_call and is_caution_call:
+			primary_id -= hazard * 0x20000 + caution * 0x200000
+			secondary_id = hazard * 0x20000 + caution * 0x200000
+		elif is_hazard_call:
 			primary_id -= hazard * 0x20000
 			secondary_id = hazard * 0x20000
 		elif is_caution_call:

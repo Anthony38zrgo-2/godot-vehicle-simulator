@@ -61,9 +61,10 @@ func configure(stage_data_path: String, reverse_points: Array = []) -> bool:
 	route_distances.clear()
 	var route_path := stage_data_path.replace("/pacenotes/", "/").trim_suffix(".json") + "_route.json"
 	if not reverse_points.is_empty():
-		# The source CDI stages currently have no recorded calls. Reversed
-		# practice still uses the correct route for position tracking.
-		data = {}
+		# Reverse stages keep their pacenote data when explicitly authored for
+		# the reversed direction; otherwise fall back to position tracking only.
+		if not bool(data.get("reverse_route", false)):
+			data = {}
 		route_points.assign(reverse_points)
 	elif FileAccess.file_exists(route_path):
 		var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(route_path))
