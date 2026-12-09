@@ -1,6 +1,7 @@
 extends Node3D
 ## Builds roadside metallic guardrails (same arm_1a/arm_1b/arm_1a_reverse visual &
-## collision style as SS03/SS04) along abyss-facing switchback zones of SS01 and SS02.
+## collision style as baked SS03/SS04 rails) along abyss-facing switchback zones of
+## SS01/SS02 and critical unprotected sections of SS04/SS05 (subida/bajada a Ticlio).
 
 const TEX_DIR := "res://assets/rally/CDI/asfalto_estepa/"
 const HEIGHT_SCALE := 0.70
@@ -24,13 +25,36 @@ const SERPENTIN_ZONES := {
 	],
 }
 
+# Explicit critical runs [start_pk_m, end_pk_m, side (-1 left / +1 right)] in forward
+# map_course coordinates (applies to both forward and reverse stages sharing the map).
+const EXPLICIT_RUNS := {
+	"cdi_stage4": [
+		# Transicion asfalto -> nieve (entrada al serpentin, barranco continuo 6.9-8.5m)
+		[2895.0, 3300.0, -1.0],
+		# Horquilla 1 izquierda en nieve (R=8.1m, exterior derecho 5.2-6.4m)
+		[3485.0, 3545.0, 1.0],
+		# Derecha en contraperalte (-2.5%) sobre nieve (exterior izquierdo 5.6-7.2m)
+		[3765.0, 3825.0, -1.0],
+		# Horquilla 2 derecha en nieve + salida (R=8.0m, exterior izquierdo 5.6-7.0m)
+		[3870.0, 3940.0, -1.0],
+		# Izquierda en contraperalte (-2.4%) sobre nieve (exterior derecho 4.9-6.2m)
+		[3990.0, 4075.0, 1.0],
+		# Horquilla 3 izquierda en nieve, curva mas cerrada de Ticlio (R=6.1m, ext. der.)
+		[4695.0, 4750.0, 1.0],
+		# Extension tras guardarrail bakeado (termina ~5256m) en salida de curva rapida
+		# en contraperalte (-2.8%) sobre el mayor barranco del tramo (11.6-15.6m)
+		[5258.0, 5325.0, 1.0],
+	],
+}
+
 var _materials := {}
 var _runs: Array[Dictionary] = []
 
 
 func build(stage_id: String, course: RallyStageProgress, mask: int, stream: RallyVisualSectorStream) -> void:
 	var zones: Array = SERPENTIN_ZONES.get(stage_id, [])
-	if zones.is_empty() or stream == null:
+	var explicit: Array = EXPLICIT_RUNS.get(stage_id, [])
+	if (zones.is_empty() and explicit.is_empty()) or stream == null:
 		return
 	_ensure_materials()
 	var space := get_world_3d().direct_space_state
@@ -119,6 +143,35 @@ func build(stage_id: String, course: RallyStageProgress, mask: int, stream: Rall
 					})
 					total_length += run_len
 				first = last + 1
+
+	for spec in explicit:
+		var z0 := clampf(float(spec[0]), 12.0, total - 12.0)
+		var z1 := clampf(float(spec[1]), 12.0, total - 12.0)
+		var side := float(spec[2])
+		var sname := "left" if side < 0.0 else "right"
+		var run_pts: Array[Vector3] = []
+		var run_pks: Array[float] = []
+		var pk := z0
+		while pk <= z1:
+			var sample := _probe_shoulder(pts, dists, pk, side, space, mask)
+			if bool(sample["has_ground"]):
+				run_pts.append(sample["pos"] as Vector3)
+				run_pks.append(float(sample["pk"]))
+			pk += SAMPLE_STEP_M
+		if run_pts.size() >= 2:
+			var run_len := run_pks[-1] - run_pks[0]
+			if run_len >= 10.0:
+				_smooth_heights(run_pts)
+				_emit_guardrail_run(run_pts, run_pks, side, mask, stream)
+				var mid_pt := run_pts[run_pts.size() / 2]
+				_runs.append({
+					"side": sname,
+					"start_m": run_pks[0],
+					"end_m": run_pks[-1],
+					"length_m": run_len,
+					"mid_point": mid_pt,
+				})
+				total_length += run_len
 
 	set_meta("runs", _runs)
 	set_meta("total_length_m", total_length)

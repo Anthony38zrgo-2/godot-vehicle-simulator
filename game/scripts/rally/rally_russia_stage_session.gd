@@ -415,7 +415,7 @@ func _build_stage_grass() -> void:
 				parking.add_viewing_group(1187.0, 1.0, 15.0, props)
 			occupied = props.occupied_points()
 		if sector_stream != null:
-			if map_id in ["cdi_stage1", "cdi_stage2"]:
+			if map_id in ["cdi_stage1", "cdi_stage2", "cdi_stage4"]:
 				var guardrails := preload("res://scripts/rally/cdi_stage_guardrails.gd").new()
 				guardrails.name = "CdiStageGuardrails"
 				add_child(guardrails)

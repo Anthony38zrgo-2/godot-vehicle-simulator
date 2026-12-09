@@ -73,6 +73,10 @@ var clutch_two_phase_enabled: bool = false
 var clutch_takeup_seconds: float = 0.0
 var clutch_friction_zone_seconds: float = 0.12
 var clutch_slip_time_gain: float = 0.0
+var clutch_slip_time_max_ratio: float = 2.8
+var clutch_upshift_friction_zone_scale: float = 0.75
+var clutch_downshift_friction_zone_scale: float = 1.30
+var upshift_throttle_cut_enabled: bool = true
 var clutch_mu_static_ratio: float = 1.0
 var clutch_static_slip_rad_s: float = 3.0
 var clutch_bite: float = 0.0
@@ -216,6 +220,8 @@ var downshift_target_rpm_fraction: float = 0.92
 var downshift_blip_response_seconds: float = 0.04
 var downshift_blip_tolerance_rpm: float = 25.0
 var revmatch_downshift: bool = false
+var shift_is_upshift: bool = false
+var upshift_throttle_cut_active: bool = false
 var autoblip_active: bool = false
 var autoblip_target_rpm: float = 0.0
 var autoblip_throttle: float = 0.0
@@ -482,6 +488,10 @@ func configure(domains: Dictionary) -> Dictionary:
 	clutch_takeup_seconds = float(values["clutch_takeup_seconds"])
 	clutch_friction_zone_seconds = float(values["clutch_friction_zone_seconds"])
 	clutch_slip_time_gain = float(values["clutch_slip_time_gain"])
+	clutch_slip_time_max_ratio = float(values["clutch_slip_time_max_ratio"])
+	clutch_upshift_friction_zone_scale = float(values["clutch_upshift_friction_zone_scale"])
+	clutch_downshift_friction_zone_scale = float(values["clutch_downshift_friction_zone_scale"])
+	upshift_throttle_cut_enabled = bool(values["upshift_throttle_cut_enabled"])
 	clutch_mu_static_ratio = float(values["clutch_mu_static_ratio"])
 	clutch_static_slip_rad_s = float(values["clutch_static_slip_rad_s"])
 	clutch_damper_enabled = bool(values["clutch_damper_enabled"])
@@ -803,6 +813,10 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 	var clutch_takeup_s := 0.0
 	var clutch_fz_s := float(values["clutch_reengage"])
 	var clutch_slip_gain := 0.0
+	var clutch_slip_max_ratio := 2.8
+	var clutch_upshift_fz_scale := 0.75
+	var clutch_downshift_fz_scale := 1.30
+	var upshift_cut_en := true
 	var clutch_mu_ratio := 1.0
 	var clutch_static_slip := 3.0
 	var damper_en := false
@@ -855,6 +869,25 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 		clutch_slip_gain = float(sg_check["value"])
 		if clutch_slip_gain < 0.0 or clutch_slip_gain > 3.0:
 			return {"ok": false, "error": "powertrain.clutch.slip_time_gain must be within [0.0, 3.0]."}
+		var smr_check := _pick_block_number(cdoc, "slip_time_max_ratio", "powertrain.clutch", 2.8)
+		if not bool(smr_check.get("ok", false)):
+			return smr_check
+		clutch_slip_max_ratio = float(smr_check["value"])
+		if clutch_slip_max_ratio < 0.5 or clutch_slip_max_ratio > 5.0:
+			return {"ok": false, "error": "powertrain.clutch.slip_time_max_ratio must be within [0.5, 5.0]."}
+		var ufzs_check := _pick_block_number(cdoc, "upshift_friction_zone_scale", "powertrain.clutch", 0.75)
+		if not bool(ufzs_check.get("ok", false)):
+			return ufzs_check
+		clutch_upshift_fz_scale = float(ufzs_check["value"])
+		if clutch_upshift_fz_scale < 0.25 or clutch_upshift_fz_scale > 3.0:
+			return {"ok": false, "error": "powertrain.clutch.upshift_friction_zone_scale must be within [0.25, 3.0]."}
+		var dfzs_check := _pick_block_number(cdoc, "downshift_friction_zone_scale", "powertrain.clutch", 1.30)
+		if not bool(dfzs_check.get("ok", false)):
+			return dfzs_check
+		clutch_downshift_fz_scale = float(dfzs_check["value"])
+		if clutch_downshift_fz_scale < 0.25 or clutch_downshift_fz_scale > 3.0:
+			return {"ok": false, "error": "powertrain.clutch.downshift_friction_zone_scale must be within [0.25, 3.0]."}
+		upshift_cut_en = bool(cdoc.get("upshift_throttle_cut_enabled", true))
 		clutch_two_phase_en = (
 			clutch_takeup_s > 0.0 or cdoc.has("friction_zone_seconds") or clutch_slip_gain > 0.0
 		)
@@ -932,6 +965,10 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 	values["clutch_takeup_seconds"] = clutch_takeup_s
 	values["clutch_friction_zone_seconds"] = clutch_fz_s
 	values["clutch_slip_time_gain"] = clutch_slip_gain
+	values["clutch_slip_time_max_ratio"] = clutch_slip_max_ratio
+	values["clutch_upshift_friction_zone_scale"] = clutch_upshift_fz_scale
+	values["clutch_downshift_friction_zone_scale"] = clutch_downshift_fz_scale
+	values["upshift_throttle_cut_enabled"] = upshift_cut_en
 	values["clutch_mu_static_ratio"] = clutch_mu_ratio
 	values["clutch_static_slip_rad_s"] = clutch_static_slip
 	values["clutch_damper_enabled"] = damper_en
@@ -1820,11 +1857,13 @@ func set_gear(target_gear: int) -> void:
 	if pending_gear == current_gear:
 		return
 	revmatch_downshift = current_gear > 0 and pending_gear > 0 and pending_gear < current_gear
+	shift_is_upshift = current_gear > 0 and pending_gear > current_gear
 	shift_phase = "opening"
 	shift_phase_seconds = 0.0
 	_shift_damage_delay_seconds = transmission_damage * MAX_TRANSMISSION_SHIFT_DELAY_SECONDS
+	var phase_scale := _active_closing_friction_zone_scale()
 	var closing_seconds := (
-		clutch_takeup_seconds + clutch_friction_zone_seconds
+		clutch_takeup_seconds + clutch_friction_zone_seconds * phase_scale
 		if clutch_two_phase_enabled
 		else clutch_reengage_seconds
 	)
@@ -1842,6 +1881,8 @@ func reset_shift() -> void:
 	freewheel_throttle = 0.0
 	freewheel_delta_rad_s = 0.0
 	revmatch_downshift = false
+	shift_is_upshift = false
+	upshift_throttle_cut_active = false
 	autoblip_active = false
 	autoblip_target_rpm = 0.0
 	autoblip_throttle = 0.0
@@ -1983,12 +2024,55 @@ func engine_delivered_torque_at_rpm(rpm: float, throttle: float, thermal_deratin
 	return engine_attack_limited_torque_nm * (1.0 if thermal_derating > 0.0 else 0.0) + float(terms["idle_support"]) * thermal_derating - float(terms["variable_drag"]) - float(terms["constant_brake"])
 
 
+func _active_closing_friction_zone_scale() -> float:
+	if revmatch_downshift and not downshift_rev_matching_enabled:
+		return clutch_downshift_friction_zone_scale
+	if shift_is_upshift:
+		return clutch_upshift_friction_zone_scale
+	return 1.0
+
+
+func _apply_upshift_throttle_cut(
+	commanded_throttle: float,
+	manual_clutch_pedal: float,
+	auto_clutch_enabled: bool,
+) -> float:
+	upshift_throttle_cut_active = false
+	if (
+		not auto_clutch_enabled
+		or not upshift_throttle_cut_enabled
+		or not shift_is_upshift
+		or shift_phase == "idle"
+		or manual_clutch_pedal > 0.05
+	):
+		return commanded_throttle
+	var driver_throttle := clampf(commanded_throttle, 0.0, 1.0)
+	if driver_throttle <= 0.0:
+		return commanded_throttle
+	if shift_phase == "opening" or shift_phase == "synchronizing":
+		upshift_throttle_cut_active = true
+		return 0.0
+	if shift_phase == "closing":
+		var bite_pt := clutch_bite_start if clutch_bite_enabled else 0.0
+		var bite_full := clutch_bite_full if clutch_bite_enabled else 1.0
+		var progress := clampf(
+			(clutch_engagement - bite_pt) / maxf(bite_full - bite_pt, 0.01),
+			0.0,
+			1.0,
+		)
+		if progress < 0.999:
+			upshift_throttle_cut_active = true
+			return driver_throttle * progress
+	return commanded_throttle
+
+
 func advance(
 	delta: float,
 	throttle: float,
 	clutch_engagement_input: float,
 	thermal_derating: float,
 	carrier_omega_rad_s: float = 0.0,
+	auto_clutch_enabled: bool = true,
 ) -> void:
 	var dt := maxf(delta, 0.00001)
 	_gearbox_popout_cooldown_s = maxf(_gearbox_popout_cooldown_s - dt, 0.0)
@@ -1998,7 +2082,13 @@ func advance(
 	shift_phase_seconds += dt
 	if shift_phase != "idle":
 		shift_remaining_seconds = maxf(dt, shift_remaining_seconds - dt)
+	var manual_clutch_pedal := 1.0 - clampf(clutch_engagement_input, 0.0, 1.0)
 	var effective_throttle := _autoblip_command(throttle, thermal_derating, carrier_omega_rad_s, dt)
+	effective_throttle = _apply_upshift_throttle_cut(
+		effective_throttle,
+		manual_clutch_pedal,
+		auto_clutch_enabled,
+	)
 	_advance_engine_torque(dt, effective_throttle, thermal_derating)
 	var engine_inertia := maxf(engine_inertia_kg_m2, 0.000001)
 	var mechanical_ceiling_rpm := maxf(torque_curve_reference_rpm, maximum_rpm) * 1.30
@@ -2015,7 +2105,6 @@ func advance(
 		_pending_engine_impulse_nms += signf(phys_imp) * minf(absf(phys_imp), absf(actual_imp))
 	engine_rpm = clamped_next_rpm
 
-	var manual_clutch_pedal := 1.0 - clampf(clutch_engagement_input, 0.0, 1.0)
 	var shift_clutch := 1.0 if shift_phase == "opening" or shift_phase == "synchronizing" else 0.0
 	var clutch_out_rpm := idle_rpm + clutch_out_rpm_offset
 	var idle_floor_rpm := idle_rpm + idle_disengagement_hysteresis_rpm
@@ -2029,9 +2118,11 @@ func advance(
 		)
 	var clutch_disengagement := maxf(maxf(manual_clutch_pedal, shift_clutch), idle_disengagement)
 	var target_engagement := 1.0 - clampf(clutch_disengagement, 0.0, 1.0)
+	var bite_pt := clutch_bite_start if clutch_bite_enabled else 0.0
+	var bite_full := clutch_bite_full if clutch_bite_enabled else 1.0
+	var phase_scale := _active_closing_friction_zone_scale() if shift_phase == "closing" else 1.0
 	if clutch_two_phase_enabled and target_engagement > clutch_engagement:
 		var remaining_dt := dt
-		var bite_pt := clutch_bite_start if clutch_bite_enabled else 0.0
 		if clutch_engagement < bite_pt and clutch_takeup_seconds > 0.0001:
 			var takeup_rate := bite_pt / clutch_takeup_seconds
 			var to_bite := minf(target_engagement, bite_pt) - clutch_engagement
@@ -2042,16 +2133,30 @@ func advance(
 			else:
 				clutch_engagement += step_takeup
 				remaining_dt = 0.0
-		if remaining_dt > 0.0 and clutch_engagement < target_engagement:
+		if remaining_dt > 0.0 and clutch_engagement < minf(target_engagement, bite_full):
 			var engine_omega_now := engine_rpm * TAU / 60.0
 			var slip_mag := absf(engine_omega_now - input_shaft_omega_rad_s)
-			var slip_mult := 1.0 + clutch_slip_time_gain * clampf(slip_mag / 100.0, 0.0, 1.5)
-			var fz_time := maxf(clutch_friction_zone_seconds * slip_mult, 0.001)
-			var fz_span := maxf(1.0 - bite_pt, 0.01)
+			var slip_mult := 1.0 + clutch_slip_time_gain * clampf(
+				slip_mag / 100.0,
+				0.0,
+				clutch_slip_time_max_ratio,
+			)
+			var fz_time := maxf(clutch_friction_zone_seconds * phase_scale * slip_mult, 0.001)
+			var fz_span := maxf(bite_full - bite_pt, 0.01)
+			var fz_rate := fz_span / fz_time
+			var to_full := minf(target_engagement, bite_full) - clutch_engagement
+			var step_fz := fz_rate * remaining_dt
+			if step_fz >= to_full:
+				clutch_engagement += to_full
+				remaining_dt = maxf(remaining_dt - to_full / fz_rate, 0.0)
+			else:
+				clutch_engagement += step_fz
+				remaining_dt = 0.0
+		if remaining_dt > 0.0 and clutch_engagement < target_engagement:
 			clutch_engagement = move_toward(
 				clutch_engagement,
 				target_engagement,
-				remaining_dt * fz_span / fz_time,
+				remaining_dt / maxf(clutch_release_seconds, 0.001),
 			)
 	else:
 		var actuation_time := clutch_release_seconds if target_engagement < clutch_engagement else clutch_reengage_seconds
@@ -2069,9 +2174,12 @@ func advance(
 	elif shift_phase == "closing":
 		var closing_done := false
 		if clutch_two_phase_enabled:
-			var max_closing_s := clutch_takeup_seconds + clutch_friction_zone_seconds * (1.0 + 1.5 * clutch_slip_time_gain)
+			var lockup_threshold := minf(bite_full, 0.999)
+			var max_closing_s := clutch_takeup_seconds + clutch_friction_zone_seconds * phase_scale * (
+				1.0 + clutch_slip_time_max_ratio * clutch_slip_time_gain
+			)
 			closing_done = (
-				(clutch_engagement >= 0.999 and target_engagement >= 0.999)
+				(clutch_engagement >= lockup_threshold - 0.001 and target_engagement >= lockup_threshold - 0.001)
 				or shift_phase_seconds >= max_closing_s
 			)
 		else:

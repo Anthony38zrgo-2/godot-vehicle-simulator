@@ -662,7 +662,7 @@
           "reference_width_m": 0.2,
           "damping_ratio": 2.0,
           "damping_contact_ramp_m": 0.005,
-          "rim_stop_start_sidewall_fraction": 0.4,
+          "rim_stop_start_sidewall_fraction": 0.95,
           "rim_stop_stiffness_n_m": 300000.0
         }
       },
@@ -763,7 +763,7 @@
           "reference_width_m": 0.2,
           "damping_ratio": 2.0,
           "damping_contact_ramp_m": 0.005,
-          "rim_stop_start_sidewall_fraction": 0.4,
+          "rim_stop_start_sidewall_fraction": 0.95,
           "rim_stop_stiffness_n_m": 300000.0
         }
       },

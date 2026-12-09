@@ -2772,6 +2772,7 @@ func _prepare_powertrain(delta: float, inputs: Dictionary) -> void:
 		clutch,
 		thermal_model.engine_torque_factor() if thermal_model.fuel_remaining_litres > 0.0 else 0.0,
 		carrier,
+		bool(inputs.get("auto_clutch", false)),
 	)
 
 
