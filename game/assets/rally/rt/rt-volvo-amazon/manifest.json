@@ -46,8 +46,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "caf6b4ff012da19f4fa67f67e48956f175cf817f7fa8afb2e256014fd652c0a4",
-    "size_bytes": 1641004,
+    "sha256": "3d6c8dc70d84d2504d603f841b1a7750cd9ac4cb482c1fb1e3870654a0cfea4e",
+    "size_bytes": 2203264,
     "exported_nodes": [
       "Volvo123_Exterior"
     ]
@@ -55,23 +55,23 @@
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "c6a25170dea36f6df099be39e16d03318f7632338080ee781aec7cf6c957a70b",
-      "size_bytes": 54872
+      "sha256": "79b4e1b003026a0aef0754b03cee0256b5734a343a33860d77f75f4c0914e350",
+      "size_bytes": 598540
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "11002362692aa609f3b14fe0f05b7ceeaa2e853a3d4e00c2e48a07ba6f041e53",
-      "size_bytes": 54872
+      "sha256": "bcd011db3cffa78ce64ef45739e6948487b95feddd7018f319b5e50673a67446",
+      "size_bytes": 598540
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "06089e09cab863d9bb238004fa9187b8c455483f37ccb371610d8cf17ced1a05",
-      "size_bytes": 54868
+      "sha256": "4bdccea2b0c7ee14440a2e58fa569d9bb8bf9f6db6b586c5876353ae00e52a4e",
+      "size_bytes": 598540
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "09e3ae10de1c4e032524cf5dacb908fd49ef1630890408f60b6bbe8a9e14c543",
-      "size_bytes": 54872
+      "sha256": "560b7f4d9fabbb3c210d7fe83da5ae846019b47991bdba659ed8e1ecac17a705",
+      "size_bytes": 598540
     }
   },
   "wheel_pivots": {
@@ -163,5 +163,10 @@
     "recovered_components": 9,
     "damage_variants": 0
   },
-  "warnings": []
+  "warnings": [],
+  "wheel_livery_mask": {
+    "path": "wheel_livery_mask.png",
+    "sha256": "2247baf88f2f33f0340eb36afb555e7481718c062d03e3b3acc54c45196e0da8",
+    "size_bytes": 29845
+  }
 }
