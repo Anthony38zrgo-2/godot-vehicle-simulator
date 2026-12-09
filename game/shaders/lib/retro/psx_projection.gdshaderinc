@@ -25,6 +25,17 @@ vec4 psx_snap_clip_range(vec4 clip, float fade_start, float fade_end) {
 	return psx_snap_clip(clip, dist_weight, psx_snap_strength);
 }
 
+// A terrain-conforming road uses smaller triangles than its underlying DEM.
+// Give the overlay a small view-space depth bias without shifting its outline.
+vec4 road_context_clip(vec4 clip, vec4 view_position, mat4 projection) {
+	float bias = min(max(clip.w, 0.0) * 0.014, 6.0);
+	vec4 moved = projection * (view_position + vec4(0.0, 0.0, bias, 0.0));
+	if (moved.w > 0.25) {
+		clip.z = moved.z * clip.w / moved.w;
+	}
+	return clip;
+}
+
 // Returns vec4(uv.x * w_eff, uv.y * w_eff, w_eff, affine_weight) for assignment to varyings in vertex().
 vec4 psx_affine_pack(vec4 clip, vec2 uv, float fade_start, float fade_end) {
 	float dist_weight = smoothstep(fade_start, fade_end, max(clip.w, 0.0));

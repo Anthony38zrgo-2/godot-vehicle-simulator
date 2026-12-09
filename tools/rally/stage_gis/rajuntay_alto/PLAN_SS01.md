@@ -102,6 +102,17 @@ Chinchán Asfalto tiene 6,24 km cronometrados sobre asfalto. Abra Ticlio tiene 6
 
 Los materiales de calzada y acero usan las texturas de game/assets/rally/CDI/asfalto_estepa. En SS03 y SS04, el generador detecta arcenes con caída sostenida hacia afuera a 8 y 20 m de la calzada. Los tramos de al menos 14 m reciben guardarraíles con módulos y terminales texturizados. Su visual se carga por sectores y su colisión continua queda residente.
 
+### Continuaciones de carretera fuera del cronometraje
+
+SS02 muestra el asfalto de SS03 más allá de su meta. SS03 muestra la llegada de grava de SS02 y el inicio de la subida del SS04. SS04 muestra el acceso desde SS03 y la continuación de la Carretera Central en el recorte OSM del abra. El generador proyecta estos ejes en UTM 18S sobre los triángulos del terreno exportado y recorta la superficie contra la calzada existente. Solo la parte que queda dentro del perímetro de carrera recibe colisión de asfalto o grava.
+
+Tras regenerar los tres mapas y sus sectores, reconstruye sus continuaciones e impórtalas en Godot.
+
+```powershell
+python "$gis/generar_continuaciones.py" 'D:\RallyManiacAssets\stages'
+./scripts/run_cdi.ps1 -Import
+```
+
 En Ticlio, el terreno de detalle, el fondo local y el DEM regional comparten la distribución de nieve por altitud, pendiente y exposición. Las siete texturas de roca y nieve viven en `game/assets/rally/CDI/nieve_ticlio`. Las acumulaciones crecen en cunetas y zonas suaves y dejan expuestos los cortes empinados. En la calzada, la cobertura sigue creciendo al ascender después de la transición visual y es mayor junto al arcén. Los guardarraíles de SS03 y SS04 tienen una escala vertical de 0,70 aplicada desde la base de cada módulo, también en la colisión.
 
 Para regenerar estos tramos, usa la receta del SS02 con la bandera y la carpeta de origen correspondientes. La carpeta de la última orden de Python es `game/assets/rally/cdi_stage3/puna_seca` o `game/assets/rally/cdi_stage4/puna_seca`.

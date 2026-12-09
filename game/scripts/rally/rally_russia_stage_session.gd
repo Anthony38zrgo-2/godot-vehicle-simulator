@@ -1685,6 +1685,7 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 	adjuster.adjust_node(track_visual)
 	adjuster.free()
 	var streaming: Dictionary = resolved.manifest.get("streaming", {})
+	var road_context: Node3D
 	if not streaming.is_empty():
 		var stream := preload("res://scripts/rally/rally_visual_sector_stream.gd").new()
 		stream.name = "VisualSectorStream"
@@ -1710,6 +1711,20 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 		stream.tune_materials(track_visual)
 		if proc_active and event_weather.procedural_active and event_weather.stage_id == str(resolved.map_id):
 			stream.sync_procedural_surface(event_weather.surface_field_packet())
+		var context_spec: Dictionary = resolved.manifest.get("road_context", {})
+		if not context_spec.is_empty():
+			var context_path := visual_path.get_base_dir().path_join(str(context_spec.path))
+			var context_scene := load(context_path) as PackedScene
+			if context_scene == null:
+				stream.free()
+				return false
+			road_context = context_scene.instantiate() as Node3D
+			if not stream.tune_road_context(road_context):
+				road_context.free()
+				stream.free()
+				return false
+			track_visual.add_child(road_context)
+			stream.road_wetness = terrain_wetness
 		track_visual.add_child(stream)
 		var index_path := visual_path.get_base_dir().path_join(str(streaming.index))
 		if not await stream.configure(index_path, vehicle, start_position, float(streaming.cell_m)):
@@ -1724,7 +1739,7 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 	track_collision.procedural_ss04_asphalt_mode = _is_procedural_climate_active(resolved) and str(resolved.map_id) == "cdi_stage4"
 	track_collision.terrain_surface_group = "Road" if str(stage_data.get("surface", "")).to_lower() == "asphalt" else "Gravel"
 	track_collision.collision_scene_path = collision_path
-	return await track_collision.build_collision(track_visual)
+	return await track_collision.build_collision(track_visual, road_context)
 
 
 func _show_loading_overlay(text: String = "Loading...") -> void:

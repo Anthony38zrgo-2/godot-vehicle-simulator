@@ -12,6 +12,7 @@ render_mode fog_disabled;
 uniform sampler2DArray surface_textures : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float snow_station_m = -1.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+instance uniform bool road_context_overlay = false;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -19,13 +20,15 @@ varying vec3 world_normal;
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
-	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 clip = PROJECTION_MATRIX * view_position;
 	vec2 road_uv = vec2(clamp(UV.x, 0.0, 1.0), UV2.y / 4.0);
 	vec4 psx_pack = psx_affine_pack(clip, road_uv, 0.5, 2.0);
 	v_psx_uv_over_w = psx_pack.xy;
 	v_psx_w = psx_pack.z;
 	v_psx_affine_weight = psx_pack.w;
-	POSITION = psx_snap_clip_range(clip, 0.5, 2.0);
+	POSITION = road_context_overlay ? road_context_clip(clip, view_position, PROJECTION_MATRIX)
+		: psx_snap_clip_range(clip, 0.5, 2.0);
 }
 
 void fragment() {

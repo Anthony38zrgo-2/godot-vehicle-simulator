@@ -34,6 +34,9 @@ $assetPaths = foreach ($track in @('cdi_stage1', 'cdi_stage2', 'cdi_stage3', 'cd
     $sectorIndex = Get-Content -LiteralPath $sectorIndexPath -Raw | ConvertFrom-Json
     Join-Path $assetsRoot "${track}_visual.glb"
     Join-Path $assetsRoot "${track}_collision.glb"
+    if ($track -ne 'cdi_stage1') {
+        Join-Path $assetsRoot 'road_context.glb'
+    }
     foreach ($sector in $sectorIndex.sectors) { Join-Path $sectorRoot $sector.file }
     Join-Path $assetsRoot 'puna_seca/pastizal_gis.png'
     if ($track -eq 'cdi_stage4') {

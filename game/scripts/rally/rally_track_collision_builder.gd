@@ -58,7 +58,7 @@ var _lid_triangles: Dictionary = {}
 var _lid_removed_triangles: int = 0
 
 
-func build_collision(visual_root: Node = null) -> bool:
+func build_collision(visual_root: Node = null, road_context: Node3D = null) -> bool:
 	if not ResourceLoader.exists(collision_scene_path):
 		push_error("Rally collision scene is unavailable: " + collision_scene_path)
 		return false
@@ -101,6 +101,13 @@ func build_collision(visual_root: Node = null) -> bool:
 			build_static_body(mesh_instance, rel_transform)
 	if visual_root != null:
 		build_erosion_bank_collision(visual_root)
+	if road_context != null:
+		for source: MeshInstance3D in road_context.find_children("RoadContext*Drive*", "MeshInstance3D", true, false):
+			var part := MeshInstance3D.new()
+			part.name = "Collision_" + source.name
+			part.mesh = source.mesh
+			build_static_body(part, global_transform.affine_inverse() * source.global_transform)
+			part.free()
 	collision_source.free()
 	print("RALLY_COLLISION_READY bodies=", generated_body_count, " shapes=", generated_shape_count, " triangles=", generated_triangle_count, " oob_triggers=", generated_oob_trigger_count)
 	return generated_shape_count > 0
@@ -546,6 +553,9 @@ func build_static_body(mesh_instance: MeshInstance3D, override_transform: Transf
 				break
 			if "tarmac" in mat_name or "asphalt" in mat_name or "tunnel" in mat_name or "bridgeroad" in mat_name:
 				surface_group = "Road"
+				break
+			if mat_name == "road_gravel_cdi":
+				surface_group = "Gravel"
 				break
 			if "sand" in mat_name:
 				surface_group = "Sand"

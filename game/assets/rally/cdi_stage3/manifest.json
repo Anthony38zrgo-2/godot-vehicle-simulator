@@ -179,5 +179,12 @@
     "cell_m": 192,
     "sector_count": 64,
     "detail_triangles": 1116849
+  },
+  "road_context": {
+    "path": "road_context.glb",
+    "generator": "generar_continuaciones.py",
+    "sha256": "83fcb90597bfbbd4cac50808f50d2b6ce63c2ed3d2b45af9db16210df9ead651",
+    "size_bytes": 181768,
+    "triangles": 1382
   }
 }

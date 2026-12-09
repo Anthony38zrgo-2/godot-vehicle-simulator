@@ -52,6 +52,7 @@ var terrain_palette: Texture2DArray
 var use_cdi_gravel_road := true
 var road_wetness: RallyTerrainWetness
 var _asphalt_material: ShaderMaterial
+var _context_asphalt_material: ShaderMaterial
 var _ticlio_snow_textures: Texture2DArray
 var _ticlio_snow_coverage: Texture2D
 var _ticlio_snow_pixels: Image
@@ -358,12 +359,23 @@ func _load_surface_layers(paths: Array[String], size: int = 0) -> Texture2DArray
 	return textures if textures.create_from_images(layers) == OK else null
 
 
-func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = false) -> bool:
+func _new_asphalt_material() -> ShaderMaterial:
 	var asphalt_paths: Array[String] = []
 	for layer in ASPHALT_LAYERS:
 		asphalt_paths.append(CDI_ASPHALT_TEXTURES + layer + ".png")
 	var textures := _load_surface_layers(asphalt_paths)
 	if textures == null:
+		return null
+	var material := ShaderMaterial.new()
+	material.shader = CDI_ASPHALT
+	_apply_surface_psx_params(material)
+	material.set_shader_parameter("surface_textures", textures)
+	return material
+
+
+func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = false) -> bool:
+	_asphalt_material = _new_asphalt_material()
+	if _asphalt_material == null:
 		return false
 	if snow_station >= 0.0 or keep_ticlio_roadside_snow:
 		var ice_paths: Array[String] = []
@@ -380,10 +392,6 @@ func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = fal
 		if sampler != null and _grass_gis_bounds.z > 0.0 and _grass_gis_bounds.w > 0.0:
 			var rgba_snow := _to_rgba8_image(_ticlio_snow_pixels)
 			sampler.call("set_snow_coverage", rgba_snow.get_width(), rgba_snow.get_height(), rgba_snow.get_data(), _grass_gis_bounds)
-	_asphalt_material = ShaderMaterial.new()
-	_asphalt_material.shader = CDI_ASPHALT
-	_apply_surface_psx_params(_asphalt_material)
-	_asphalt_material.set_shader_parameter("surface_textures", textures)
 	_asphalt_material.set_shader_parameter("snow_station_m", -1.0 if keep_ticlio_roadside_snow else snow_station)
 	_asphalt_material.set_shader_parameter("procedural_surface_enabled", _procedural_surface_enabled)
 	if _surface_field_texture != null:
@@ -401,6 +409,20 @@ func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = fal
 		rail.disable_fog = true
 		rail.roughness = 0.64
 		_guardrail_materials[layer] = ObjectMaterial.from_standard(rail)
+	return true
+
+
+func tune_road_context(root: Node3D) -> bool:
+	var asphalt := _asphalt_material
+	if asphalt == null:
+		_context_asphalt_material = _new_asphalt_material()
+		asphalt = _context_asphalt_material
+	if asphalt == null:
+		return false
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.material_override = asphalt if mesh.name.begins_with("RoadContextAsphalt") else _terrain_blend_for("RoadContextGravel")
+		mesh.set_instance_shader_parameter("road_context_overlay", true)
 	return true
 
 
@@ -709,6 +731,8 @@ func ensure_point_ready_for_recovery(world_pos: Vector3) -> void:
 func _process(_delta: float) -> void:
 	if _asphalt_material != null and not _procedural_surface_enabled and is_instance_valid(road_wetness):
 		_asphalt_material.set_shader_parameter("wetness", road_wetness.get_wetness())
+	if _context_asphalt_material != null and is_instance_valid(road_wetness):
+		_context_asphalt_material.set_shader_parameter("wetness", road_wetness.get_wetness())
 	var point := _vehicle.global_position
 	var effective_velocity := prediction_velocity_override if prediction_velocity_override_enabled else _vehicle.linear_velocity
 	var velocity := effective_velocity * LOOK_AHEAD_S
@@ -1139,7 +1163,7 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	elif mesh_name.begins_with("Terrain_Dirt_"):
 		is_left_shoulder = mesh_name.to_lower().contains("left")
 		mode = 11 if is_left_shoulder else 1
-	elif mesh_name == "Road" and use_cdi_gravel_road:
+	elif mesh_name == "RoadContextGravel" or (mesh_name == "Road" and use_cdi_gravel_road):
 		mode = 2
 	elif mesh_name == "Rajuntay DEM fondo":
 		mode = 3
