@@ -23,8 +23,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "14bb133f29e2cd149ce6a35eae1e9bbefd24845d2119a70625a8a0dcb8a227f6",
-    "size_bytes": 1143332,
+    "sha256": "00b920809fcae31ca522b955d4624a391364907dc63f31af750a7354e8d3a010",
+    "size_bytes": 1143620,
     "exported_nodes": [
       "Porsche356_Exterior"
     ]
