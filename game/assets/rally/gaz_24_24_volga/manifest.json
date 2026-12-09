@@ -32,8 +32,8 @@
   },
   "chassis": {
     "path": "gaz_24_24_volga_chassis.glb",
-    "sha256": "71b06eab5ddd1428fa063553aa94d61db2894b594f8bf897e1770c5b001b1668",
-    "size_bytes": 1210612,
+    "sha256": "da3fc7b95f5adbafa638b3ed3c399df7ece3ea7c3c8ce11de056c49030de3f2f",
+    "size_bytes": 1802604,
     "exported_nodes": [
       "GAZ24Volga_Exterior"
     ]
@@ -41,23 +41,23 @@
   "wheels": {
     "front_left": {
       "path": "gaz_24_24_volga_wheel_front_left.glb",
-      "sha256": "0eb7abac136f3d2138985cc925f550b23fdb909f40db1e374b4636a3b0cb300c",
-      "size_bytes": 54860
+      "sha256": "87898d8699459779a71e2ed8ca19559e27e0b7fe52e59fea4275c6fcd24bed2d",
+      "size_bytes": 598536
     },
     "front_right": {
       "path": "gaz_24_24_volga_wheel_front_right.glb",
-      "sha256": "fc50052defb8539e3b1266801a0e92abc5b44168c393157cf3d5ba9d644210b9",
-      "size_bytes": 54864
+      "sha256": "ef14cb7480bdd7d833c366467c53ae4eb46454834e39862d1a27ef39009438fa",
+      "size_bytes": 598540
     },
     "rear_left": {
       "path": "gaz_24_24_volga_wheel_rear_left.glb",
-      "sha256": "5f988ee0cdc3a8cd892d5a04f66c88168040259410464c8fe61f6aea010234ee",
-      "size_bytes": 54856
+      "sha256": "2e54b1c49b6f4922453201c0f27fe981f2a1ffc5b2745c2a59c5c7c920087a5b",
+      "size_bytes": 598536
     },
     "rear_right": {
       "path": "gaz_24_24_volga_wheel_rear_right.glb",
-      "sha256": "533bc4d5eab46478dc6453b630bc2b7c66287c8af7818a5b07c5cadfa31f57c0",
-      "size_bytes": 54860
+      "sha256": "6db77ab6e4d5237c0232fcafff792cb2a40163ae3aba29588033f4b078a9032e",
+      "size_bytes": 598536
     }
   },
   "collision": {
@@ -123,5 +123,10 @@
     "native_arm_poses": 0,
     "seats": 0,
     "damage_variants": 0
+  },
+  "wheel_livery_mask": {
+    "path": "wheel_livery_mask.png",
+    "sha256": "2247baf88f2f33f0340eb36afb555e7481718c062d03e3b3acc54c45196e0da8",
+    "size_bytes": 29845
   }
 }
