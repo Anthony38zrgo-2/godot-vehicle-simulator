@@ -791,10 +791,11 @@ func tire_grip_factor(index: int) -> float:
 	var damage_exp := clampf(float(compound.get("thermal_damage_grip_exponent", 1.0)), 0.5, 3.0)
 	var damage_factor := 1.0 - clampf(float(compound.get("thermal_damage_grip_loss", 0.35)), 0.0, 1.0) * pow(clampf(float(state.get("thermal_damage_fraction", 0.0)), 0.0, 1.0), damage_exp)
 	var puncture_factor := lerpf(1.0, 0.35, clampf(float(state.get("pressure_loss_fraction", 0.0)), 0.0, 1.0))
+	var rim_factor := lerpf(1.0, 0.85, clampf(float(state.get("rim_deformation", 0.0)), 0.0, 1.0))
 	var carcass_factor := lerpf(1.0, 0.55, clampf(float(state.get("carcass_failure", 0.0)), 0.0, 1.0))
 	if float(state.get("carcass_failure", 0.0)) >= 1.0:
 		carcass_factor = 0.30
-	return thermal_factor * wear_factor * damage_factor * puncture_factor * carcass_factor
+	return thermal_factor * wear_factor * damage_factor * puncture_factor * rim_factor * carcass_factor
 
 
 func brake_wear_factor(index: int) -> float:

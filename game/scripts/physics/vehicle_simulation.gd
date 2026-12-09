@@ -2835,8 +2835,8 @@ func _rim_vibration_force(rim_def: float, spin: float, phase: float, normal_load
 	if rim_def <= 0.0001 or normal_load <= 0.0:
 		return Vector3.ZERO
 	var spin_sq := spin * spin
-	var vertical := rim_def * minf(spin_sq * 0.075, normal_load * 0.30) * sin(phase)
-	var lateral := rim_def * minf(spin_sq * 0.030, normal_load * 0.14) * cos(phase)
+	var vertical := rim_def * minf(spin_sq * 0.11, normal_load * 0.42) * sin(phase)
+	var lateral := rim_def * minf(spin_sq * 0.05, normal_load * 0.22) * cos(phase)
 	return normal * vertical + lateral_axis * lateral
 
 
@@ -2846,7 +2846,7 @@ func _rim_shimmy_torque(index: int, rim_def: float, spin: float, phase: float, n
 		return 0.0
 	var steer_sign := -1.0 if index == 0 else 1.0
 	var load_factor := clampf(normal_load / 2500.0, 0.25, 1.5)
-	var amp := rim_def * minf(spin * spin * 0.028, 220.0) * load_factor
+	var amp := rim_def * minf(spin * spin * 0.045, 320.0) * load_factor
 	return amp * steer_sign * cos(phase)
 
 
