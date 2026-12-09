@@ -23,8 +23,8 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "f388e27167c3cd21fa5d91f08610baf2dd662d837e104512435c3192b6b1ff65",
-    "size_bytes": 841608,
+    "sha256": "14bb133f29e2cd149ce6a35eae1e9bbefd24845d2119a70625a8a0dcb8a227f6",
+    "size_bytes": 1143332,
     "exported_nodes": [
       "Porsche356_Exterior"
     ]
@@ -32,22 +32,22 @@
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "0372bdda5c9b7fd4805485ecea88e45b72bd0b68c37291a001798173ee512b96",
+      "sha256": "742fc2ed0290f147e35dc4f964f0ddad9d24a37f27bd11cdee94d6b5a65463b7",
       "size_bytes": 38460
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "344dce3775ee60ec7bff2ba1bfe956f439ff7268512b86b0bd87f095be1d595c",
+      "sha256": "f43f3c694d93c2febe9155879c88436576ee9a65d42d29aa9793757f71a5cb04",
       "size_bytes": 38464
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "682c798ea0a08edc74bee6fbcbba6dc253506083a433b560580c2eb55dcc1722",
+      "sha256": "c28a39da886d9d22e34c707d6ed2482c49af284e5e14de334ed6b364b02f5095",
       "size_bytes": 38456
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "1078fe7b2dfec96b41329cea93e591e022c4c9ef58434b25a8b91a2563a44289",
+      "sha256": "5614707cd4bc6ef789247cf38dec122f5291d073a4f550fba067485e0b9835d0",
       "size_bytes": 38464
     }
   },
@@ -59,7 +59,7 @@
         "z": -1.053683
       },
       "radius_metres": 0.312557,
-      "width_metres": 0.185322
+      "width_metres": 0.165
     },
     "front_right": {
       "center_metres": {
@@ -68,7 +68,7 @@
         "z": -1.053683
       },
       "radius_metres": 0.312557,
-      "width_metres": 0.185322
+      "width_metres": 0.165
     },
     "rear_left": {
       "center_metres": {
@@ -77,7 +77,7 @@
         "z": 1.053683
       },
       "radius_metres": 0.31259,
-      "width_metres": 0.196624
+      "width_metres": 0.165
     },
     "rear_right": {
       "center_metres": {
@@ -86,7 +86,7 @@
         "z": 1.053683
       },
       "radius_metres": 0.31259,
-      "width_metres": 0.196624
+      "width_metres": 0.165
     }
   },
   "geometry": {

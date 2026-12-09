@@ -5,14 +5,14 @@
       "radius": 0.312556,
       "rim_diameter_inches": 15.0,
       "wheel_mass": 14.0,
-      "width": 0.185322
+      "width": 0.165
     },
     "rear": {
       "contact_patch": 0.2,
       "radius": 0.31259,
       "rim_diameter_inches": 15.0,
       "wheel_mass": 14.0,
-      "width": 0.196624
+      "width": 0.165
     },
     "pressure": {
       "atmospheric_pressure_kpa": 101.325,
