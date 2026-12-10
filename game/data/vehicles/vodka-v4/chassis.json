@@ -1,16 +1,16 @@
 {
   "chassis": {
     "center_of_gravity_height_offset": -0.145,
-    "front_weight_distribution": 0.39,
+    "front_weight_distribution": 0.442929,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
       "z": 1.0
     },
-    "vehicle_mass": 1050.0,
+    "vehicle_mass": 1030.0,
     "vehicle_mass_excludes_wheel_assemblies": true,
     "vehicle_name": "Vodka V4",
-    "target_cg_z_m": 0.455
+    "target_cg_z_m": 0.449902
   },
   "geometry": {
     "front_axle_z": -1.072685,
@@ -21,7 +21,7 @@
   },
   "physical_mass_inventory": {
     "schema_version": 2,
-    "base_budget_kilograms": 1050.0,
+    "base_budget_kilograms": 1030.0,
     "rim_and_tire_mass_kilograms": [
       15.0,
       15.0,
@@ -44,7 +44,7 @@
         "component_perimeter": "body_structure_trim_and_remaining_fixed_equipment",
         "properties": {
           "name": "body_structure_trim_and_remaining_fixed_equipment",
-          "mass_kilograms": 470.0,
+          "mass_kilograms": 450.0,
           "attachment": {
             "kind": "body"
           },
@@ -56,19 +56,19 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                594.17362,
+                568.88964,
                 0,
                 0
               ],
               [
                 0,
-                659.36428,
+                631.30623,
                 0
               ],
               [
                 0,
                 0,
-                117.83737
+                112.82301
               ]
             ]
           },
@@ -891,7 +891,7 @@
       }
     ],
     "calibration": {
-      "source": "Estimated Vodka V4 mass layout, rear-engine donor inventory resized to the Ukrainer geometry."
+      "source": "Estimated Vodka V4 mass layout, rear-engine donor inventory resized to the Ukrainer geometry. CDI removes 20 kg from the body, trim and fixed equipment, approximated as distributed about the same centroid and equivalent box. Header balance and CG height describe the dry sprung mass."
     }
   }
 }
