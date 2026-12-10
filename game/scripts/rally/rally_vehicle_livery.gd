@@ -7,7 +7,7 @@ extends RefCounted
 const CATALOG_PATH := "res://data/vehicles/liveries.json"
 const DEFAULT_LIVERY_ID := "rojo_brillante"
 const BAKE_SHADER := preload("res://shaders/vehicle/livery_bake_2d.gdshader")
-const MAX_BAKED_CACHE := 4
+const MAX_BAKED_CACHE := 16
 
 static var _catalog_cache: Dictionary = {}
 static var _data_map_cache: Dictionary = {}
@@ -109,8 +109,8 @@ static func _load_data_map(path: String) -> Texture2D:
 		return null
 	if _data_map_cache.has(path):
 		return _data_map_cache[path] as Texture2D
-	# Mantener acotado el caché de mapas fuente (máximo 2 vehículos a la vez)
-	if _data_map_cache.size() >= 2:
+	# Mantener acotado el caché de mapas fuente (jugador + hasta 3 coches en espera)
+	if _data_map_cache.size() >= 4:
 		_data_map_cache.clear()
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
@@ -199,7 +199,7 @@ static func _assign_baked_texture(mats: Array, tex: Texture2D) -> void:
 		var sm := m as ShaderMaterial
 		if sm == null or not is_instance_valid(sm):
 			continue
-		if bool(sm.get_shader_parameter("use_pixel_albedo")):
+		if sm.get_shader_parameter("use_pixel_albedo") == true:
 			sm.set_shader_parameter("pixel_albedo", tex)
 		else:
 			sm.set_shader_parameter("albedo_tex", tex)

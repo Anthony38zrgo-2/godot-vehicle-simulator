@@ -72,8 +72,12 @@ var map_course := course
 var map_id: String
 var start_line: Vector3
 const StageMarkers := preload("res://scripts/rally/rally_stage_markers.gd")
+const StartQueueScript := preload("res://scripts/rally/rally_start_queue.gd")
+const RivalFieldScript := preload("res://scripts/rally/rally_stage_rival_field.gd")
 const START_STRIPE_OFFSET_M := 3.0
 var stage_markers: StageMarkers
+var start_queue: StartQueueScript = null
+var rival_field: RivalFieldScript = null
 var competition = preload("res://scripts/rally/rally_competition.gd").new()
 var pacenotes = preload("res://scripts/rally/rally_pacenote_controller.gd").new()
 const StageLoaderScript := preload("res://scripts/rally/rally_stage_loader.gd")
@@ -251,6 +255,8 @@ func _ready() -> void:
 	place_vehicle_on_stage()
 	await _sync_and_warmup_stage_vegetation()
 	_build_stage_markers()
+	_build_start_queue()
+	_build_rival_field()
 	_refresh_stage_weather()
 	connect_runtime_signals()
 	configure_runtime_paths()
@@ -719,6 +725,59 @@ func _build_stage_markers() -> void:
 	var finish: Dictionary = course.timing_gates.back() if not course.timing_gates.is_empty() else {}
 	var marker_start := start_line if map_id.begins_with("cdi_stage") else start_position + forward * START_STRIPE_OFFSET_M
 	stage_markers.build(marker_start, forward, finish, track_collision.collision_layer)
+
+
+func _build_start_queue() -> void:
+	if is_instance_valid(start_queue):
+		remove_child(start_queue)
+		start_queue.queue_free()
+		start_queue = null
+	if not session_track_id.begins_with("cdi_stage"):
+		return
+	start_queue = StartQueueScript.new()
+	start_queue.name = "StartQueueCars"
+	add_child(start_queue)
+	start_queue.build(
+		start_position,
+		start_heading,
+		track_collision.collision_layer,
+		resolved_stage,
+		event_manager,
+		competition
+	)
+
+
+func _build_rival_field() -> void:
+	if is_instance_valid(rival_field):
+		remove_child(rival_field)
+		rival_field.queue_free()
+		rival_field = null
+	if not session_track_id.begins_with("cdi_stage"):
+		return
+	if competition != null and competition.has_method("precompute_endurance_stage") and not bool(competition.get("has_precomputed_endurance")):
+		competition.precompute_endurance_stage()
+	var occupied: Array[Vector3] = []
+	var props := get_node_or_null("StageProps")
+	if props != null and props.has_method("occupied_points"):
+		occupied.assign(props.call("occupied_points"))
+	var parking := get_node_or_null("TiclioParking")
+	if parking != null and parking.get("_spaces") is Array:
+		for site_var in parking.get("_spaces") as Array:
+			if site_var is Dictionary and (site_var as Dictionary).has("point"):
+				occupied.append((site_var as Dictionary)["point"] as Vector3)
+	rival_field = RivalFieldScript.new()
+	rival_field.name = "StageRivalField"
+	add_child(rival_field)
+	rival_field.build(
+		course,
+		track_collision.collision_layer,
+		resolved_stage,
+		occupied,
+		event_manager,
+		competition
+	)
+	if vehicle != null:
+		rival_field.update_proximity(vehicle.global_position)
 
 
 func place_vehicle_on_stage() -> void:
@@ -1313,6 +1372,10 @@ func _physics_process(delta: float) -> void:
 	vehicle.simulation.dirt_accumulating = course.clock_started and not competition.complete and not competition.player_retired
 	if vehicle.sleeping:
 		vehicle.sleeping = false
+	if is_instance_valid(start_queue):
+		start_queue.update_visibility(vehicle.global_position)
+	if is_instance_valid(rival_field):
+		rival_field.update_proximity(vehicle.global_position)
 	head_up_display.set_session_state(get_session_state())
 
 
@@ -1330,6 +1393,10 @@ func get_session_state() -> Dictionary:
 		"physics_ticks_per_second": Engine.physics_ticks_per_second,
 		"start_position": start_position,
 		"start_heading": start_heading,
+		"start_queue_count": start_queue.placed_bodies.size() if is_instance_valid(start_queue) else 0,
+		"start_queue_rivals": start_queue.placed_rivals.duplicate(true) if is_instance_valid(start_queue) else [],
+		"rival_incidents_count": rival_field.incident_bodies.size() if is_instance_valid(rival_field) else 0,
+		"finish_parked_count": rival_field.finish_bodies.size() if is_instance_valid(rival_field) else 0,
 		"telemetry_file_path": telemetry_file_path,
 	}
 
@@ -1639,6 +1706,8 @@ func load_event_stage(next_id: String) -> void:
 	place_vehicle_on_stage()
 	await _sync_and_warmup_stage_vegetation()
 	_build_stage_markers()
+	_build_start_queue()
+	_build_rival_field()
 	course.generation = vehicle.simulation.session_generation
 	camera_rig.snap_to_target()
 	reset_start_sequence()

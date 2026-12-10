@@ -42,6 +42,9 @@ var observation_cursor: int = 0
 var observation_ms: int = 0
 var observed_seconds: float = 0.0
 var observed_factors: Array = []
+var precomputed_sector_rows: Array = []
+var precomputed_final_rows: Array = []
+var has_precomputed_endurance: bool = false
 
 func read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -251,6 +254,9 @@ func begin_stage(carried: Array = []) -> void:
 	observation_ms = 0
 	observed_seconds = 0.0
 	observed_factors.clear()
+	precomputed_sector_rows.clear()
+	precomputed_final_rows.clear()
+	has_precomputed_endurance = false
 
 func reset_attempt() -> void:
 	# Restores identical preparation and random streams, preventing a DNS reroll.
@@ -452,7 +458,81 @@ func advance_sector() -> void:
 	sector += 1
 
 
+func precompute_endurance_stage() -> void:
+	precomputed_sector_rows.clear()
+	precomputed_final_rows.clear()
+	has_precomputed_endurance = false
+	if simulator_mode != "endurance_rally_v2" or reference.is_empty():
+		return
+	var working_rows: Array = initial_rows.duplicate(true)
+	var saved_sector := sector
+	var event_cb := Callable(self, "add_event")
+	var offset_km := 0.0
+	for s in reference.size():
+		sector = s
+		var leader_total_ms := -1
+		for r: Dictionary in working_rows:
+			if bool(r.get("retired", false)):
+				continue
+			var t := int(previous_totals.get(str(r.id), 0)) + int(r.time_ms) + int(r.get("penalty_ms", 0))
+			if leader_total_ms < 0 or t < leader_total_ms:
+				leader_total_ms = t
+		if not player_retired and player_previous_ms > 0:
+			if leader_total_ms < 0 or player_previous_ms < leader_total_ms:
+				leader_total_ms = player_previous_ms
+		if leader_total_ms < 0:
+			leader_total_ms = 0
+
+		var zone_water := _zone_water_for_sector(s)
+		var sector_km := float(stage.sector_lengths_km[s]) if s < (stage.sector_lengths_km as Array).size() else 0.5
+		for row: Dictionary in working_rows:
+			if row.retired:
+				continue
+			var before_ms := int(row.time_ms)
+			var before_ev_count := (row.events as Array).size()
+			var random := stream(row.id, "sector", s)
+			var form_rng := stream(row.id, "form")
+			var vehicle: Dictionary = vehicles_catalog.get(row.vehicle_id, {})
+			var own_total := int(previous_totals.get(str(row.id), 0)) + int(row.time_ms) + int(row.get("penalty_ms", 0))
+			var seconds := EnduranceModel.simulate_sector(
+				row,
+				vehicle,
+				stage,
+				balance,
+				s,
+				reference.size(),
+				float(reference[s]),
+				level,
+				leg,
+				leader_total_ms,
+				own_total,
+				zone_water,
+				random,
+				form_rng,
+				event_cb
+			)
+			# Record arrival time at each newly generated event for accurate roadside timing checks.
+			for ev_i in range(before_ev_count, (row.events as Array).size()):
+				var ev: Dictionary = row.events[ev_i]
+				var local_km := maxf(0.0, float(ev.get("distance_km", offset_km)) - offset_km)
+				var frac := clampf(local_km / maxf(0.001, sector_km), 0.0, 1.0)
+				var pure_s := maxf(0.0, seconds - float(int(ev.get("loss_ms", 0))) / 1000.0)
+				ev["arrive_ms"] = before_ms + int(round(pure_s * frac * 1000.0))
+			row.time_ms = int(row.time_ms) + maxi(1, int(round(seconds * 1000.0)))
+			if not row.retired:
+				row.splits.append(int(row.time_ms) + int(row.get("penalty_ms", 0)))
+		offset_km += sector_km
+		precomputed_sector_rows.append(working_rows.duplicate(true))
+	sector = saved_sector
+	precomputed_final_rows = working_rows.duplicate(true)
+	has_precomputed_endurance = true
+
+
 func _advance_sector_endurance() -> void:
+	if has_precomputed_endurance and sector < precomputed_sector_rows.size():
+		rows = (precomputed_sector_rows[sector] as Array).duplicate(true)
+		sector += 1
+		return
 	var leader_total_ms := -1
 	for r: Dictionary in rows:
 		if bool(r.get("retired", false)):

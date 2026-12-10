@@ -1028,7 +1028,9 @@ func _launch_session() -> void:
 		}
 		if selected_mode == "championship":
 			choices["save_path"] = "user://championship_event_v1.json"
-			choices["carry_championship_points"] = true
+			# Pendiente de la feature de guardado en áreas de servicio:
+			# por ahora las partidas nuevas no arrastran puntos de sesiones anteriores.
+			choices["carry_championship_points"] = false
 		elif country == "cdi":
 			choices["save_path"] = "user://cdi_rally_event_v1.json"
 		if not manager.begin_event(choices):
