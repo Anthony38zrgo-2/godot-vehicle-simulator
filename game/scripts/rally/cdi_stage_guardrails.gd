@@ -11,6 +11,8 @@ const COLL_TOP_Y := 1.04 * HEIGHT_SCALE
 const PANEL_LEN_M := 4.0
 const SAMPLE_STEP_M := 2.0
 const ROAD_EDGE_OFFSET_M := 3.35
+const SHOULDER_MARGIN_M := 0.35
+const MAX_SHOULDER_DROP_M := 0.22
 
 # Switchback / serpentin zones per stage where cliff-facing edges get guardrails.
 const SERPENTIN_ZONES := {
@@ -41,9 +43,9 @@ const EXPLICIT_RUNS := {
 		[3990.0, 4075.0, 1.0],
 		# Horquilla 3 izquierda en nieve, curva mas cerrada de Ticlio (R=6.1m, ext. der.)
 		[4695.0, 4750.0, 1.0],
-		# Extension tras guardarrail bakeado (termina ~5256m) en salida de curva rapida
+		# Extension tras guardarrail bakeado (termina ~5297m en map_course) en salida de curva rapida
 		# en contraperalte (-2.8%) sobre el mayor barranco del tramo (11.6-15.6m)
-		[5258.0, 5325.0, 1.0],
+		[5298.0, 5325.0, 1.0],
 	],
 }
 
@@ -200,6 +202,15 @@ func _ray(space: PhysicsDirectSpaceState3D, mask: int, p: Vector3, reach: float 
 	return space.intersect_ray(q)
 
 
+func _is_road_hit(hit: Dictionary) -> bool:
+	if hit.is_empty() or hit.collider == null:
+		return false
+	var col: Object = hit.collider
+	if col.has_meta("is_stage_road") and bool(col.get_meta("is_stage_road")):
+		return true
+	return "collision_road" in String(col.name).to_lower()
+
+
 func _probe_shoulder(pts: PackedVector3Array, dists: PackedFloat64Array, pk: float,
 		side: float, space: PhysicsDirectSpaceState3D, mask: int) -> Dictionary:
 	var i := clampi(dists.bsearch(pk), 1, pts.size() - 2)
@@ -208,17 +219,48 @@ func _probe_shoulder(pts: PackedVector3Array, dists: PackedFloat64Array, pk: flo
 	var fwd := Vector3(heading.x, 0.0, heading.z).normalized()
 	var outward := fwd.cross(Vector3.UP) * side
 
-	var curb_pos := center + outward * ROAD_EDGE_OFFSET_M
+	# Locate the actual outer edge of the road surface so tight hairpins and narrow
+	# sections do not push the guardrail off the shoulder down the cliff talus.
+	var found_road := false
+	var road_edge_off := 0.0
+	var road_edge_y := center.y
+	var off := ROAD_EDGE_OFFSET_M
+	while off >= 1.4:
+		var hr := _ray(space, mask, center + outward * off, 8.0)
+		if _is_road_hit(hr):
+			found_road = true
+			road_edge_off = off
+			road_edge_y = float(hr.position.y)
+			break
+		off -= 0.20
+
+	var target_off := minf(ROAD_EDGE_OFFSET_M, road_edge_off + SHOULDER_MARGIN_M) if found_road else ROAD_EDGE_OFFSET_M
+	var curb_pos := center + outward * target_off
 	var h0 := _ray(space, mask, curb_pos, 8.0)
 	if h0.is_empty():
 		return {"pk": pk, "pos": curb_pos, "has_ground": false, "exposed": false}
 
-	var pos := Vector3(curb_pos.x, float(h0.position.y) - 0.03, curb_pos.z)
+	var hit_y := float(h0.position.y)
+	if found_road and road_edge_y - hit_y > MAX_SHOULDER_DROP_M:
+		# Pull inward toward the road edge until the post sits on solid shoulder ground.
+		var min_off := maxf(1.8, road_edge_off + 0.10)
+		var try_off := target_off - 0.15
+		while try_off >= min_off:
+			var ht := _ray(space, mask, center + outward * try_off, 8.0)
+			if not ht.is_empty():
+				curb_pos = center + outward * try_off
+				hit_y = float(ht.position.y)
+				if road_edge_y - hit_y <= MAX_SHOULDER_DROP_M:
+					break
+			try_off -= 0.15
+		hit_y = maxf(hit_y, road_edge_y - MAX_SHOULDER_DROP_M)
+
+	var pos := Vector3(curb_pos.x, hit_y - 0.03, curb_pos.z)
 	var h_near := _ray(space, mask, center + outward * 8.2, 12.0)
 	var h_far := _ray(space, mask, center + outward * 15.2, 18.0)
 	var exposed := false
 	if not h_near.is_empty() and not h_far.is_empty():
-		var zc := float(h0.position.y)
+		var zc := hit_y
 		var zn := float(h_near.position.y)
 		var zf := float(h_far.position.y)
 		exposed = (zc - zn >= 1.3 and zc - zf >= 4.5 and zn - zf >= 2.0)
