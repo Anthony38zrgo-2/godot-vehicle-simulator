@@ -8,6 +8,7 @@ mod stage_grass;
 mod suspension_rig;
 mod telemetry_async;
 mod tire_solver;
+mod trigger_haptics;
 mod wheel_particles;
 
 use godot::prelude::*;

@@ -33,6 +33,8 @@ var brake_release_speed_per_second := 0.0
 var steering_return_speed_per_second := 0.0
 var vibration_minimum_speed_kmh := 0.0
 var vibration_settings: Dictionary = {}
+var longitudinal_trigger_haptics: Dictionary = {}
+var chassis_haptics: Dictionary = {}
 
 
 static func load_from_path(path: String) -> InputProfile:
@@ -269,6 +271,12 @@ func _collect_vibration(raw_vibration: Variant) -> void:
 			errors.append("vibration band '%s' must be an object" % band_name)
 			continue
 		vibration_settings[band_name] = _read_vibration_band(band_name, band)
+	longitudinal_trigger_haptics = {}
+	if vibration.has("longitudinal_trigger_haptics"):
+		longitudinal_trigger_haptics = _read_longitudinal_trigger_haptics(vibration["longitudinal_trigger_haptics"])
+	chassis_haptics = {}
+	if vibration.has("chassis_haptics"):
+		chassis_haptics = _read_chassis_haptics(vibration["chassis_haptics"])
 
 
 func _read_vibration_band(band_name: String, band: Dictionary) -> Dictionary:
@@ -299,3 +307,125 @@ func _read_slip_angle(band_name: String, field_name: String, angle: float) -> fl
 		errors.append("vibration band '%s' %s %f is outside [%f, %f]" % [band_name, field_name, angle, MINIMUM_SLIP_ANGLE_RAD, MAXIMUM_SLIP_ANGLE_RAD])
 		return MINIMUM_SLIP_ANGLE_RAD
 	return angle
+
+
+func _read_longitudinal_trigger_haptics(raw_cfg: Variant) -> Dictionary:
+	if typeof(raw_cfg) != TYPE_DICTIONARY:
+		errors.append("longitudinal_trigger_haptics must be an object")
+		return {}
+	var cfg: Dictionary = raw_cfg
+	var result: Dictionary = {}
+	result["enabled"] = bool(cfg.get("enabled", true))
+	var mode := String(cfg.get("hardware_mode", "auto"))
+	if mode not in ["auto", "impulse_triggers", "dual_motor_fallback"]:
+		errors.append("longitudinal_trigger_haptics hardware_mode '%s' is invalid" % mode)
+		mode = "auto"
+	result["hardware_mode"] = mode
+	var deadzone := float(cfg.get("trigger_deadzone", 0.05))
+	if deadzone < MINIMUM_DEADZONE or deadzone > MAXIMUM_DEADZONE:
+		errors.append("longitudinal_trigger_haptics trigger_deadzone %f is outside [%f, %f]" % [deadzone, MINIMUM_DEADZONE, MAXIMUM_DEADZONE])
+		deadzone = 0.05
+	result["trigger_deadzone"] = deadzone
+	for speed_field in ["lt_min_speed_kmh", "rt_min_speed_kmh"]:
+		var spd := float(cfg.get(speed_field, 0.0))
+		if spd < 0.0 or spd > 100.0:
+			errors.append("longitudinal_trigger_haptics %s %f is outside [0, 100]" % [speed_field, spd])
+			spd = 0.0
+		result[speed_field] = spd
+	var engage := float(cfg.get("engage_slip_ratio_fraction", 0.72))
+	if engage < 0.2 or engage > 1.0:
+		errors.append("longitudinal_trigger_haptics engage_slip_ratio_fraction %f is outside [0.2, 1.0]" % engage)
+		engage = 0.72
+	result["engage_slip_ratio_fraction"] = engage
+	var release := float(cfg.get("release_slip_ratio_fraction", 0.65))
+	if release < 0.1 or release > engage:
+		errors.append("longitudinal_trigger_haptics release_slip_ratio_fraction %f must be in [0.1, %f]" % [release, engage])
+		release = minf(0.65, engage)
+	result["release_slip_ratio_fraction"] = release
+	var residual := float(cfg.get("residual_slip_ratio_fraction", 1.65))
+	if residual <= 1.0 or residual > 5.0:
+		errors.append("longitudinal_trigger_haptics residual_slip_ratio_fraction %f is outside (1.0, 5.0]" % residual)
+		residual = 1.65
+	result["residual_slip_ratio_fraction"] = residual
+	var pre_peak := float(cfg.get("pre_peak_intensity_fraction", 0.35))
+	if pre_peak < 0.05 or pre_peak > 0.95:
+		errors.append("longitudinal_trigger_haptics pre_peak_intensity_fraction %f is outside [0.05, 0.95]" % pre_peak)
+		pre_peak = 0.35
+	result["pre_peak_intensity_fraction"] = pre_peak
+	for profile_key in ["impulse_triggers", "dual_motor_fallback"]:
+		if not cfg.has(profile_key) or typeof(cfg[profile_key]) != TYPE_DICTIONARY:
+			errors.append("longitudinal_trigger_haptics.%s must be an object" % profile_key)
+			continue
+		var sub: Dictionary = cfg[profile_key]
+		var parsed_sub: Dictionary = {}
+		for channel_key in ["lt_brake", "rt_throttle"]:
+			if not sub.has(channel_key) or typeof(sub[channel_key]) != TYPE_DICTIONARY:
+				errors.append("longitudinal_trigger_haptics.%s.%s must be an object" % [profile_key, channel_key])
+				continue
+			parsed_sub[channel_key] = _read_trigger_channel_profile("%s.%s" % [profile_key, channel_key], sub[channel_key])
+		result[profile_key] = parsed_sub
+	return result
+
+
+func _read_trigger_channel_profile(label: String, channel: Dictionary) -> Dictionary:
+	var min_mag := _read_magnitude(label, channel, "min_magnitude")
+	var max_mag := _read_magnitude(label, channel, "max_magnitude")
+	if min_mag > max_mag:
+		errors.append("trigger haptics '%s' min_magnitude %f exceeds max_magnitude %f" % [label, min_mag, max_mag])
+		min_mag = max_mag
+	var min_pps := float(channel.get("min_pulses_per_second", -1.0))
+	var max_pps := float(channel.get("max_pulses_per_second", -1.0))
+	if min_pps < MINIMUM_PULSES_PER_SECOND or min_pps > MAXIMUM_PULSES_PER_SECOND:
+		errors.append("trigger haptics '%s' min_pulses_per_second %f is outside [%f, %f]" % [label, min_pps, MINIMUM_PULSES_PER_SECOND, MAXIMUM_PULSES_PER_SECOND])
+		min_pps = 8.0
+	if max_pps < min_pps or max_pps > MAXIMUM_PULSES_PER_SECOND:
+		errors.append("trigger haptics '%s' max_pulses_per_second %f is outside [%f, %f]" % [label, max_pps, min_pps, MAXIMUM_PULSES_PER_SECOND])
+		max_pps = maxf(min_pps, 16.0)
+	var min_duty := float(channel.get("min_duty_cycle", -1.0))
+	var max_duty := float(channel.get("max_duty_cycle", -1.0))
+	if min_duty < 0.05 or min_duty > 1.0:
+		errors.append("trigger haptics '%s' min_duty_cycle %f is outside [0.05, 1.0]" % [label, min_duty])
+		min_duty = 0.25
+	if max_duty < min_duty or max_duty > 1.0:
+		errors.append("trigger haptics '%s' max_duty_cycle %f is outside [%f, 1.0]" % [label, max_duty, min_duty])
+		max_duty = maxf(min_duty, 0.55)
+	var min_dur := float(channel.get("min_pulse_duration_s", -1.0))
+	if min_dur < 0.005 or min_dur > 0.25:
+		errors.append("trigger haptics '%s' min_pulse_duration_s %f is outside [0.005, 0.25]" % [label, min_dur])
+		min_dur = 0.025
+	return {
+		"min_magnitude": min_mag,
+		"max_magnitude": max_mag,
+		"min_pulses_per_second": min_pps,
+		"max_pulses_per_second": max_pps,
+		"min_duty_cycle": min_duty,
+		"max_duty_cycle": max_duty,
+		"min_pulse_duration_s": min_dur,
+	}
+
+
+func _read_chassis_haptics(raw_cfg: Variant) -> Dictionary:
+	if typeof(raw_cfg) != TYPE_DICTIONARY:
+		errors.append("chassis_haptics must be an object")
+		return {}
+	var cfg: Dictionary = raw_cfg
+	var duck := float(cfg.get("fallback_duck_when_trigger_active", 0.45))
+	if duck < 0.0 or duck > 1.0:
+		errors.append("chassis_haptics fallback_duck_when_trigger_active %f is outside [0, 1]" % duck)
+		duck = 0.45
+	var result: Dictionary = {
+		"enabled": bool(cfg.get("enabled", true)),
+		"fallback_duck_when_trigger_active": duck,
+	}
+	for section in ["puddle", "collision", "jump_landing"]:
+		if not cfg.has(section) or typeof(cfg[section]) != TYPE_DICTIONARY:
+			errors.append("chassis_haptics.%s must be an object" % section)
+			continue
+		result[section] = (cfg[section] as Dictionary).duplicate(true)
+	for opt_section in ["mud", "snow"]:
+		if cfg.has(opt_section):
+			if typeof(cfg[opt_section]) != TYPE_DICTIONARY:
+				errors.append("chassis_haptics.%s must be an object" % opt_section)
+				continue
+			result[opt_section] = (cfg[opt_section] as Dictionary).duplicate(true)
+	return result

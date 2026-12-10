@@ -25,6 +25,9 @@ signal garage_menu_requested
 @export var action_assistance_2: String = InputBindings.AID_2
 @export var action_assistance_3: String = InputBindings.AID_3
 
+const LongitudinalTriggerHapticsScript := preload("res://scripts/input/longitudinal_trigger_haptics.gd")
+const ChassisHapticsScript := preload("res://scripts/input/chassis_haptics.gd")
+
 var vehicle: RallyEscortVehicle
 var spawn_position: Vector3 = Vector3.ZERO
 var spawn_yaw: float = 0.0
@@ -34,6 +37,9 @@ var brake_release_value: float = 0.0
 var steering_return_speed_pending: bool = false
 var start_handbrake_held: bool = false
 var _steering_joypad := -1
+var _haptics_joypad := -1
+var trigger_haptics := LongitudinalTriggerHapticsScript.new()
+var chassis_haptics := ChassisHapticsScript.new()
 
 func arm_start_handbrake() -> void:
 	start_handbrake_held = true
@@ -60,6 +66,12 @@ func _ready() -> void:
 		return
 	set_spawn_pose(vehicle.global_position, vehicle.global_rotation.y)
 	steering_return_speed_pending = true
+	if not vehicle.tyre_contact_impact.is_connected(_on_vehicle_tyre_contact_impact):
+		vehicle.tyre_contact_impact.connect(_on_vehicle_tyre_contact_impact)
+
+
+func _on_vehicle_tyre_contact_impact(wheel_index: int, strength: float) -> void:
+	chassis_haptics.notify_wheel_touchdown(wheel_index, strength)
 
 
 func set_spawn_pose(position: Vector3, yaw: float) -> void:
@@ -69,6 +81,9 @@ func set_spawn_pose(position: Vector3, yaw: float) -> void:
 
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
+	if not enabled:
+		chassis_haptics.reset()
+		trigger_haptics.stop()
 	if not enabled and vehicle != null:
 		vehicle.throttle_input = 0.0
 		vehicle.brake_input = 0.0
@@ -77,9 +92,17 @@ func set_controls_enabled(enabled: bool) -> void:
 		vehicle.clutch_input = 0.0
 
 
+func _exit_tree() -> void:
+	chassis_haptics.reset()
+	trigger_haptics.stop()
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PAUSED and is_instance_valid(vehicle) and _steering_joypad >= 0:
-		_clear_gamepad_steering()
+	if what == NOTIFICATION_PAUSED:
+		chassis_haptics.reset()
+		trigger_haptics.stop()
+		if is_instance_valid(vehicle) and _steering_joypad >= 0:
+			_clear_gamepad_steering()
 
 
 func _clear_gamepad_steering() -> void:
@@ -115,13 +138,15 @@ func _physics_process(delta: float) -> void:
 	process_reset_control()
 	process_camera_control()
 	var next_gear := resolve_manual_gear_request()
+	var connected_pads := Input.get_connected_joypads()
 	vehicle.throttle_input = throttle_value
 	vehicle.brake_input = brake_value
-	_apply_steering_input(input_profile, Input.get_connected_joypads())
+	_apply_steering_input(input_profile, connected_pads)
 	vehicle.handbrake_input = handbrake_value
 	vehicle.clutch_input = clutch_value
 	if next_gear != vehicle.current_gear:
 		vehicle.shift(next_gear - vehicle.current_gear)
+	_update_trigger_haptics(delta, input_profile, connected_pads)
 
 
 func action_strength(action: String) -> float:
@@ -198,6 +223,51 @@ func _steering_axis_strength(bindings: Array, action: String, pad: int) -> float
 		if event is InputEventJoypadMotion and (event.device <= 0 or event.device == pad):
 			strength = maxf(strength, Input.get_joy_axis(pad, event.axis) * signf(event.axis_value))
 	return InputProfile.remap_axis_deadzone(strength, InputMap.action_get_deadzone(action)) if strength > 0.0 else 0.0
+
+
+func _trigger_axis_strength(action: String, pad: int) -> float:
+	if action.is_empty() or not InputMap.has_action(action):
+		return 0.0
+	var strength := 0.0
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventJoypadMotion and (event.device <= 0 or event.device == pad):
+			strength = maxf(strength, Input.get_joy_axis(pad, event.axis) * signf(event.axis_value))
+	return clampf(strength, 0.0, 1.0)
+
+
+func _update_trigger_haptics(delta: float, profile: InputProfile, pads: Array[int]) -> void:
+	if pads.is_empty() or profile == null:
+		_haptics_joypad = -1
+		chassis_haptics.reset()
+		trigger_haptics.stop()
+		return
+	var active_pad := -1
+	var lt_raw := 0.0
+	var rt_raw := 0.0
+	for pad: int in pads:
+		var cand_lt := _trigger_axis_strength(action_brakes, pad)
+		var cand_rt := _trigger_axis_strength(action_throttle, pad)
+		if cand_lt > 0.0 or cand_rt > 0.0:
+			if cand_lt + cand_rt >= lt_raw + rt_raw:
+				active_pad = pad
+				lt_raw = cand_lt
+				rt_raw = cand_rt
+	if active_pad >= 0:
+		_haptics_joypad = active_pad
+	elif _steering_joypad >= 0 and pads.has(_steering_joypad):
+		active_pad = _steering_joypad
+		_haptics_joypad = _steering_joypad
+	elif _haptics_joypad >= 0 and pads.has(_haptics_joypad):
+		active_pad = _haptics_joypad
+	else:
+		_haptics_joypad = -1
+	if active_pad < 0:
+		chassis_haptics.reset()
+		trigger_haptics.stop()
+		return
+	var chassis_motors := chassis_haptics.update_from_vehicle(delta, profile, vehicle)
+	var duck := float(profile.chassis_haptics.get("fallback_duck_when_trigger_active", 0.45))
+	trigger_haptics.update_from_vehicle(delta, profile, vehicle, lt_raw, rt_raw, active_pad, pads, chassis_motors, duck)
 
 
 func _digital_steering_pressed(bindings: Array, pads: Array[int]) -> bool:

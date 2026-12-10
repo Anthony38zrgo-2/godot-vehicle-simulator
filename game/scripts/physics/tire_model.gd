@@ -758,6 +758,38 @@ func sync_rust_state_to_dict(index: int) -> void:
 	_rust_state_dirty[index] = false
 
 
+func get_wheel_effective_slip_ratio(index: int) -> float:
+	if index < 0 or index >= 4:
+		return 0.0
+	if _rust_state_dirty[index]:
+		var out: PackedFloat64Array = _last_rust_out[index]
+		var row := _rust_out_base[index]
+		if out.size() >= row + RUST_OUTPUT_STRIDE:
+			return float(out[row + 10])
+	if index < states.size():
+		return float(states[index].get("effective_slip_ratio", 0.0))
+	return 0.0
+
+
+func get_wheel_contact_blend(index: int) -> float:
+	if index < 0 or index >= 4:
+		return 0.0
+	if _rust_state_dirty[index]:
+		var out: PackedFloat64Array = _last_rust_out[index]
+		var row := _rust_out_base[index]
+		if out.size() >= row + RUST_OUTPUT_STRIDE:
+			return float(out[row + 38])
+	if index < states.size():
+		return float(states[index].get("contact_blend", 0.0))
+	return 0.0
+
+
+func get_wheel_longitudinal_peak_slip(index: int) -> float:
+	if index >= 0 and index < axle_profiles.size():
+		return maxf(float(axle_profiles[index].get("longitudinal_peak_slip_ratio", 0.2)), 0.01)
+	return 0.2
+
+
 ## Vía rápida para step(): 1 sola llamada FFI (frame + evaluate_wheel) sin 73 escrituras de Dictionary.
 ## Devuelve PackedFloat64Array(43) o vacío si no hay backend Rust activo.
 func _pack_surface_row(profile: Dictionary) -> PackedFloat64Array:

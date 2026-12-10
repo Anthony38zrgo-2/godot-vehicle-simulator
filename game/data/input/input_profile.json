@@ -272,6 +272,105 @@
       "pulses_per_second": 12.0,
       "engage_slip_angle_rad": 0.1,
       "release_slip_angle_rad": 0.075
+    },
+    "longitudinal_trigger_haptics": {
+      "enabled": true,
+      "hardware_mode": "auto",
+      "trigger_deadzone": 0.05,
+      "lt_min_speed_kmh": 6.0,
+      "rt_min_speed_kmh": 0.0,
+      "engage_slip_ratio_fraction": 0.58,
+      "release_slip_ratio_fraction": 0.50,
+      "residual_slip_ratio_fraction": 1.90,
+      "pre_peak_intensity_fraction": 0.40,
+      "impulse_triggers": {
+        "lt_brake": {
+          "min_magnitude": 0.08,
+          "max_magnitude": 0.80,
+          "min_pulses_per_second": 10.0,
+          "max_pulses_per_second": 24.0,
+          "min_duty_cycle": 0.25,
+          "max_duty_cycle": 0.58,
+          "min_pulse_duration_s": 0.020
+        },
+        "rt_throttle": {
+          "min_magnitude": 0.08,
+          "max_magnitude": 0.82,
+          "min_pulses_per_second": 11.0,
+          "max_pulses_per_second": 26.0,
+          "min_duty_cycle": 0.25,
+          "max_duty_cycle": 0.58,
+          "min_pulse_duration_s": 0.018
+        }
+      },
+      "dual_motor_fallback": {
+        "lt_brake": {
+          "min_magnitude": 0.14,
+          "max_magnitude": 0.58,
+          "min_pulses_per_second": 7.0,
+          "max_pulses_per_second": 14.0,
+          "min_duty_cycle": 0.30,
+          "max_duty_cycle": 0.55,
+          "min_pulse_duration_s": 0.032
+        },
+        "rt_throttle": {
+          "min_magnitude": 0.14,
+          "max_magnitude": 0.78,
+          "min_pulses_per_second": 9.0,
+          "max_pulses_per_second": 18.0,
+          "min_duty_cycle": 0.28,
+          "max_duty_cycle": 0.52,
+          "min_pulse_duration_s": 0.028
+        }
+      }
+    },
+    "chassis_haptics": {
+      "enabled": true,
+      "fallback_duck_when_trigger_active": 0.45,
+      "puddle": {
+        "min_depth_mm": 4.0,
+        "full_drag_n": 1800.0,
+        "max_left_motor": 0.28,
+        "max_right_motor": 0.22,
+        "splash_boost": 0.14,
+        "splash_decay_s": 0.07
+      },
+      "mud": {
+        "min_factor": 0.15,
+        "full_drag_n": 1400.0,
+        "max_left_motor": 0.30,
+        "max_right_motor": 0.16,
+        "entry_boost": 0.10,
+        "entry_decay_s": 0.09
+      },
+      "snow": {
+        "min_depth_mm": 2.0,
+        "full_depth_mm": 40.0,
+        "full_drag_n": 1200.0,
+        "max_left_motor": 0.20,
+        "max_right_motor": 0.24,
+        "entry_boost": 0.09,
+        "entry_decay_s": 0.07
+      },
+      "collision": {
+        "min_speed_kph": 10.0,
+        "full_speed_kph": 75.0,
+        "max_left_motor": 0.62,
+        "max_right_motor": 0.48,
+        "left_decay_s": 0.17,
+        "right_decay_s": 0.07,
+        "scrape_full_power_w": 65000.0,
+        "scrape_max_right_motor": 0.18
+      },
+      "jump_landing": {
+        "min_landing_speed_ms": 2.5,
+        "full_landing_speed_ms": 9.5,
+        "max_left_motor": 0.58,
+        "max_right_motor": 0.26,
+        "landing_decay_s": 0.16,
+        "wheel_touchdown_gain": 0.24,
+        "wheel_touchdown_decay_s": 0.07
+      }
     }
   }
 }
