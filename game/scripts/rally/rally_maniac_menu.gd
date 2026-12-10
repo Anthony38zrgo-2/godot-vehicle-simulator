@@ -1109,6 +1109,13 @@ func _load_registry() -> void:
 		var parsed: Variant = JSON.parse_string(text)
 		if parsed is Dictionary:
 			vehicle_registry = parsed
+			if _cdi_launch:
+				var vehicles: Dictionary = vehicle_registry.get("vehicles", {})
+				var overrides: Dictionary = _CatalogService.get_countries_stages().get("cdi_car_difficulty_overrides", {})
+				for car_key in overrides:
+					if vehicles.has(car_key):
+						var vehicle: Dictionary = vehicles[car_key]
+						vehicle.merge(overrides[car_key], true)
 			return
 	push_warning("No se pudo cargar el registro de vehículos desde " + REGISTRY_PATH)
 

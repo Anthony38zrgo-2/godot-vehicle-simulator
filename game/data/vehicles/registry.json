@@ -180,13 +180,13 @@
       "Stage": "russia_stage1_gaz_24_24_volga",
       "Proving": "gaz_24_24_volga",
       "Provenance": "HISTORICAL_PROVENANCE.json",
-      "SoundBank": "gt3-bank/v8-gaz-2424",
+      "SoundBank": "gt3-bank/zmz-402",
       "ValidateSoundHashes": true,
-      "DisplayName": "GAZ-24-24 Volga V8 (5.5L)",
-      "EngineType": "V8",
+      "DisplayName": "GAZ-24 Volga ZMZ-402",
+      "EngineType": "I4",
       "DifficultyTier": "medium",
       "DifficultyRank": 9,
-      "HandlingNote": "V8 pesado sin autoblocante"
+      "HandlingNote": "FR pesado, caja de 4 marchas y diferencial abierto"
     },
     "mustang67": {
       "Id": "ford_mustang_1967_289_2v",

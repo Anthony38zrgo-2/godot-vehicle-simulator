@@ -1,16 +1,16 @@
 {
   "chassis": {
     "center_of_gravity_height_offset": 0.0,
-    "front_weight_distribution": 0.583946,
+    "front_weight_distribution": 0.562,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
       "z": 1.0
     },
-    "vehicle_mass": 1751,
+    "vehicle_mass": 1610.2,
     "vehicle_mass_excludes_wheel_assemblies": true,
-    "vehicle_name": "GAZ-24-24 Volga V8 (5.5L ZMZ-2424)",
-    "target_cg_z_m": 0.59
+    "vehicle_name": "GAZ-24 Volga ZMZ-402",
+    "target_cg_z_m": 0.603
   },
   "geometry": {
     "wheelbase": 2.799924,
@@ -21,7 +21,7 @@
   },
   "physical_mass_inventory": {
     "schema_version": 2,
-    "base_budget_kilograms": 1751,
+    "base_budget_kilograms": 1610.2,
     "components": [
       {
         "budget": "vehicle_and_driver",
@@ -66,10 +66,10 @@
       },
       {
         "budget": "vehicle_and_driver",
-        "component_perimeter": "zmz_v8_with_accessories",
+        "component_perimeter": "zmz_402_with_accessories_and_clutch",
         "properties": {
-          "name": "zmz_v8_with_accessories",
-          "mass_kilograms": 264,
+          "name": "zmz_402_with_accessories_and_clutch",
+          "mass_kilograms": 181.0,
           "attachment": {
             "kind": "body"
           },
@@ -81,25 +81,25 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                23.859,
+                14.17381,
                 0,
                 0
               ],
               [
                 0,
-                25.432,
+                11.68204,
                 0
               ],
               [
                 0,
                 0,
-                22.5214
+                10.64883
               ]
             ]
           },
           "provenance": {
-            "source": "CDI road-car mass calibration",
-            "mass_origin": "estimated",
+            "source": "https://www.automotor.ru/page/ZMZ_V4",
+            "mass_origin": "reference",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated_box"
           }
@@ -107,10 +107,10 @@
       },
       {
         "budget": "vehicle_and_driver",
-        "component_perimeter": "automatic_gearbox_converter_and_fluid",
+        "component_perimeter": "four_speed_manual_gearbox",
         "properties": {
-          "name": "automatic_gearbox_converter_and_fluid",
-          "mass_kilograms": 83,
+          "name": "four_speed_manual_gearbox",
+          "mass_kilograms": 25.2,
           "attachment": {
             "kind": "body"
           },
@@ -122,25 +122,25 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                6.46086,
+                0.57729,
                 0,
                 0
               ],
               [
                 0,
-                6.59089,
+                0.54138,
                 0
               ],
               [
                 0,
                 0,
-                3.05717
+                0.34209
               ]
             ]
           },
           "provenance": {
-            "source": "CDI road-car mass calibration",
-            "mass_origin": "estimated",
+            "source": "https://www.gaz24.ru/biblio/GAZ-24-10_manual.pdf",
+            "mass_origin": "reference",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated_box"
           }
@@ -753,17 +753,17 @@
       "wheel_mass_kg": 19
     },
     "calibration": {
-      "source": "https://www.historicalreporter.ru/upload/iblock/233/233ef2ee8cc976e0ad7684cb08688411.pdf",
-      "reference_conditions": "GAZ-24-24 V8/automatic architecture documented; weight, axle split and 105 L tank are engineering estimates.",
-      "road_car_mass_without_fuel_or_tools_kg": 1640,
-      "reference_fuel_kg": 77.7,
-      "reference_front_axle_fraction": 0.56,
+      "source": "https://www.gaz24.ru/biblio/GAZ-24-10_manual.pdf",
+      "reference_conditions": "GAZ-24-10 drivetrain reference applied to existing GAZ-24 rally mass inventory. Engine, clutch and gearbox are accounted for once.",
+      "road_car_mass_without_fuel_or_tools_kg": 1499.2,
+      "reference_fuel_kg": 40.7,
+      "reference_front_axle_fraction": 0.54,
       "estimated_movable_assembly_kg_per_corner_excluding_rotating_wheel": [
         18,
         42
       ],
       "conditions": "Reference includes one spare; CDI inventory adds crew, tools and a second spare. The fuel domain holds the dynamic fuel load.",
-      "inertia_basis": "Installed component masses and centers are estimates unless the reference notes otherwise. The residual shell tensor uses an equivalent box. The sprung CG height is an engineering target, and wheel positions use the runtime manifest."
+      "inertia_basis": "Installed centers and component inertia are estimates. The sprung CG targets use the previous profile's mass moments corrected for the engine and gearbox replacement."
     }
   }
 }

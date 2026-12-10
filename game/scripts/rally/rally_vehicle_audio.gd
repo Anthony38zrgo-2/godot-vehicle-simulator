@@ -145,7 +145,6 @@ const SurfaceMixer = preload("res://scripts/audio/surface_mix.gd")
 const PhaseLockedEngineBank = preload("res://scripts/audio/phase_locked_engine_bank.gd")
 const SweepGranularEngineBank = preload("res://scripts/audio/sweep_granular_engine_bank.gd")
 const EngineLowMidSynth = preload("res://scripts/audio/engine_lowmid_synth.gd")
-const LOWMID_SYNTH_ENABLED := false
 
 const ENGINE_VOLUME_BASE := 0.269
 const ENGINE_VOLUME_ACCELERATION := 0.112
@@ -156,6 +155,7 @@ const LOAD_TIMBRE_RPM_OFFSET := 380.0
 
 @export var vehicle_path: NodePath
 @export_file("*.json") var engine_bank_manifest_path: String = ""
+@export var lowmid_synth_enabled: bool = false
 @export var use_emitter_position_override := false
 @export var engine_position_override := Vector3.ZERO
 @export var exhaust_position_override := Vector3.ZERO
@@ -530,7 +530,7 @@ func play_layer(voices: Array[SampleVoice]) -> void:
 
 
 func _configure_lowmid_synth(parsed_bank: Dictionary) -> void:
-	if not LOWMID_SYNTH_ENABLED:
+	if not lowmid_synth_enabled:
 		return
 	var candidates: Array[String] = []
 	if vehicle != null:

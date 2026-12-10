@@ -18,7 +18,7 @@
 friction = 0.9
 bounce = 0.0
 
-[node name="GAZ2424VolgaV8" type="RigidBody3D"]
+[node name="GAZ24VolgaZMZ402" type="RigidBody3D"]
 collision_layer = 2
 collision_mask = 1
 physics_material_override = SubResource("PhysicsMaterial_gaz24")
@@ -73,5 +73,6 @@ script = ExtResource("8_vfx")
 
 [node name="VehicleAudio" type="Node3D" parent="."]
 script = ExtResource("7_audio")
-engine_bank_manifest_path = "res://sounds/banks/gt3-bank/v8-gaz-2424/manifest.json"
+engine_bank_manifest_path = "res://sounds/banks/gt3-bank/zmz-402/manifest.json"
+lowmid_synth_enabled = true
 vehicle_path = NodePath("..")

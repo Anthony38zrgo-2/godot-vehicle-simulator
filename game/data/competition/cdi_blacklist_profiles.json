@@ -732,22 +732,22 @@
     },
     {
       "id": "gaz24",
-      "name": "GAZ-24-24 Volga V8 (5.5L)",
+      "name": "GAZ-24 Volga ZMZ-402",
       "drivetrain": "FR",
-      "mass_kg": 1751.0,
-      "power_cv": 194.9,
-      "torque_nm": 412.0,
-      "power_to_weight": 111.3,
+      "mass_kg": 1610.2,
+      "power_cv": 155.0,
+      "torque_nm": 224.0,
+      "power_to_weight": 96.3,
       "has_lsd": false,
       "fuel_delivery": "carburetor",
       "drum_brakes": true,
-      "base_pace_factor": 1.084,
+      "base_pace_factor": 1.093,
       "surface_pace_delta": { "gravel_mud": 0.018, "asphalt": 0.010, "asphalt_snow": 0.030 },
-      "altitude_climb_penalty": 0.028,
-      "hairpin_agility_delta": 0.026,
+      "altitude_climb_penalty": 0.032,
+      "hairpin_agility_delta": 0.021,
       "vulnerabilities": {
         "engine": 1.25,
-        "cooling": 1.90,
+        "cooling": 1.50,
         "transmission": 1.40,
         "suspension": 1.75,
         "steering": 1.55,
@@ -758,10 +758,10 @@
       },
       "failure_notes": {
         "brakes": "pérdida total de frenada en tambores Volga",
-        "cooling": "sobrecalentamiento crónico del V8 5.5L en vano estrecho",
+        "cooling": "temperatura alta del ZMZ-402 en ascensos prolongados",
         "suspension": "colapso de muelles y pivotes del tren delantero pesado",
         "steering": "fuga y holgura en dirección asistida",
-        "transmission": "estrés en caja automática 3G / puente trasero"
+        "transmission": "desgaste de sincronizadores y embrague de la caja manual"
       }
     },
     {

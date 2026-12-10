@@ -52,7 +52,7 @@ vehicle_path = NodePath("../Vehicle")
 [node name="RallyGaragePanel" parent="." instance=ExtResource("9_garage")]
 vehicle_path = NodePath("../Vehicle")
 team_id = "gaz24"
-team_name = "GAZ-24-24 Volga V8 (5.5L)"
+team_name = "GAZ-24 Volga ZMZ-402"
 circuit_id = "russia-stage-1"
 circuit_name = "Rusia Stage 1"
 circuit_country = "Russia"

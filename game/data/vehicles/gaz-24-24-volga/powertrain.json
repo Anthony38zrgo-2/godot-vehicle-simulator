@@ -23,7 +23,7 @@
     "synchronizer_capacity_nm": 32.0,
     "synchronizer_tolerance_rad_s": 0.12,
     "clutch_out_rpm_offset": 300.0,
-    "constant_brake_ratio": 0.012,
+    "constant_brake_ratio": 0.018,
     "differential": {
       "type": "open",
       "preload_nm": 0.0,
@@ -45,7 +45,7 @@
     "downshift_rev_matching_enabled": false,
     "driveline_compliance": {
       "enabled": true,
-      "output_inertia_kg_m2": 0.32,
+      "output_inertia_kg_m2": 0.26,
       "stiffness_nm_per_rad": 18000.0,
       "damping_nms_per_rad": 270.0,
       "backlash_rad": 0.05,
@@ -63,46 +63,47 @@
       "mount_tau_s": 0.022,
       "driveshaft_roll_fraction": 0.3,
       "mount_model": "second_order",
-      "roll_inertia_kg_m2": 8.5,
-      "pitch_inertia_kg_m2": 12.0,
+      "roll_inertia_kg_m2": 5.5,
+      "pitch_inertia_kg_m2": 8.0,
       "mount_frequency_hz": 8.0,
       "mount_damping_ratio": 0.25,
       "snubber_angle_deg": 7.0,
       "snubber_stiffness_factor": 6.0,
       "transaxle_pitch_fraction": 0.0
     },
-    "final_drive": 4.1,
+    "final_drive": 3.9,
     "front_torque_split": 0.0,
-    "gear_inertia": 0.02,
+    "gear_inertia": 0.015,
     "gear_ratios": [
-      2.4,
-      1.47,
+      3.5,
+      2.26,
+      1.45,
       1.0
     ],
     "handbrake_torque_fraction": 1.0,
     "idle_disengagement_hysteresis_rpm": 120.0,
-    "idle_rpm": 650.0,
-    "max_clutch_torque_ratio": 1.4,
-    "max_rpm": 5200.0,
-    "max_torque": 412.0,
-    "motor_moment": 0.24,
-    "reverse_ratio": 2.0,
-    "shift_time": 0.08,
+    "idle_rpm": 800.0,
+    "max_clutch_torque_ratio": 1.45,
+    "max_rpm": 5800.0,
+    "max_torque": 224.48768,
+    "motor_moment": 0.19,
+    "reverse_ratio": 3.54,
+    "shift_time": 0.12,
     "thermal": {
-      "engine_block_heat_capacity_joules_per_kelvin": 65000.0,
+      "engine_block_heat_capacity_joules_per_kelvin": 48000.0,
       "engine_block_heat_fraction": 0.1,
       "engine_to_oil_conductance_watts_per_kelvin": 380.0,
       "engine_to_water_conductance_watts_per_kelvin": 850.0,
       "exhaust_heat_fraction": 0.6,
       "heat_generation_per_mechanical_power": 1.5,
-      "idle_heat_generation_watts": 12000.0,
+      "idle_heat_generation_watts": 6500.0,
       "solar_heat_gain_w_per_kw_m2": 80.0,
       "initial_engine_block_temperature_celsius": 85.0,
       "initial_oil_temperature_celsius": 85.0,
       "initial_water_temperature_celsius": 82.0,
       "minimum_hot_engine_torque_fraction": 0.85,
       "oil_critical_temperature_celsius": 135.0,
-      "oil_heat_capacity_joules_per_kelvin": 15000.0,
+      "oil_heat_capacity_joules_per_kelvin": 11000.0,
       "oil_heat_fraction": 0.09,
       "oil_hot_derating_temperature_celsius": 120.0,
       "oil_minimum_cold_engine_torque_fraction": 0.88,
@@ -133,71 +134,63 @@
         "pressure_recovery": 0.75
       },
       "water_critical_temperature_celsius": 115.0,
-      "water_heat_capacity_joules_per_kelvin": 28000.0,
+      "water_heat_capacity_joules_per_kelvin": 26000.0,
       "water_heat_fraction": 0.2,
       "water_hot_derating_temperature_celsius": 105.0,
       "water_minimum_cold_engine_torque_fraction": 0.95,
       "water_optimal_maximum_temperature_celsius": 95.0,
       "water_optimal_minimum_temperature_celsius": 75.0
     },
-    "torque_attack_rate_nm_s": 2200.0,
+    "torque_attack_rate_nm_s": 1600.0,
     "torque_curve": [
       [
-        0.076923,
+        0.068965517,
         0.0
       ],
       [
-        0.125,
-        0.68
+        0.137931034,
+        0.468145474
       ],
       [
-        0.192308,
-        0.8
+        0.25862069,
+        0.704600677
       ],
       [
-        0.288462,
-        0.9
+        0.431034483,
+        0.914483528
       ],
       [
-        0.384615,
-        0.96
+        0.603448276,
+        0.981819581
       ],
       [
-        0.480769,
+        0.724137931,
         1.0
       ],
       [
-        0.576923,
-        0.96
+        0.827586207,
+        0.982491995
       ],
       [
-        0.673077,
-        0.9
+        0.862068966,
+        0.960322506
       ],
       [
-        0.769231,
-        0.83
+        0.896551724,
+        0.935276239
       ],
       [
-        0.846154,
-        0.755
-      ],
-      [
-        0.923077,
-        0.64
+        0.965517241,
+        0.818086053
       ],
       [
         1.0,
-        0.48
-      ],
-      [
-        1.076923,
-        0.0
+        0.738006927
       ]
     ],
-    "variable_drag_ratio": 0.038,
-    "final_drive_gravel": 4.3,
-    "final_drive_tarmac": 4.1,
+    "variable_drag_ratio": 0.02,
+    "final_drive_gravel": 4.1,
+    "final_drive_tarmac": 3.9,
     "final_drive_preset": "tarmac",
     "clutch": {
       "bite_start": 0.25,
@@ -221,7 +214,7 @@
       }
     },
     "throttle_response": {
-      "tau_up_s": 0.11,
+      "tau_up_s": 0.12,
       "tau_down_s": 0.15,
       "rpm_reference": 2600.0,
       "rpm_scale_min": 0.65,

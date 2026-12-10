@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "vehicle_identifier": "gaz_24_24_volga",
-  "profile_name": "GAZ-24-24 Volga V8 (1971, ZMZ-2424 5.53L KGB) \u2014 engineering profile",
+  "profile_name": "GAZ-24 Volga ZMZ-402 2.45 L Rally",
   "units": "SI",
   "coordinate_contract": {
     "forward": "-Z",

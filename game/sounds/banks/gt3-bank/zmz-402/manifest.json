@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "vehicle_id": "gaz_24_24_volga",
+  "engine_position": [
+    0.0,
+    0.62,
+    -1.25
+  ],
+  "exhaust_position": [
+    -0.44,
+    0.3,
+    2.52
+  ],
+  "whine": [
+    "res://sounds/banks/commons/whinelo.wav",
+    "res://sounds/banks/commons/whinehi.wav"
+  ],
+  "backfire": [
+    "res://sounds/banks/commons/backfire_ext_1.wav",
+    "res://sounds/banks/commons/backfire_ext_2.wav",
+    "res://sounds/banks/commons/backfire_ext_3.wav",
+    "res://sounds/banks/commons/backfire_ext_4.wav"
+  ],
+  "source": "Gran Turismo 3: A-Spec, 20601 - Mini Cooper 1.3i (L4 OHV NA), engine + exhaust_normal0_turbo0. Original PCM and SPU2 loop boundaries.",
+  "sound_id": 20601,
+  "samples": [
+    {
+      "file": "engine/zmz402_engine_layer00_01000rpm.wav",
+      "sha256": "0a4c2d8586f1c889d43f17abbc27802e442c4d7a562f7b9a64fe254e17b4a8ad",
+      "rate_hz": 19251,
+      "base_rpm": 1000,
+      "loop": {
+        "start_s": 0.01892109500805153,
+        "end_s": 0.3389044724949353
+      },
+      "key": "zmz402_engine_layer00_01000rpm"
+    },
+    {
+      "file": "engine/zmz402_engine_layer01_02000rpm.wav",
+      "sha256": "c25c4ef762d5464be60dc55fff25c597f9affd0485d4f0af1783bdf1b492f823",
+      "rate_hz": 18820,
+      "base_rpm": 2000,
+      "loop": {
+        "start_s": 0.09969447396386823,
+        "end_s": 0.6977816153028693
+      },
+      "key": "zmz402_engine_layer01_02000rpm"
+    },
+    {
+      "file": "engine/zmz402_engine_layer02_03000rpm.wav",
+      "sha256": "31a67ddd329b35aa5713d0fdf803025025f0e64ad52e7385c59922a01d9e1b3d",
+      "rate_hz": 19455,
+      "base_rpm": 3000,
+      "loop": {
+        "start_s": 0.00864816242611154,
+        "end_s": 0.49942174248265225
+      },
+      "key": "zmz402_engine_layer02_03000rpm"
+    },
+    {
+      "file": "engine/zmz402_engine_layer03_04000rpm.wav",
+      "sha256": "2ede5319abbf8db21704f0ecb1914966b89a49ce52f2b111cc7e89ff1c755076",
+      "rate_hz": 19617,
+      "base_rpm": 4000,
+      "loop": {
+        "start_s": 0.015713411836672273,
+        "end_s": 0.29118876484681655
+      },
+      "key": "zmz402_engine_layer03_04000rpm"
+    },
+    {
+      "file": "engine/zmz402_engine_layer04_05000rpm.wav",
+      "sha256": "9248a4c6953b4d2a128fe8aaf827caa6deaacd163bc33e7d6afe1145d6b04e2e",
+      "rate_hz": 20112,
+      "base_rpm": 5000,
+      "loop": {
+        "start_s": 0.2436480708035004,
+        "end_s": 0.5318342283214001
+      },
+      "key": "zmz402_engine_layer04_05000rpm"
+    },
+    {
+      "file": "engine/zmz402_engine_layer05_06000rpm.wav",
+      "sha256": "8144421b8fb539fd356608788c04483549e9524a65904b0ef5b5f538d85aae67",
+      "rate_hz": 20069,
+      "base_rpm": 6000,
+      "loop": {
+        "start_s": 0.020940256116398426,
+        "end_s": 0.3836887737306293
+      },
+      "key": "zmz402_engine_layer05_06000rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer00_00980rpm.wav",
+      "sha256": "fbf3fc311daab0f5552fc902c4622aae7ac172413276cb410150f0ab83688737",
+      "rate_hz": 20489,
+      "base_rpm": 980,
+      "loop": {
+        "start_s": 0.024610766752891797,
+        "end_s": 1.488225389233247
+      },
+      "key": "zmz402_exhaust_layer00_00980rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer01_01960rpm.wav",
+      "sha256": "b92d1dc7f0d931a037bb67a0099a8b2484f9077236a943c0ce5744fcc78e2de0",
+      "rate_hz": 18185,
+      "base_rpm": 1960,
+      "loop": {
+        "start_s": 0.04004674182018147,
+        "end_s": 0.6359224635688755
+      },
+      "key": "zmz402_exhaust_layer01_01960rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer02_02920rpm.wav",
+      "sha256": "396e7db362071d2f601b7a0b291436901961fdfb189363459ab92b99e6e706e4",
+      "rate_hz": 19046,
+      "base_rpm": 2920,
+      "loop": {
+        "start_s": 0.008833875879449754,
+        "end_s": 0.3234406174524835
+      },
+      "key": "zmz402_exhaust_layer02_02920rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer03_03890rpm.wav",
+      "sha256": "30fcbe0a1948cd0c334f7354bc034ba84f26f51693788613e6348cf641a04345",
+      "rate_hz": 19046,
+      "base_rpm": 3890,
+      "loop": {
+        "start_s": 0.019124750603801324,
+        "end_s": 0.5072062375301901
+      },
+      "key": "zmz402_exhaust_layer03_03890rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer04_05030rpm.wav",
+      "sha256": "f8b83d87a1b8ac5b377ff60b7d5a6a1c42cd9432fa80c1e19eb153864ff814f9",
+      "rate_hz": 20101,
+      "base_rpm": 5030,
+      "loop": {
+        "start_s": 0.19642057609074176,
+        "end_s": 0.7842520272623252
+      },
+      "key": "zmz402_exhaust_layer04_05030rpm"
+    },
+    {
+      "file": "exhaust/zmz402_exhaust_layer05_05890rpm.wav",
+      "sha256": "11620e0d8f896566c51fec47da91f093457e1c6cfc9af027eb73d0daf6f7c7f0",
+      "rate_hz": 20058,
+      "base_rpm": 5890,
+      "loop": {
+        "start_s": 0.015367932994316482,
+        "end_s": 0.37971133712234517
+      },
+      "key": "zmz402_exhaust_layer05_05890rpm"
+    }
+  ],
+  "engine": [
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer00_01000rpm.wav",
+      "reference": 1000,
+      "lower": 0,
+      "upper": 2000,
+      "mode": "idle",
+      "gain": 0.1693
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer01_02000rpm.wav",
+      "reference": 2000,
+      "lower": 1000,
+      "upper": 3000,
+      "mode": "continuous",
+      "gain": 0.17776
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer02_03000rpm.wav",
+      "reference": 3000,
+      "lower": 2000,
+      "upper": 4000,
+      "mode": "continuous",
+      "gain": 0.17159
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer03_04000rpm.wav",
+      "reference": 4000,
+      "lower": 3000,
+      "upper": 5000,
+      "mode": "continuous",
+      "gain": 0.23593
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer04_05000rpm.wav",
+      "reference": 5000,
+      "lower": 4000,
+      "upper": 6000,
+      "mode": "continuous",
+      "gain": 0.31382
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer05_06000rpm.wav",
+      "reference": 6000,
+      "lower": 5000,
+      "upper": 7300,
+      "mode": "continuous",
+      "gain": 0.3378
+    }
+  ],
+  "exhaust": [
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer00_00980rpm.wav",
+      "reference": 980,
+      "lower": 0,
+      "upper": 1960,
+      "mode": "idle",
+      "gain": 0.12422
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer01_01960rpm.wav",
+      "reference": 1960,
+      "lower": 980,
+      "upper": 2920,
+      "mode": "continuous",
+      "gain": 0.12245
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer02_02920rpm.wav",
+      "reference": 2920,
+      "lower": 1960,
+      "upper": 3890,
+      "mode": "continuous",
+      "gain": 0.1399
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer03_03890rpm.wav",
+      "reference": 3890,
+      "lower": 2920,
+      "upper": 5030,
+      "mode": "continuous",
+      "gain": 0.20471
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer04_05030rpm.wav",
+      "reference": 5030,
+      "lower": 3890,
+      "upper": 5890,
+      "mode": "continuous",
+      "gain": 0.26976
+    },
+    {
+      "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer05_05890rpm.wav",
+      "reference": 5890,
+      "lower": 5030,
+      "upper": 7300,
+      "mode": "continuous",
+      "gain": 0.27138
+    }
+  ]
+}
