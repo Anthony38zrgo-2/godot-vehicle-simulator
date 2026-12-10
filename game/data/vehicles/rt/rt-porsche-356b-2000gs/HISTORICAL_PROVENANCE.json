@@ -14,7 +14,7 @@
     "reference": "https://files.porsche.com/f/332100/bad79a6551/kat071-e-356-59-katalog.pdf"
   },
   "profile_json_sha256": {
-    "chassis.json": "a863b46e345bdfa1d41003d0e44210dea8d22e5dc6002a456ab7d5079a72cee7",
+    "chassis.json": "19d6e48e2269ebbae1731dfaf24f602e7221d166157a683b53de4e355f4a956f",
     "powertrain.json": "6438428aa6cd3e88ad687bf2a3d284df6fec65238b031c2285f7757b5e454644",
     "tires.json": "78318442260235a798c6eb4705862e64dc55365b65510b74c9efcc08dc33c96c",
     "vehicle.json": "d8e4622728be79deb79b5412f09ee0b58bb0a47c6d559634df5f5d5a6a8a7bd9",

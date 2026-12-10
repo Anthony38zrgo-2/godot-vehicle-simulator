@@ -1,15 +1,15 @@
 {
   "chassis": {
     "vehicle_name": "Porsche 356 A 1600 GS Carrera GT",
-    "vehicle_mass": 985.0,
+    "vehicle_mass": 955.0,
     "vehicle_mass_excludes_wheel_assemblies": true,
-    "front_weight_distribution": 0.39213,
+    "front_weight_distribution": 0.387763,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
       "z": 1.0
     },
-    "target_cg_z_m": 0.455
+    "target_cg_z_m": 0.454853
   },
   "geometry": {
     "wheelbase": 2.107367,
@@ -20,14 +20,14 @@
   },
   "physical_mass_inventory": {
     "schema_version": 2,
-    "base_budget_kilograms": 985.0,
+    "base_budget_kilograms": 955.0,
     "components": [
       {
         "budget": "vehicle_and_driver",
         "component_perimeter": "body_structure_trim_and_remaining_fixed_equipment",
         "properties": {
           "name": "body_structure_trim_and_remaining_fixed_equipment",
-          "mass_kilograms": 568.0,
+          "mass_kilograms": 538.0,
           "attachment": {
             "kind": "body"
           },
@@ -39,19 +39,19 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                693.13513,
+                656.52588,
                 0,
                 0
               ],
               [
                 0,
-                771.43867,
+                730.69367,
                 0
               ],
               [
                 0,
                 0,
-                140.41433
+                132.99808
               ]
             ]
           },
@@ -600,7 +600,7 @@
         16
       ],
       "conditions": "Reference includes one spare; CDI inventory adds crew, tools and a second spare. The fuel domain holds the dynamic fuel load.",
-      "inertia_basis": "Installed component masses and centers are estimates unless the reference notes otherwise. The residual shell tensor uses an equivalent box. The sprung CG height is an engineering target, and wheel positions use the runtime manifest."
+      "inertia_basis": "Installed component masses and centers are estimates unless the reference notes otherwise. The residual shell tensor uses an equivalent box. CDI removes 30 kg from the body, trim and fixed equipment, approximated as distributed about the same centroid and equivalent box. The sprung CG height is an engineering target, and wheel positions use the runtime manifest."
     }
   }
 }
