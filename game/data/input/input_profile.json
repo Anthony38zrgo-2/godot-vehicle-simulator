@@ -279,10 +279,10 @@
       "trigger_deadzone": 0.05,
       "lt_min_speed_kmh": 6.0,
       "rt_min_speed_kmh": 0.0,
-      "engage_slip_ratio_fraction": 0.58,
-      "release_slip_ratio_fraction": 0.50,
+      "engage_slip_ratio_fraction": 0.45,
+      "release_slip_ratio_fraction": 0.38,
       "residual_slip_ratio_fraction": 1.90,
-      "pre_peak_intensity_fraction": 0.40,
+      "pre_peak_intensity_fraction": 0.52,
       "impulse_triggers": {
         "lt_brake": {
           "min_magnitude": 0.08,
