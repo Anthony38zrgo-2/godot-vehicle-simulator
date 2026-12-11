@@ -1491,7 +1491,7 @@
   "generator": {
     "tool": "tools/rally/generate_cdi_pacenotes.py",
     "version": 1,
-    "source_fingerprint": "59d269ae74e416a274317c6bc960f4b3dd070b45eed347cfb1f2786ba3d74805",
+    "source_fingerprint": "0c392f98533337e44ffa65aea383196ab54183a6b6deba6cffbf45bb6bfc2973",
     "vocabulary": "cdi_curves_crests_steep_serpentin_unprotected_abyss"
   }
 }
