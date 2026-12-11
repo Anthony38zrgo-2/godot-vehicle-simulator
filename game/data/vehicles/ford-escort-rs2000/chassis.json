@@ -13,8 +13,8 @@
     "target_cg_z_m": 0.505
   },
   "geometry": {
-    "front_track": 1.293,
-    "rear_track": 1.313,
+    "front_track": 1.363,
+    "rear_track": 1.442,
     "wheelbase": 2.4,
     "front_axle_z": -1.2,
     "rear_axle_z": 1.2

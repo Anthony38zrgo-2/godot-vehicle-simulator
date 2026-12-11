@@ -6,14 +6,14 @@
     "recipe": "escort_mk1_crema_stylized.json",
     "blender_version": "5.2.0 LTS",
     "runtime_visuals": {
-      "kn5": "D:\\RallyManiacAssets\\asw-ford-escort-mk1-1300gt\\atcc_ford_escort_mk1_1300GT__street\\atcc_ford_escort_mk1_v2.kn5",
-      "recipe": "escort_mk1_crema_stylized.json",
-      "finish": "stylized_shadow_dither_psx_v2_seamless",
-      "fit": "Native KN5 dimensions preserved (wheelbase 2.372 m, front track 1.205 m, rear track 1.171 m, wheels R=0.271 m, W_f=0.176 m / W_r=0.185 m). Exterior-only welded mesh in light cream (crema claro) with opaque bluish Bayer4 cabin glass.",
+      "recipe": "escort_rs1600_1973_psx.json",
+      "finish": "escort_1973_porsche_911_shadow_dither",
+      "fit": "Uniformly scaled 1973 RS1600 exterior with original Escort wheels on donor track widths.",
       "cockpit_enabled": false,
-      "visual_damage_enabled": false
+      "visual_damage_enabled": false,
+      "texture": "ford_escort_rs2000_1971_chassis_escort_1973_escort_1973_psx_rgb555.png"
     },
-    "texture_finish": "stylized_shadow_dither_psx_v2_seamless",
+    "texture_finish": "escort_1973_porsche_911_shadow_dither",
     "cdi_fbx_exterior": {
       "fbx": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Cars\\Ford Escort RS1800.fbx",
       "fbx_sha256": "08e102bfc40fec1bacc23779250b4ac661d3293a7015f53a812465a8bdd90ad8",
@@ -25,15 +25,17 @@
       "fit": "Active chassis bounds, axle centers and tracks. Existing wheel meshes and setup."
     },
     "active_exterior": {
-      "model": "Ford Escort RS1600 1970",
-      "source_file": "D:\\RallyManiacAssets\\cars\\ford-escort-rs1600-1970\\source\\FordEscort_Jadi.obj",
-      "blend": "D:\\RallyManiacAssets\\cdi_fbx_psx\\escort\\revision_rs1600\\escort_rs1600_bandas.blend",
-      "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\escort\\revision_rs1600\\install_rs1600.py",
-      "finish": "RGB888 with 4x4 texel dither, height bands, dedicated glazing mask",
-      "geometry_fit": {
-        "reference": "https://historicdb.fia.com/sites/default/files/car_attachment/1601033401/homologation_form_number_5566_group_1.pdf#page=5",
-        "method": "FIA 5566 dimensions applied to the active GLB with longitudinal scaling and localized wheel arch widening. Wheels are centered by the runtime manifest."
-      }
+      "model": "Ford Escort RS1600 1973",
+      "source_archive": "D:/RallyManiacAssets/1973-ford-escort-rs1600.zip",
+      "source_archive_sha256": "d1d1daa9a2358561ece3eb90becfe1e01b4c3413756337ccc518165e9042a83d",
+      "mesh_in_archive": "source/Ford Escort RS1600.zip / Ford Escort RS1600.obj",
+      "recipe": "D:/RallyManiacAssets/tools/recipes/escort_rs1600_1973_psx.json",
+      "finish": "1024 atlas with baked paint shadows, PS1 dithering and Bayer 4x4 glazing",
+      "geometry_fit": "Donor exterior fitted by a uniform scale to a 2.4 m wheelbase and aligned to its original axle midpoints."
+    },
+    "active_wheels": {
+      "model": "Ford Escort before the 1973 exterior replacement",
+      "geometry_fit": "Original Escort meshes and dimensions on the donor track widths."
     }
   },
   "coordinate_system": {
@@ -48,17 +50,16 @@
     "wheelbase": 2.4,
     "front_axle_z": -1.2,
     "rear_axle_z": 1.2,
-    "front_track": 1.293,
-    "rear_track": 1.313
+    "front_track": 1.363,
+    "rear_track": 1.442
   },
   "chassis": {
     "path": "ford_escort_rs2000_1971_chassis.glb",
-    "sha256": "24194b47c989895aebd143f4f32eadc5114c7b29b312ac0fda7eab3aeb41d0eb",
-    "size_bytes": 555604,
+    "sha256": "5936cf00d1624768377ac90f598d41418a4c84d6e596dc0753ce8a6156663755",
+    "size_bytes": 797624,
     "exported_nodes": [
-      "Ford_Escort_RS1600_Carroceria"
-    ],
-    "mirror_source": "rt-saab-96-v4 / Saab96_Retrovisores_Plateados"
+      "Ford_Escort_RS1600_1973_Carroceria"
+    ]
   },
   "wheels": {
     "front_left": {
@@ -90,7 +91,7 @@
     "front_left": {
       "blender_object": "EscortMk1_Wheel_front_left",
       "center_metres": {
-        "x": -0.6465,
+        "x": -0.6815,
         "y": 0.271337,
         "z": -1.2
       },
@@ -100,7 +101,7 @@
     "front_right": {
       "blender_object": "EscortMk1_Wheel_front_right",
       "center_metres": {
-        "x": 0.6465,
+        "x": 0.6815,
         "y": 0.27132,
         "z": -1.2
       },
@@ -110,7 +111,7 @@
     "rear_left": {
       "blender_object": "EscortMk1_Wheel_rear_left",
       "center_metres": {
-        "x": -0.6565,
+        "x": -0.721,
         "y": 0.274457,
         "z": 1.2
       },
@@ -120,7 +121,7 @@
     "rear_right": {
       "blender_object": "EscortMk1_Wheel_rear_right",
       "center_metres": {
-        "x": 0.6565,
+        "x": 0.721,
         "y": 0.274459,
         "z": 1.2
       },
@@ -130,24 +131,24 @@
   },
   "bounds_world_metres": {
     "min_blender": [
-      -0.842425,
-      -2.128903,
-      0.170996
+      -0.922751,
+      -2.196265,
+      0.156717
     ],
     "max_blender": [
-      0.923057,
-      1.829379,
-      1.324223
+      0.893934,
+      1.86421,
+      1.342111
     ],
     "min_godot": [
-      -0.842425,
-      0.170996,
-      -1.829379
+      -0.922751,
+      0.156717,
+      -1.86421
     ],
     "max_godot": [
-      0.923057,
-      1.324223,
-      2.128903
+      0.893934,
+      1.342111,
+      2.196265
     ]
   },
   "capabilities": {
