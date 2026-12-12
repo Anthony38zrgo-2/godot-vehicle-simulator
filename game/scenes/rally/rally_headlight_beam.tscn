@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[node name="HeadlightBeam" type="SpotLight3D"]
+rotation = Vector3(-0.05236, 0, 0)
+light_color = Color(1, 0.9, 0.73, 1)
+light_energy = 6.0
+spot_range = 95.0
+spot_angle = 27.0

@@ -21,7 +21,6 @@
     {"id": "hood", "label": "Capó", "max_minutes": 8.0},
     {"id": "trunk", "label": "Maletero", "max_minutes": 8.0},
     {"id": "windshield", "label": "Parabrisas", "max_minutes": 10.0},
-    {"id": "headlight_left", "label": "Faro izquierdo", "max_minutes": 5.0},
-    {"id": "headlight_right", "label": "Faro derecho", "max_minutes": 5.0}
+    {"id": "headlights", "label": "Faros delanteros", "max_minutes": 5.0}
   ]
 }

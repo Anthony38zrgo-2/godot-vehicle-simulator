@@ -250,9 +250,6 @@ func register_impact(point: Vector3, normal: Vector3, severity: float, config: D
 	var front := point.z < -1.25 and normal.z > 0.35
 	var roof := point.y > 0.92 and normal.y < -0.35
 	if front:
-		if absf(point.x) >= 0.25 and point.y > 0.25 and point.y < 0.8:
-			var lamp := "headlight_left" if point.x < 0.0 else "headlight_right"
-			_mark_broken(lamp, severity, config)
 		_mark_broken("hood", severity, config)
 	var hard_front := front and severity >= float(config.get("windshield_frontal", 0.55))
 	if hard_front or roof or (point.y > 0.78 and point.z < -0.20 and normal.z > 0.35):

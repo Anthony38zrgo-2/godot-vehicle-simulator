@@ -196,7 +196,7 @@ func open(car, event_manager, window: Dictionary) -> void:
 			or (key == "air_cooling" and not thermal.air_cooling_damage_enabled())
 		):
 			continue
-		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "air_cooling", "transmission"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
+		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "air_cooling", "transmission", "headlights"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
 		_add_row(mech_section, key, str(PARTS[key][0]), amount, float(PARTS[key][1]))
 	for i in 4:
 		var code: String = ["DI", "DD", "TI", "TD"][i]
@@ -576,17 +576,18 @@ func _commit() -> void:
 		return
 	_refresh()
 	var washing := wash_box != null and wash_box.button_pressed and _minutes() <= limit_minutes
-	var previous_damage: Dictionary = vehicle.damage_snapshot() if washing else {}
-	var previous_tires: Dictionary = vehicle.tire_inventory.snapshot() if washing else {}
-	var previous_event_damage: Dictionary = manager.vehicle_damage_state
-	var previous_event_tires: Dictionary = manager.tire_inventory_state
-	var previous_penalties: Dictionary = manager.service_penalties_ms.duplicate() if washing else {}
-	var previous_windows: Dictionary = manager.windows_attended.duplicate() if washing else {}
-	commit.disabled = true
 	var keys: Array[String] = []
 	for row in rows:
 		if (row.box as CheckBox).button_pressed:
 			keys.append(str(row.key))
+	var restore_on_save_failure := washing or keys.has("headlights")
+	var previous_damage: Dictionary = vehicle.damage_snapshot() if restore_on_save_failure else {}
+	var previous_tires: Dictionary = vehicle.tire_inventory.snapshot() if restore_on_save_failure else {}
+	var previous_event_damage: Dictionary = manager.vehicle_damage_state
+	var previous_event_tires: Dictionary = manager.tire_inventory_state
+	var previous_penalties: Dictionary = manager.service_penalties_ms.duplicate() if restore_on_save_failure else {}
+	var previous_windows: Dictionary = manager.windows_attended.duplicate() if restore_on_save_failure else {}
+	commit.disabled = true
 	vehicle.repair_service_components(keys)
 	var inv: RallyTireInventory = vehicle.tire_inventory
 	for tact in tire_actions:
@@ -609,7 +610,7 @@ func _commit() -> void:
 	manager.vehicle_damage_state = vehicle.damage_snapshot()
 	manager.tire_inventory_state = vehicle.tire_inventory.snapshot()
 	var saved: bool = manager.save()
-	if washing and not saved:
+	if restore_on_save_failure and not saved:
 		manager.vehicle_damage_state = previous_event_damage
 		manager.tire_inventory_state = previous_event_tires
 		manager.service_penalties_ms = previous_penalties

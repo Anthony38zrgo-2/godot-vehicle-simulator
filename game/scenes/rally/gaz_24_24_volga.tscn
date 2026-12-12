@@ -1,5 +1,6 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/rally/rally_headlight_beam.tscn" id="headlight_beam"]
 [ext_resource type="Script" path="res://scripts/rally/rally_escort_vehicle.gd" id="1_vehicle"]
 [ext_resource type="PackedScene" path="res://assets/rally/gaz_24_24_volga/gaz_24_24_volga_chassis.glb" id="2_chassis"]
 [ext_resource type="PackedScene" path="res://assets/rally/gaz_24_24_volga/gaz_24_24_volga_wheel_front_left.glb" id="3_wheel_front_left"]
@@ -43,6 +44,15 @@ banded_paint_height_range = Vector2(0.28, 0.96)
 banded_paint_end_drop = Vector2(0.045, 0.025)
 glass_reflection_materials = PackedStringArray("GAZ24_Details_PSX")
 glass_reflection_mask = ExtResource("glass_mask")
+
+[node name="Headlights" type="Node3D" parent="."]
+visible = false
+
+[node name="HeadlightLeft" parent="Headlights" instance=ExtResource("headlight_beam")]
+position = Vector3(-0.7, 0.75, -2.08)
+
+[node name="HeadlightRight" parent="Headlights" instance=ExtResource("headlight_beam")]
+position = Vector3(0.7, 0.75, -2.08)
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("8_vfx")

@@ -27,8 +27,9 @@ const DAMAGE_ICON_PATHS := {
 	"steering": "res://assets/rally/hud_damage/steering-wheel.svg",
 	"wheel": "res://assets/rally/hud_damage/wheel.png",
 	"brake": "res://assets/rally/hud_damage/brake.svg",
+	"headlights": "res://assets/rally/hud_damage/car-light-dimmed.svg",
 }
-const DAMAGE_ICON_ORDER := ["engine", "radiator", "transmission", "steering", "wheel", "brake"]
+const DAMAGE_ICON_ORDER := ["engine", "radiator", "transmission", "steering", "wheel", "brake", "headlights"]
 const DAMAGE_ICON_SIZE := 26.0
 const DAMAGE_ICON_GAP := 8.0
 const DAMAGE_CAPSULE_PAD_X := 10.0
@@ -297,6 +298,9 @@ func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 	var keys := DAMAGE_ICON_ORDER.duplicate()
 	if str(eng_snap.get("cooling_damage_label", "RADIADOR")).is_empty():
 		keys.erase("radiator")
+	var dmg: Dictionary = snapshot.get("damage", {})
+	if not dmg.has("headlights"):
+		keys.erase("headlights")
 	var count := keys.size()
 	var capsule_w := DAMAGE_ICON_SIZE + DAMAGE_CAPSULE_PAD_X * 2.0
 	var capsule_h := float(count) * DAMAGE_ICON_SIZE + float(count - 1) * DAMAGE_ICON_GAP + DAMAGE_CAPSULE_PAD_Y * 2.0
@@ -307,7 +311,6 @@ func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 	if _damage_capsule_style != null:
 		draw_style_box(_damage_capsule_style, capsule_rect)
 
-	var dmg: Dictionary = snapshot.get("damage", {})
 	var wheels: Array = snapshot.get("wheels", [])
 	var cooling_damage := cooling_damage_ratio(dmg, eng_snap)
 
@@ -318,6 +321,7 @@ func _draw_damage_icons_column(logical_w: float, logical_h: float) -> void:
 		"steering": _steering_icon_color(wheels),
 		"wheel": _wheel_icon_color(wheels),
 		"brake": _brake_icon_color(wheels),
+		"headlights": damage_icon_color(float(dmg.get("headlights", 0.0))),
 	}
 
 	var shadow_col := Color(0.0, 0.0, 0.0, 0.65)

@@ -1215,6 +1215,10 @@ func on_quick_repair_requested(target: String, heavy: bool = false) -> bool:
 	var recovery := 0.50 if heavy else 0.20
 	var repaired := false
 	match target:
+		"headlights":
+			if competition.complete or not vehicle.headlights_damaged():
+				return false
+			return _repair_headlights_with_kit(kit_index)
 		"cooling", "radiator":
 			var tm: VehicleThermalModel = vehicle.simulation.thermal_model
 			if tm != null:
@@ -1243,6 +1247,39 @@ func on_quick_repair_requested(target: String, heavy: bool = false) -> bool:
 		charges[session_track_id] = int(charges.get(session_track_id, 0)) + penalty
 		_save_mounted_tire_condition()
 		event_manager.save()
+	if repair_sound != null:
+		repair_sound.play()
+	return true
+
+
+func _repair_headlights_with_kit(kit_index: int) -> bool:
+	var previous_damage := vehicle.damage_snapshot()
+	if not vehicle.repair_headlights():
+		return false
+	vehicle.tire_inventory.repair_kits[kit_index] = false
+	if practice_mode or event_manager == null:
+		competition.add_penalty("player", 30000, "Reparación de faros")
+	else:
+		var charges: Dictionary = event_manager.service_penalties_ms
+		var previous_charge: Variant = charges.get(session_track_id)
+		var previous_event_damage: Dictionary = event_manager.vehicle_damage_state
+		var previous_event_tires: Dictionary = event_manager.tire_inventory_state
+		var previous_mounted_condition: Array = event_manager.mounted_tire_condition.duplicate(true)
+		var previous_setup: Dictionary = event_manager.setup_values.duplicate(true)
+		charges[session_track_id] = int(charges.get(session_track_id, 0)) + 30000
+		_save_mounted_tire_condition()
+		if not event_manager.save():
+			if previous_charge == null:
+				charges.erase(session_track_id)
+			else:
+				charges[session_track_id] = previous_charge
+			event_manager.vehicle_damage_state = previous_event_damage
+			event_manager.tire_inventory_state = previous_event_tires
+			event_manager.mounted_tire_condition = previous_mounted_condition
+			event_manager.setup_values = previous_setup
+			vehicle.tire_inventory.repair_kits[kit_index] = true
+			vehicle.restore_damage(previous_damage)
+			return false
 	if repair_sound != null:
 		repair_sound.play()
 	return true

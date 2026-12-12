@@ -509,7 +509,12 @@ func get_alignment_damage() -> float:
 
 
 func has_quick_repairs() -> bool:
-	return get_cooling_damage() >= 0.05 or get_brake_collision_damage() >= 0.05 or get_alignment_damage() >= 0.05
+	return get_cooling_damage() >= 0.05 or get_brake_collision_damage() >= 0.05 or get_alignment_damage() >= 0.05 or get_headlights_damage() > 0.0
+
+
+func get_headlights_damage() -> float:
+	var car := session.get("vehicle") as RallyEscortVehicle if session != null else null
+	return float(car != null and car.headlights_damaged())
 
 
 func show_menu() -> void:

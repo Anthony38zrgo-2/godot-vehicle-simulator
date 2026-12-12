@@ -39,7 +39,7 @@
     "rearm_seconds": 0.6
   },
   "visual": {
-    "headlight": 0.25,
+    "headlight": 0.10,
     "windshield": 0.34,
     "windshield_frontal": 0.55,
     "hood": 0.42,

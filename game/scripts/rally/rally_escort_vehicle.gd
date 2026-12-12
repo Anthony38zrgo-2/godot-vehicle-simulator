@@ -92,6 +92,9 @@ var _previous_impact_valid := false
 var _reset_pending: bool = false
 var _rescue_pose: Variant = null
 @onready var _visual_damage := get_node_or_null("VisualDamage")
+var _headlights_requested := false
+var _headlights_broken := false
+@onready var _headlights := get_node_or_null("Headlights") as Node3D
 var _input_smoothing: Dictionary = {}
 var _applied_fuel_mass_kg: float = -1.0
 
@@ -760,6 +763,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				var visual_severity := pow(clampf((closing_speed - min_col_speed) / maxf(full_col_speed - min_col_speed, 0.001), 0.0, 1.0), col_exponent)
 				_visual_damage.register_impact(contact_local_pos, local_normal, visual_severity, visual_cfg)
 
+		if not is_obstacle and impulse >= min_impulse and closing_speed >= min_col_speed:
+			_check_headlight_impact(contact_local_pos, local_normal, _collision_severity(closing_speed, collision_cfg), visual_cfg)
+
 		if collider != null and not collision_cfg.is_empty() and is_obstacle:
 			var approach := maxf(closing_speed, contact_impulse.dot(normal) / maxf(mass, 1.0))
 			var world_point := state.get_contact_collider_position(index)
@@ -791,6 +797,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			"impulse_ns": impulse, "speed_ms": closing_speed, "tangent_ms": tangent_speed,
 			"surface": vfx_surface,
 			"collision_role": role,
+			"chassis_contact": true,
+			"underbody_ground": not is_obstacle and local_normal.y > 0.55 and self_local_pos.y < 0.32,
 			"wood_impact": vfx_collider != null and bool(vfx_collider.get_meta("wood_impact", false)),
 			"collider_name": str(vfx_collider.name).to_lower() if vfx_collider != null else "",
 		})
@@ -831,6 +839,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var severity := clampf(_collision_severity(float(track.speed), collision_cfg) * _directional_collision_scale(zone, collision_cfg), 0.0, 1.0)
 		if _visual_damage != null:
 			_visual_damage.register_impact(track.position, track.normal, severity, visual_cfg)
+		_check_headlight_impact(track.position, track.normal, severity, visual_cfg)
 		if severity > float((zone_hits.get(zone, {}) as Dictionary).get("severity", 0.0)):
 			zone_hits[zone] = {"severity": severity, "position": track.position}
 	for key in _obstacle_tracks.keys():
@@ -922,13 +931,49 @@ func set_glass_cockpit_view(enabled: bool) -> void:
 
 
 func set_stage_headlights(hour: float) -> void:
-	if _visual_damage != null:
-		_visual_damage.set_headlights_requested(hour >= 18.0 or hour < 6.0)
+	_set_headlights_requested(hour >= 18.0 or hour < 6.0)
 
 
 func toggle_headlights() -> void:
+	_set_headlights_requested(not _headlights_requested)
+
+
+func has_headlights() -> bool:
+	return _headlights != null or _visual_damage != null
+
+
+func headlights_damaged() -> bool:
+	return _headlights_broken
+
+
+func repair_headlights() -> bool:
+	if not _headlights_broken:
+		return false
+	_headlights_broken = false
 	if _visual_damage != null:
-		_visual_damage.set_headlights_requested(not _visual_damage.headlights_requested)
+		var lamps: Array[String] = ["headlight_left", "headlight_right"]
+		_visual_damage.repair_parts(lamps)
+	_set_headlights_requested(_headlights_requested)
+	return true
+
+
+func _check_headlight_impact(point: Vector3, normal: Vector3, severity: float, config: Dictionary) -> void:
+	if not has_headlights() or _headlights_broken:
+		return
+	if point.z < -1.25 and normal.z > 0.55 and normal.z > absf(normal.x) and severity >= float(config.get("headlight", 0.25)):
+		_headlights_broken = true
+		_set_headlights_requested(_headlights_requested)
+
+
+func _set_headlights_requested(enabled: bool) -> void:
+	_headlights_requested = enabled
+	var lit := enabled and not _headlights_broken
+	if _visual_damage != null:
+		_visual_damage.set_headlights_requested(lit)
+	elif _headlights != null:
+		_headlights.visible = lit
+	if simulation.published_state.get("damage") is Dictionary and has_headlights():
+		simulation.published_state.damage["headlights"] = float(_headlights_broken)
 
 
 func shift(delta_gears: int) -> void:
@@ -1111,6 +1156,11 @@ func _apply_sign_impact(collider: Object, speed: float, impulse: float, normal: 
 	var retained: float = request.call(speed, impulse, normal, point, wheel_only)
 	if retained <= 0.0:
 		return
+	body_contact_vfx.append({
+		"position": point, "normal": normal, "impulse_ns": impulse,
+		"speed_ms": speed, "tangent_ms": 0.0, "surface": "",
+		"collision_role": "obstacle", "collider_name": "", "wood_impact": true,
+	})
 	var severity := minf(retained / 84.0, 1.0) * 0.20
 	var damage_cfg: Dictionary = simulation.domains.get("damage", {})
 	var collision_cfg: Dictionary = damage_cfg.get("collision", {})
@@ -1770,6 +1820,8 @@ func get_presentation_snapshot() -> Dictionary:
 	if _cached_presentation_gen == gen and now - _cached_presentation_time_s < 1.0 / 60.0 - 1.0e-6:
 		return _cached_presentation_snapshot
 	_cached_presentation_snapshot = simulation.published_state
+	if has_headlights() and _cached_presentation_snapshot.get("damage") is Dictionary:
+		_cached_presentation_snapshot.damage["headlights"] = float(_headlights_broken)
 	_cached_presentation_time_s = now
 	_cached_presentation_gen = gen
 	return _cached_presentation_snapshot
@@ -1899,6 +1951,7 @@ func damage_snapshot() -> Dictionary:
 		"transmission": simulation.powertrain_model.transmission_damage,
 		"brake_collision_loss": simulation.brake_collision_loss.duplicate(),
 		"alignment_collision_damage": simulation.alignment_collision_damage.duplicate(),
+		"headlights": _headlights_broken,
 		"visual": _visual_damage.damage_snapshot() if _visual_damage != null else {},
 	}
 
@@ -1927,14 +1980,18 @@ func restore_damage(snapshot: Dictionary) -> void:
 		var target: Array = simulation.get(key)
 		for i in mini(4, saved.size()):
 			target[i] = clampf(float(saved[i]), 0.0, 1.0)
+	var visual: Dictionary = snapshot.get("visual", {})
+	_headlights_broken = has_headlights() and bool(snapshot.get("headlights", bool(visual.get("headlight_left", false)) or bool(visual.get("headlight_right", false))))
 	if _visual_damage != null:
-		_visual_damage.restore_damage(snapshot.get("visual", {}))
+		_visual_damage.restore_damage(visual)
+	_set_headlights_requested(_headlights_requested)
 
 
 func repair_service_components(parts: Array[String]) -> void:
 	var visual: Array[String] = []
 	for part in parts:
 		match part:
+			"headlights": repair_headlights()
 			"engine": simulation.thermal_model.engine_damage = 0.0
 			"radiator": simulation.thermal_model.radiator_damage = 0.0
 			"air_cooling": simulation.thermal_model.air_cooling_damage = 0.0

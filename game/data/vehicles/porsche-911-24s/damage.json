@@ -42,7 +42,7 @@
     "maximum_air_cooling_damage": 0.8
   },
   "visual": {
-    "headlight": 0.25,
+    "headlight": 0.10,
     "windshield": 0.34,
     "windshield_frontal": 0.55,
     "hood": 0.42,

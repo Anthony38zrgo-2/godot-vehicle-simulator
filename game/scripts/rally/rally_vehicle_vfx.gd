@@ -31,6 +31,8 @@ const WOOD_SPLINTER_ATLAS := preload("res://assets/vfx/pvfx_foundry/wood-splinte
 const LANDING_DUST_MIN_STRENGTH := 0.45
 const METAL_CLANG_FRAME_COUNT := 13
 const METAL_CLANG_FRAME_SECONDS := 0.06
+const HIT_SPARK_FRAME_COUNT := 8
+const HIT_SPARK_FRAME_SECONDS := 0.08
 var GRAVEL: Array = []
 var MUD_CLOD: Texture2D
 var LEAVES: Array = []
@@ -132,6 +134,8 @@ func _ready() -> void:
 	vehicle.tyre_contact_impact.connect(emit_landing_dust)
 	var metal_clang_frames := SpriteFrames.new()
 	add_impact_animation(metal_clang_frames, &"default", METAL_CLANG_ATLAS, Vector2(58, 44), METAL_CLANG_FRAME_COUNT, METAL_CLANG_FRAME_SECONDS)
+	var hit_spark_frames := SpriteFrames.new()
+	add_impact_animation(hit_spark_frames, &"default", HIT_SPARK_ATLAS, Vector2(64, 64), HIT_SPARK_FRAME_COUNT, HIT_SPARK_FRAME_SECONDS)
 	var wood_frames := SpriteFrames.new()
 	add_impact_animation(wood_frames, &"default", WOOD_SPLINTER_ATLAS, Vector2(50, 40), 14, 0.060)
 	var ripple_frames := SpriteFrames.new()
@@ -166,13 +170,12 @@ func _ready() -> void:
 		leaf_material.scale_curve = null
 		emitter.set_meta("debris_material", debris_material)
 		emitter.set_meta("leaf_material", leaf_material)
-		var clang := make_impact_sprite("MetalClang%d" % i, metal_clang_frames)
-		clang.offset = Vector2(5.0, 4.0) # Atlas pivot (24, 26) relative to frame center.
+		var clang := make_impact_sprite("HitSpark%d" % i, hit_spark_frames)
 		metal_clang_pool.append(clang)
 		impact_busy.append(0.0)
 	var tire_spark_frames := metal_clang_frames.duplicate() as SpriteFrames
 	tire_spark_frames.rename_animation(&"default", &"scrape")
-	add_impact_animation(tire_spark_frames, &"unseat", HIT_SPARK_ATLAS, Vector2(64, 64), 8, 0.08)
+	add_impact_animation(tire_spark_frames, &"unseat", HIT_SPARK_ATLAS, Vector2(64, 64), HIT_SPARK_FRAME_COUNT, HIT_SPARK_FRAME_SECONDS)
 	for i in 4:
 		tire_sparks.append(make_impact_sprite("TireSpark%d" % i, tire_spark_frames))
 	reset_tire_sparks()
@@ -731,6 +734,7 @@ func update_impacts(wetness: float) -> void:
 	var largest := 0.0
 	var selected_sparks := false
 	var selected_wood := false
+	var selected_underbody := false
 	for contact in vehicle.body_contact_vfx:
 		var impulse := float(contact.impulse_ns)
 		var closing := float(contact.speed_ms)
@@ -746,7 +750,7 @@ func update_impacts(wetness: float) -> void:
 		) and not soft_surface
 		var hard := obstacle or surface in ["road", "asphalt", "tarmac", "curb"]
 		var hard_scrape := hard and scrape >= 4.0 and wetness < 0.6
-		var hard_hit := obstacle and (closing >= 1.8 or impulse >= vehicle.mass * 0.8) and wetness < 0.6
+		var underbody := bool(contact.get("underbody_ground", false))
 		var impact := impulse >= vehicle.mass * 0.20 and (
 			closing >= 1.8 or scrape >= 4.0 or impulse >= vehicle.mass * 0.8
 		)
@@ -755,8 +759,9 @@ func update_impacts(wetness: float) -> void:
 		if impulse > largest:
 			largest = impulse
 			selected = contact
-			selected_sparks = hard_scrape or hard_hit
+			selected_sparks = hard_scrape or (impact and (obstacle or wood or bool(contact.get("chassis_contact", false))))
 			selected_wood = wood
+			selected_underbody = underbody and impact
 	if selected.is_empty():
 		return
 	var surface := str(selected.surface).to_lower()
@@ -764,11 +769,16 @@ func update_impacts(wetness: float) -> void:
 	var severity := clampf(largest / maxf(vehicle.mass * 3.0, 1.0), 0.15, 1.0)
 	if selected_wood:
 		emit_wood_splinters(selected.position, selected.normal, severity)
-	elif selected_sparks:
+	if selected_sparks:
 		var normal: Vector3 = selected.normal
 		var direction := normal * 0.32 - vehicle.linear_velocity.slide(normal).normalized()
-		emit_metal_clang(selected.position, normal, direction, severity)
-	else:
+		var point: Vector3 = selected.position
+		if selected_underbody:
+			var hubs := vehicle.simulation.wheel_positions_local
+			var rear_axle := vehicle.to_global((hubs[2] + hubs[3]) * 0.5)
+			point += (rear_axle - point).slide(normal)
+		emit_metal_clang(point, normal, direction, severity, selected_underbody)
+	elif not selected_wood:
 		var effect := classify_impact(surface, collider_name, wetness)
 		emit_impact_effect(selected.position, selected.normal, effect, severity)
 	impact_cooldown = 0.22 if selected_sparks and not selected_wood else 0.35
@@ -937,17 +947,18 @@ func clear_impact_sprites(sprites: Array[AnimatedSprite3D]) -> void:
 			sprite.hide()
 
 
-func emit_metal_clang(point: Vector3, normal: Vector3, direction: Vector3, severity: float) -> void:
+func emit_metal_clang(point: Vector3, normal: Vector3, direction: Vector3, severity: float, underbody: bool = false) -> void:
 	for i in metal_clang_pool.size():
 		var clang := metal_clang_pool[i]
 		if impact_busy[i] > 0.0 or clang.visible:
 			continue
 		clang.global_transform = Transform3D(impact_sprite_basis(direction), point + normal * 0.04)
-		clang.pixel_size = lerpf(0.012, 0.027, severity) * lerpf(0.75, 1.0, clampf(intensity, 0.0, 1.0))
+		var size := lerpf(0.038, 0.056, severity) if underbody else lerpf(0.016, 0.033, severity)
+		clang.pixel_size = size * lerpf(0.75, 1.0, clampf(intensity, 0.0, 1.0))
 		clang.stop()
 		clang.show()
 		clang.play()
-		impact_busy[i] = METAL_CLANG_FRAME_COUNT * METAL_CLANG_FRAME_SECONDS
+		impact_busy[i] = HIT_SPARK_FRAME_COUNT * HIT_SPARK_FRAME_SECONDS
 		emitted_impacts += 1
 		return
 

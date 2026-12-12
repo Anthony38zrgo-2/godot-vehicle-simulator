@@ -9,7 +9,8 @@ const NAMES := ["FL", "FR", "RL", "RR", "RADIADOR", "", ""]
 const SLOT_COOLING := 4
 const SLOT_BRAKES := 10
 const SLOT_ALIGNMENT := 11
-const REPAIR_TARGETS := {4: "cooling", 10: "brakes", 11: "alignment"}
+const SLOT_HEADLIGHTS := 12
+const REPAIR_TARGETS := {SLOT_COOLING: "cooling", SLOT_BRAKES: "brakes", SLOT_ALIGNMENT: "alignment", SLOT_HEADLIGHTS: "headlights"}
 const SLOT_SIZE := Vector2(204, 212)
 const TOOL_SLOT_SIZE := Vector2(224, 210)
 const WHEEL_VIEW_SIZE := Vector2(118, 118)
@@ -113,6 +114,9 @@ func _build() -> void:
 		var align_sub := _damaged_corners_text(sim.alignment_collision_damage)
 		var align_slot := _slot(SLOT_ALIGNMENT, "", Vector2(0.84, 0.62), false, Vector2(220, 84))
 		_populate_system_slot(align_slot, align_health, "ALINEACIÓN", align_sub)
+		if not host.opened_from_results and host.session.vehicle.headlights_damaged():
+			var lights_slot := _slot(SLOT_HEADLIGHTS, "", Vector2(0.54, 0.42), false, Vector2(220, 84))
+			_populate_system_slot(lights_slot, 0, "FAROS", "Cualquier kit · +30 s")
 		_add_thermal_strip(0.64, 0.91, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -405,6 +409,8 @@ func _repair_target_damage(slot_index: int) -> float:
 			return host.get_brake_collision_damage()
 		SLOT_ALIGNMENT:
 			return host.get_alignment_damage()
+		SLOT_HEADLIGHTS:
+			return host.get_headlights_damage() if not host.opened_from_results else 0.0
 		_:
 			return 0.0
 
@@ -787,12 +793,15 @@ func activate() -> void:
 			if ok:
 				var repair_message := "Frenos reparados" if target_id == "brakes" else ("Alineación reparada" if target_id == "alignment" else ("Ventilación reparada" if host.cooling_damage_label() == "VENTILACIÓN" else "Radiador reparado"))
 				var extra_ms := 60000 if heavy else 30000
-				if host.opened_from_results:
+				if target_id == "headlights":
+					host.notice = "Faros reparados · +30 s. Caja consumida."
+				elif host.opened_from_results:
 					host.notice = "%s · +%d s. Caja consumida." % [repair_message, 60 if heavy else 30]
 				else:
 					host.mark_service_change(extra_ms)
 					host.notice = "%s · Caja consumida (+%d s al reanudar)." % [repair_message, host.get_pending_resume_penalty_seconds()]
-				host.persist()
+				if target_id != "headlights":
+					host.persist()
 				if host.has_method("refresh_damage_strip"):
 					host.refresh_damage_strip()
 			_build()
@@ -894,7 +903,7 @@ func _input(event: InputEvent) -> void:
 				if held in [7, 8]:
 					var best_target := SLOT_COOLING
 					var best_dmg := -1.0
-					for t in [SLOT_COOLING, SLOT_BRAKES, SLOT_ALIGNMENT]:
+					for t in REPAIR_TARGETS:
 						var dmg := _repair_target_damage(t)
 						if dmg > best_dmg:
 							best_dmg = dmg

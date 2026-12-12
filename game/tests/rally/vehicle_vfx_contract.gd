@@ -196,7 +196,7 @@ func verify() -> void:
 	assert(vfx.emitted_impacts == 1)
 	vfx.update_impacts(0.0)
 	assert(vfx.emitted_impacts == 1, "Sustained contacts must respect the cooldown")
-	# Hard contact in the dry: one Metal Clang flipbook sized by severity.
+	# Hard contact: one hit-spark flipbook sized by severity.
 	var spark_contact := {
 		"position": Vector3.ZERO, "normal": Vector3.UP,
 		"impulse_ns": vehicle.mass * 3.0, "speed_ms": 3.0, "tangent_ms": 8.0,
@@ -205,10 +205,10 @@ func verify() -> void:
 	trigger_impact(vfx, spark_contact, 0.0)
 	var clang: AnimatedSprite3D = vfx.metal_clang_pool[0]
 	assert(clang.visible and clang.is_playing())
-	assert(clang.sprite_frames.get_frame_count(&"default") == 13)
+	assert(clang.sprite_frames.get_frame_count(&"default") == 8)
 	assert(not clang.sprite_frames.get_animation_loop(&"default"))
 	var atlas_frame := clang.sprite_frames.get_frame_texture(&"default", 0) as AtlasTexture
-	assert(atlas_frame.atlas == vfx.METAL_CLANG_ATLAS)
+	assert(atlas_frame.atlas == vfx.HIT_SPARK_ATLAS)
 	var strong_impact_size := clang.pixel_size
 	await clang.animation_finished
 	assert(not clang.visible)
@@ -237,12 +237,20 @@ func verify() -> void:
 	var leaf_texture := leaf_material.get_shader_parameter("particle_texture") as Texture2D
 	assert(leaf_texture in vfx.LEAVES)
 	assert(leaf_material.shader.resource_path.ends_with("particle_alpha.gdshader"))
-	# A wet hard contact never picks a spark.
-	var wet_hard_material := trigger_impact(vfx, spark_contact, 0.9)
-	var wet_hard_texture := wet_hard_material.get_shader_parameter("particle_texture") as Texture2D
-	assert(wet_hard_texture != null)
-	assert(not wet_hard_texture.resource_path.contains("sprk_"))
-	assert(wet_hard_material.shader.resource_path.ends_with("particle_alpha.gdshader"))
+	# Wet collisions still spark at the impact point.
+	trigger_impact(vfx, spark_contact, 0.9)
+	assert(clang.visible and clang.global_position.is_equal_approx(Vector3.UP * 0.04))
+	await clang.animation_finished
+	var underbody_contact := spark_contact.duplicate()
+	underbody_contact["underbody_ground"] = true
+	underbody_contact["chassis_contact"] = true
+	underbody_contact["impulse_ns"] = vehicle.mass * 3.0
+	trigger_impact(vfx, underbody_contact, 0.0)
+	var hubs: Array[Vector3] = vehicle.simulation.wheel_positions_local
+	var rear_axle: Vector3 = vehicle.to_global((hubs[2] + hubs[3]) * 0.5)
+	assert(clang.visible and clang.pixel_size > strong_impact_size)
+	assert(clang.global_position.is_equal_approx(Vector3(rear_axle.x, 0.04, rear_axle.z)))
+	await clang.animation_finished
 	vfx.impact_busy.fill(0.0)
 	vfx.impact_cooldown = 0.0
 	vfx.emitted_impacts = 0
