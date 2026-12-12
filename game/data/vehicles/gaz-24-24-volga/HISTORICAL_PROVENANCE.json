@@ -6,9 +6,9 @@
     "transmission_and_tank": "https://www.gaz24.ru/biblio/GAZ-24-10_manual.pdf"
   },
   "rally_calibration": {
-    "engine": "2.445 L naturally aspirated OHV inline-four; 181 kg reference. The 155 CV at 5200 rpm and 224 Nm at 4200 rpm are simulated rally targets.",
+    "engine": "2.445 L naturally aspirated OHV inline-four; 181 kg reference. The CDI calibration targets 165 CV at 5200 rpm and about 238 Nm at 4200 rpm. It scales the previous 155 CV rally curve without moving its RPM breakpoints.",
     "transmission": "Four-speed ratios and 3.90 final drive from the GAZ-24-10 manual. The 4.10 gravel final drive is a rally setup.",
-    "mass": "1610.2 kg base inventory including crew and spares, excluding mounted wheel assemblies and fuel. The stock manual gives 180 kg for the dressed engine with clutch and 25.2 kg for the gearbox; this model uses the requested 181 kg for the dressed engine assembly.",
+    "mass": "1580.2 kg CDI base inventory including crew and spares, excluding mounted wheel assemblies and fuel. This is a 30 kg reduction in body trim and fixed equipment from the previous rally calibration. The stock manual gives 180 kg for the dressed engine with clutch and 25.2 kg for the gearbox; this model uses the requested 181 kg for the dressed engine assembly.",
     "audio": "Bank 20601 Mini Cooper 1.3i, engine and normal0 exhaust, used as an OHV sound donor for the ZMZ-402."
   }
 }

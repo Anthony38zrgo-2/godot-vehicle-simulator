@@ -85,7 +85,7 @@
     "idle_rpm": 800.0,
     "max_clutch_torque_ratio": 1.45,
     "max_rpm": 5800.0,
-    "max_torque": 224.48768,
+    "max_torque": 238.97076,
     "motor_moment": 0.19,
     "reverse_ratio": 3.54,
     "shift_time": 0.12,

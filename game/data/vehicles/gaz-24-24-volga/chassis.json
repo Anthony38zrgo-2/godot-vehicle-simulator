@@ -1,16 +1,16 @@
 {
   "chassis": {
     "center_of_gravity_height_offset": 0.0,
-    "front_weight_distribution": 0.562,
+    "front_weight_distribution": 0.562848,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
       "z": 1.0
     },
-    "vehicle_mass": 1610.2,
+    "vehicle_mass": 1580.2,
     "vehicle_mass_excludes_wheel_assemblies": true,
     "vehicle_name": "GAZ-24 Volga ZMZ-402",
-    "target_cg_z_m": 0.603
+    "target_cg_z_m": 0.602110
   },
   "geometry": {
     "wheelbase": 2.799924,
@@ -21,14 +21,14 @@
   },
   "physical_mass_inventory": {
     "schema_version": 2,
-    "base_budget_kilograms": 1610.2,
+    "base_budget_kilograms": 1580.2,
     "components": [
       {
         "budget": "vehicle_and_driver",
         "component_perimeter": "body_structure_trim_and_remaining_fixed_equipment",
         "properties": {
           "name": "body_structure_trim_and_remaining_fixed_equipment",
-          "mass_kilograms": 942,
+          "mass_kilograms": 912,
           "attachment": {
             "kind": "body"
           },
@@ -40,19 +40,19 @@
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                1654.91345,
+                1602.20920,
                 0,
                 0
               ],
               [
                 0,
-                1796.2841,
+                1739.07760,
                 0
               ],
               [
                 0,
                 0,
-                286.06185
+                276.95160
               ]
             ]
           },
@@ -762,8 +762,8 @@
         18,
         42
       ],
-      "conditions": "Reference includes one spare; CDI inventory adds crew, tools and a second spare. The fuel domain holds the dynamic fuel load.",
-      "inertia_basis": "Installed centers and component inertia are estimates. The sprung CG targets use the previous profile's mass moments corrected for the engine and gearbox replacement."
+      "conditions": "Reference includes one spare; CDI inventory adds crew, tools and a second spare. The fuel domain holds the dynamic fuel load. The CDI version removes 30 kg of distributed body trim and fixed equipment.",
+      "inertia_basis": "Installed centers and component inertia are estimates. The sprung CG targets describe the dry CDI sprung assembly after the engine and gearbox replacement and the 30 kg body mass reduction."
     }
   }
 }
