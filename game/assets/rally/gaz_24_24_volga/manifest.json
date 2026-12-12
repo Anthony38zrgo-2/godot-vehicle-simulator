@@ -9,7 +9,7 @@
       "blend": "D:\\RallyManiacAssets\\1971-gaz-24-volga-lp\\source\\GAZ-24 Volga (low-poly).blend",
       "recipe": "gaz24_negro_stylized.json",
       "finish": "stylized_shadow_dither_psx_v2_seamless",
-      "fit": "Native GAZ-24 dimensions preserved (wheelbase 2.800 m, front track 1.438 m, rear track 1.420 m, wheels R=0.326 m, W=0.185 m). Exterior-only welded mesh in KGB satin jet black with opaque bluish Bayer4 cabin glass.",
+      "fit": "GAZ-24 body and axle dimensions (wheelbase 2.800 m, front track 1.438 m, rear track 1.420 m, wheels R=0.326 m, W=0.200 m). Exterior-only welded mesh in KGB satin jet black with opaque bluish Bayer4 cabin glass.",
       "cockpit_enabled": false,
       "visual_damage_enabled": false
     },
@@ -73,7 +73,7 @@
         "z": -1.399962
       },
       "radius_metres": 0.3258,
-      "width_metres": 0.18499
+      "width_metres": 0.2
     },
     "front_right": {
       "blender_object": "GAZ24_Wheel_front_right",
@@ -83,7 +83,7 @@
         "z": -1.399962
       },
       "radius_metres": 0.3258,
-      "width_metres": 0.18499
+      "width_metres": 0.2
     },
     "rear_left": {
       "blender_object": "GAZ24_Wheel_rear_left",
@@ -93,7 +93,7 @@
         "z": 1.399986
       },
       "radius_metres": 0.3258,
-      "width_metres": 0.18499
+      "width_metres": 0.2
     },
     "rear_right": {
       "blender_object": "GAZ24_Wheel_rear_right",
@@ -103,7 +103,7 @@
         "z": 1.399938
       },
       "radius_metres": 0.3258,
-      "width_metres": 0.18499
+      "width_metres": 0.2
     }
   },
   "bounds_world_metres": {

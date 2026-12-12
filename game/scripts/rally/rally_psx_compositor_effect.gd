@@ -2,7 +2,7 @@
 class_name RallyPsxCompositorEffect
 extends CompositorEffect
 ## Single POST_TRANSPARENT pass compatible with Godot 4.7 Mobile & Forward+:
-## 1) Compute shader: Unified Depth Fog + PS1 4x4 ordered dithering + RGB555 quantization into cached storage texture.
+## 1) Compute shader: Unified Depth Fog + PS1 4x4 ordered dithering + RGB444 by default into cached storage texture.
 ## 2) Fullscreen triangle blit into the resolved Mobile color attachment (no STORAGE_BIT / CAN_COPY_TO_BIT required).
 
 const SHADER_PATH := "res://shaders/post/psx_compositor.glsl"
@@ -31,7 +31,7 @@ void main() {
 @export_range(0.0, 1.0) var fog_sky_affect: float = 0.08
 @export_range(0.0, 64.0) var fog_bands: float = 32.0
 @export_range(0.0, 1.5) var dither_strength: float = 0.85
-@export_range(2, 8) var color_bits: int = 5
+@export_range(2, 8) var color_bits: int = 4
 
 var _rd: RenderingDevice
 var _compute_shader: RID

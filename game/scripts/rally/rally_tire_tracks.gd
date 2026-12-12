@@ -85,7 +85,7 @@ func color_for(surface: String, variant: int) -> Color:
 		"grass": return Color(0.70, 0.70, 0.70)
 		"dirt": return Color(0.68, 0.68, 0.68)
 		"mud": return Color(0.60, 0.60, 0.60)
-		"gravel": return Color(0.74, 0.74, 0.74)
+		"gravel": return Color(0.80, 0.80, 0.80)
 		_: return Color(0.84, 0.84, 0.84)
 
 

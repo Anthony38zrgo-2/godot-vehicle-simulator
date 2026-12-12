@@ -59,7 +59,7 @@ void main() {
 	}
 	color.rgb = mix(color.rgb, params.fog_color_and_max.rgb, fog_f);
 
-	// 2. PS1 Bayer 4x4 ordered dithering + RGB555 color quantization.
+	// 2. PS1 4x4 ordered dithering and configurable color quantization.
 	int bits = clamp(int(round(params.psx_params.w)), 2, 8);
 	int shift = 8 - bits;
 	float dither_strength = params.psx_params.z;
