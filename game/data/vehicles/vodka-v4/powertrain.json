@@ -23,7 +23,7 @@
     "synchronizer_capacity_nm": 32.0,
     "synchronizer_tolerance_rad_s": 0.12,
     "clutch_out_rpm_offset": 300.0,
-    "constant_brake_ratio": 0.012,
+    "constant_brake_ratio": 0.023,
     "differential": {
       "type": "clutch_lsd",
       "preload_nm": 15.0,
@@ -175,7 +175,8 @@
         0.82
       ]
     ],
-    "variable_drag_ratio": 0.038,
+    "mechanical_drag_ratio": 0.0057,
+    "variable_drag_ratio": 0.075,
     "final_drive_gravel": 4.3,
     "final_drive_tarmac": 4.1,
     "final_drive_preset": "tarmac",

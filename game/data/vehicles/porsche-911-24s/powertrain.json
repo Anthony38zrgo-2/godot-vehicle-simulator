@@ -23,7 +23,7 @@
     "synchronizer_capacity_nm": 36.0,
     "synchronizer_tolerance_rad_s": 0.13,
     "clutch_out_rpm_offset": 300.0,
-    "constant_brake_ratio": 0.012,
+    "constant_brake_ratio": 0.022,
     "differential": {
       "type": "clutch_lsd",
       "preset_id": "porsche_915_zf_40",
@@ -184,7 +184,8 @@
         0.76
       ]
     ],
-    "variable_drag_ratio": 0.036,
+    "mechanical_drag_ratio": 0.0054,
+    "variable_drag_ratio": 0.095,
     "clutch": {
       "bite_start": 0.23,
       "bite_full": 0.75,

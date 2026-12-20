@@ -215,6 +215,7 @@
         0.0
       ]
     ],
+    "mechanical_drag_ratio": 0.0057,
     "variable_drag_ratio": 0.038,
     "final_drive_gravel": 5.83,
     "final_drive_tarmac": 5.14,

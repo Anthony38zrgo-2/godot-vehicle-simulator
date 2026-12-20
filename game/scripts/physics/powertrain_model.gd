@@ -8,6 +8,7 @@ var maximum_rpm: float = 7200.0
 var torque_curve_reference_rpm: float = 0.0
 var peak_torque_nm: float = 0.0
 var torque_curve: Array[Vector2] = []
+var mechanical_drag_ratio: float = 0.0
 var variable_drag_ratio: float = 0.0
 var constant_brake_ratio: float = 0.0
 var gear_ratios: Array[float] = []
@@ -442,6 +443,7 @@ func configure(domains: Dictionary) -> Dictionary:
 	torque_curve.clear()
 	for point in values["torque_curve"]:
 		torque_curve.append(point)
+	mechanical_drag_ratio = float(values["mechanical_drag_ratio"])
 	variable_drag_ratio = float(values["variable_drag_ratio"])
 	constant_brake_ratio = float(values["constant_brake_ratio"])
 	reverse_ratio = float(values["reverse_ratio"])
@@ -664,6 +666,11 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 			index += 1
 	values["torque_curve"] = staged_curve
 	values["variable_drag_ratio"] = maxf(float(powertrain.get("variable_drag_ratio", 0.0)), 0.0)
+	# Legacy profiles retained 15% of their closed-throttle drag at full throttle.
+	var mechanical: Variant = powertrain.get("mechanical_drag_ratio", 0.15 * float(values["variable_drag_ratio"]))
+	if not (mechanical is float or mechanical is int) or not is_finite(float(mechanical)) or float(mechanical) < 0.0:
+		return {"ok": false, "error": "Invalid mechanical_drag_ratio"}
+	values["mechanical_drag_ratio"] = float(mechanical)
 	values["constant_brake_ratio"] = maxf(float(powertrain.get("constant_brake_ratio", 0.0)), 0.0)
 	if powertrain.has("reverse_ratio") and not is_finite(float(powertrain.get("reverse_ratio", 0.0))):
 		return {"ok": false, "error": "powertrain.reverse_ratio must be finite."}
@@ -1967,7 +1974,7 @@ func _idle_target_rpm() -> float:
 static func _engine_torque_terms(
 	rpm: float, throttle: float, peak_torque: float, max_rpm: float,
 	idle: float, curve_val: float, variable_drag_ratio_value: float,
-	constant_brake_ratio_value: float, thermal_derating: float, curve_reference_rpm: float = 0.0
+	constant_brake_ratio_value: float, thermal_derating: float, curve_reference_rpm: float, mechanical_ratio: float
 ) -> Dictionary:
 	var throttle_value := clampf(throttle, 0.0, 1.0)
 	var closed_throttle := 1.0 - throttle_value
@@ -1978,9 +1985,10 @@ static func _engine_torque_terms(
 	var positive_requested := curve_val * peak_torque * throttle_value * clampf(
 		thermal_derating, 0.0, 1.0
 	) * rev_cut
-	var variable_drag := rpm_fraction * peak_torque * variable_drag_ratio_value * lerpf(
-		0.15, 1.0, closed_throttle
-	)
+	# variable_drag_ratio is the total RPM-dependent loss at closed throttle.
+	var internal_drag := rpm_fraction * peak_torque * mechanical_ratio
+	var pumping_drag := rpm_fraction * peak_torque * maxf(variable_drag_ratio_value - mechanical_ratio, 0.0) * closed_throttle
+	var variable_drag := internal_drag + pumping_drag
 	var constant_brake := peak_torque * constant_brake_ratio_value * closed_throttle
 	var idle_support := 0.0
 	if rpm < idle + 250.0:
@@ -2005,7 +2013,7 @@ func engine_torque_at_rpm(rpm: float, throttle: float, thermal_derating: float =
 	var terms := _engine_torque_terms(
 		rpm, throttle, peak_torque_nm, maximum_rpm, _idle_target_rpm(),
 		_evaluate_torque_curve(rpm_fraction), variable_drag_ratio,
-		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm
+		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio
 	)
 	return float(terms["positive_requested"]) + float(terms["idle_support"]) * thermal_derating - float(terms["variable_drag"]) - float(terms["constant_brake"])
 
@@ -2019,7 +2027,7 @@ func engine_delivered_torque_at_rpm(rpm: float, throttle: float, thermal_deratin
 	var terms := _engine_torque_terms(
 		rpm, effective_throttle, peak_torque_nm, maximum_rpm, _idle_target_rpm(),
 		_evaluate_torque_curve(rpm_fraction), variable_drag_ratio,
-		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm
+		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio
 	)
 	return engine_attack_limited_torque_nm * (1.0 if thermal_derating > 0.0 else 0.0) + float(terms["idle_support"]) * thermal_derating - float(terms["variable_drag"]) - float(terms["constant_brake"])
 
@@ -3399,7 +3407,7 @@ func _advance_engine_torque(delta: float, throttle: float, thermal_derating: flo
 	var terms := _engine_torque_terms(
 		engine_rpm, effective_throttle, peak_torque_nm, maximum_rpm, _idle_target_rpm(),
 		_evaluate_torque_curve(rpm_fraction_full), variable_drag_ratio,
-		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm
+		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio
 	)
 	var positive_target := float(terms["positive_requested"])
 	if throttle_response_enabled:

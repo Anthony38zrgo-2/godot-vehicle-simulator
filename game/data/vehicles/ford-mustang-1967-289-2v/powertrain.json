@@ -23,7 +23,7 @@
     "synchronizer_capacity_nm": 32.0,
     "synchronizer_tolerance_rad_s": 0.12,
     "clutch_out_rpm_offset": 300.0,
-    "constant_brake_ratio": 0.012,
+    "constant_brake_ratio": 0.03,
     "differential": {
       "type": "open",
       "preload_nm": 0.0,
@@ -176,7 +176,8 @@
         0.58
       ]
     ],
-    "variable_drag_ratio": 0.038,
+    "mechanical_drag_ratio": 0.0057,
+    "variable_drag_ratio": 0.085,
     "final_drive_gravel": 2.79,
     "final_drive_tarmac": 2.79,
     "final_drive_preset": "gravel",
