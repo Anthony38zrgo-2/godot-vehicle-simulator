@@ -120,5 +120,29 @@ func _verify() -> void:
 			return
 		used.append(lid)
 
+	# 10. A static Fulvia must never bake a default red texture over its trim.
+	if not _require(not RallyVehicleLivery.build_shader_params("", "blanco").enabled, "Unknown car must skip paint"):
+		return
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var car := StartQueue.CarFactory.spawn_car(holder, {"id": "ming", "vehicle_id": "lancia_fulvia_1600_hf"},
+		"WaitingFulvia", Vector3.ZERO, Vector3.FORWARD, Vector3.UP, 1, "blanco")
+	if not _require(car != null, "Missing static Fulvia"):
+		return
+	for frame in 5:
+		await process_frame
+	var surfaces: Dictionary = car.get_node("Chassis")._converted_by_source_name
+	if not _require(surfaces.has("Fulvia_BodyPaint_PSX") and surfaces.has("Sanremo_trim_PSX"), "Missing Fulvia surfaces"):
+		return
+	for key in surfaces:
+		for mat in surfaces[key]:
+			if key == "Fulvia_BodyPaint_PSX":
+				if not _require(mat.get_meta("livery_id", "") == "blanco", "Expected white Fulvia"):
+					return
+			else:
+				var param := "pixel_albedo" if mat.get_shader_parameter("use_pixel_albedo") == true else "albedo_tex"
+				if not _require(mat.get_shader_parameter(param) == mat.get_meta("original_albedo_texture"), "Unexpected paint on " + str(key)):
+					return
+	holder.free()
 	print("START_QUEUE_CONTRACT_PASS")
 	quit(0)
