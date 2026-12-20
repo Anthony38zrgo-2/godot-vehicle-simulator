@@ -462,7 +462,7 @@ func emit_backfire() -> void:
 func update_wheel(index: int, wetness: float) -> void:
 	var sim := vehicle.simulation
 	var unseated := RallyEscortVehicle.tire_is_unseated(sim.thermal_model.tire_states[index])
-	var grounded := sim.wheel_loads[index] >= 60.0 and sim.wheel_contact_casts.size() == 4 and sim.wheel_contact_casts[index].is_colliding()
+	var grounded: bool = sim.wheel_loads[index] >= 60.0 and sim.wheel_contact_casts.size() == 4 and (sim.last_contacts[index].get("hit", false) if ((sim.predicted_wheels | sim.held_wheels) & (1 << index)) != 0 else sim.wheel_contact_casts[index].is_colliding())
 	if unseated or tire_was_unseated[index]:
 		update_tire_spark(index, unseated, grounded)
 	var surface := sim.wheel_surfaces[index].to_lower()

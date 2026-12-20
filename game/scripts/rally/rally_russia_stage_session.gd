@@ -656,6 +656,21 @@ func describe_tca_weather(weather) -> String:
 
 func _configure_course() -> bool:
 	map_id = str(resolved_stage.map_id)
+	var schedule := "fixed60" if map_id.begins_with("cdi_stage") else "original"
+	var results := "16"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wheel-contacts="):
+			schedule = arg.trim_prefix("--wheel-contacts=")
+		if arg.begins_with("--wheel-results="):
+			results = arg.trim_prefix("--wheel-results=")
+			if results not in ["16", "8", "8-safe"]:
+				push_warning("Unknown wheel result limit. Using 16.")
+				results = "16"
+	if results != "16" or OS.get_cmdline_user_args().has("--measure-results"):
+		schedule = "original"
+	vehicle.simulation.configure_wheel_results(results)
+	if not vehicle.simulation.configure_contact_schedule(map_id, schedule):
+		push_warning("Wheel contact schedule unavailable for %s, using original" % map_id)
 	map_course = RallyStageProgress.new()
 	if not map_course.configure(resolved_stage.paths.route) or not map_course.configure_timing_gates(competition.stage.timing_gates):
 		push_error("Ruta o puertas de cronometraje inválidas: " + session_track_id)

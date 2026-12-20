@@ -57,6 +57,18 @@ var _tire_step_kinematics: Array[TireStepKinematics] = [
 	TireStepKinematics.new(), TireStepKinematics.new(),
 ]
 var _tire_step_loads := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+# Optional observer for the contact prediction probe. Never supplies physics inputs.
+var contact_audit: RefCounted = null
+var contact_scheduler: RefCounted = null
+var predicted_wheels := 0
+var fixed_60_contacts := false
+var held_wheels := 0
+var _last_contact_frame := -1
+var wheel_result_limit := 16
+var wheel_result_retry := false
+# Optional probe counters, indexed by returned hits (0..16), then retries and elapsed µs.
+var wheel_result_stats: Array[int] = []
+
 var profile_tire_transients := false
 # Timestamp, total step, contact preparation, tire solver, airborne solver,
 # internal substeps, wheels unloaded at tick end, sweeps, overlaps, radial inversions.
@@ -843,7 +855,42 @@ func bind_wheel_visuals(pivots: Array[Node3D], visuals: Array[Node3D]) -> void:
 	wheel_visuals = visuals
 
 
+func configure_wheel_results(mode: String) -> void:
+	wheel_result_retry = mode == "8-safe"
+	wheel_result_limit = 8 if wheel_result_retry or mode == "8" else 16
+	for cast in wheel_contact_casts:
+		cast.max_results = wheel_result_limit
+
+
+func configure_contact_schedule(map_id: String, mode: String) -> bool:
+	contact_scheduler = null
+	invalidate_contact_schedule()
+	fixed_60_contacts = mode == "fixed60"
+	if fixed_60_contacts:
+		return true
+	if mode == "original":
+		return true
+	if mode not in ["shadow", "adaptive"] or map_id not in ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4"]:
+		return false
+	var scheduler := preload("res://scripts/physics/adaptive_wheel_contacts.gd").new()
+	if not scheduler.grid.load_stage(int(map_id.right(1))):
+		return false
+	scheduler.shadow = mode == "shadow"
+	contact_scheduler = scheduler
+	return true
+
+func invalidate_contact_schedule() -> void:
+	held_wheels = 0
+	_last_contact_frame = -1
+	predicted_wheels = 0
+	if contact_scheduler != null:
+		contact_scheduler.reset()
+
+
 func create_wheel_contact_casts(body: RigidBody3D) -> void:
+	invalidate_contact_schedule()
+	if contact_audit != null:
+		contact_audit.invalidate()
 	unsprung_rig.create(body, wheel_positions_local, mass_model.unsprung_mass_kg, suspension_model, wheel_radii)
 	for old_cast in wheel_contact_casts:
 		old_cast.queue_free()
@@ -858,7 +905,7 @@ func create_wheel_contact_casts(body: RigidBody3D) -> void:
 		cast.shape = cylinder
 		cast.enabled = false
 		cast.margin = SHAPECAST_MARGIN
-		cast.max_results = 16
+		cast.max_results = wheel_result_limit
 		cast.collide_with_areas = false
 		cast.collide_with_bodies = true
 		body.add_child(cast)
@@ -1157,6 +1204,26 @@ static func _resolved_safe_for_same_rid(
 	}
 
 
+## Repeat before selecting support or changing exceptions. Restoring max_results
+## leaves the expanded collision list readable by the impact consumer.
+static func update_wheel_cast(cast: ShapeCast3D, retry_full: bool, stats: Array[int]) -> int:
+	var started := Time.get_ticks_usec() if not stats.is_empty() else 0
+	cast.force_shapecast_update()
+	if started:
+		stats[mini(16, cast.get_collision_count())] += 1
+	var retry := retry_full and cast.max_results == 8 and cast.get_collision_count() >= 8
+	if retry:
+		cast.max_results = 16
+		cast.force_shapecast_update()
+		cast.max_results = 8
+		if started:
+			stats[17] += 1
+			stats[mini(16, cast.get_collision_count())] += 1
+	if started:
+		stats[18] += Time.get_ticks_usec() - started
+	return 2 if retry else 1
+
+
 ## Barrido cilíndrico coherente (H2), núcleo estático: punto, normal, collider
 ## y distancia del MISMO apoyo. Tras seleccionar por alineación, si hay más
 ## de una colisión se aísla el apoyo seleccionado excluyendo los demás
@@ -1173,9 +1240,10 @@ static func shapecast_coherent_result(
 	travel_m: float,
 	bump_m: float,
 	permanent_exceptions: Array[RID],
+	retry_full := false,
+	stats: Array[int] = [],
 ) -> Dictionary:
-	cast.force_shapecast_update()
-	var sweeps := 1
+	var sweeps := update_wheel_cast(cast, retry_full, stats)
 	var exceptions_dirty := false
 	var first_count := cast.get_collision_count()
 	if first_count == 0:
@@ -1204,8 +1272,7 @@ static func shapecast_coherent_result(
 		for brid in barrier_rids:
 			cast.add_exception_rid(brid)
 		exceptions_dirty = true
-		cast.force_shapecast_update()
-		sweeps += 1
+		sweeps += update_wheel_cast(cast, retry_full, stats)
 		first_count = cast.get_collision_count()
 		if first_count == 0:
 			_restore_shapecast_exceptions(cast, permanent_exceptions)
@@ -1286,8 +1353,7 @@ static func shapecast_coherent_result(
 		}
 	for rid in exclude_rids:
 		cast.add_exception_rid(rid)
-	cast.force_shapecast_update()
-	sweeps += 1
+	sweeps += update_wheel_cast(cast, retry_full, stats)
 	var isolated_safe := cast.get_closest_collision_safe_fraction()
 	var isolated_count := cast.get_collision_count()
 	var isolated_ok := isolated_count > 0
@@ -1387,7 +1453,7 @@ func _sweep_shapecast_with_elevation(
 		wheel_local_pos + Vector3.UP * eff_bump,
 	)
 	cast.target_position = orientation.inverse() * (Vector3.DOWN * eff_travel)
-	var hit := shapecast_coherent_result(cast, chassis_up, wheel_radius_m, eff_travel, eff_bump, permanents)
+	var hit := shapecast_coherent_result(cast, chassis_up, wheel_radius_m, eff_travel, eff_bump, permanents, wheel_result_retry, wheel_result_stats)
 	if hit.has("position"):
 		hit["query_bump_m"] = eff_bump
 		hit["query_travel_m"] = eff_travel
@@ -1412,6 +1478,15 @@ func _query_shapecast_contact(
 		Vector3.BACK,
 		suspension_model.dynamic_wheel_camber(index) + PI * 0.5,
 	)
+	if contact_audit != null:
+		contact_audit.predict(index, body_transform * wheel_positions_local[index], chassis_up,
+			body_transform.basis * orientation.y, wheel_radii[index], wheel_widths[index], bump, travel)
+	if contact_scheduler != null and contact_scheduler._enabled and space_state != null:
+		var forecast: Dictionary = contact_scheduler.select(self, body, space_state, index,
+			(body_transform.basis * orientation.y).normalized(), bump, travel)
+		if not forecast.is_empty():
+			predicted_wheels |= 1 << index
+			return forecast
 	cast.collision_mask = body.collision_mask
 	var body_rid := body.get_rid()
 	if _wheel_permanent_rids.size() != 1 or _wheel_permanent_rids[0] != body_rid:
@@ -1627,6 +1702,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					{
 						"query_type": "tandem_cam" if tandem_cam_enabled else "ShapeCast3D",
 						"wheel_count": wheel_contact_casts.size(),
+						"fixed_60_contacts": fixed_60_contacts,
 						"configured_hz": Engine.physics_ticks_per_second,
 						"integration_hz": contact_frequency_samples / contact_frequency_elapsed_s,
 						"dt_s": dt,
@@ -1640,10 +1716,32 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		debug_overlap_signature_requested = false
 		_run_overlap_signature_diagnostic(body, state, chassis_up)
 	var profile_contact_start := Time.get_ticks_usec() if profile_start else 0
+	predicted_wheels = 0
+	if contact_scheduler != null:
+		contact_scheduler.begin(state, tandem_cam_enabled)
+	held_wheels = 0
+	if fixed_60_contacts and not tandem_cam_enabled and Engine.physics_ticks_per_second == 120:
+		var frame := Engine.get_physics_frames()
+		# Seed all four contacts on entry, reset or a discontinuity. No extrapolation.
+		if frame == _last_contact_frame + 1:
+			held_wheels = 0b1001 if (frame & 1) == 0 else 0b0110
+		_last_contact_frame = frame
+	else:
+		_last_contact_frame = -1
 	var contacts: Array[Dictionary] = []
 	contact_query_count = 0
 	contact_overlap_query_count = 0
 	for i in 4:
+		if (held_wheels & (1 << i)) != 0:
+			var prev := last_contacts[i]
+			if not prev.get("hit", false) or (is_instance_valid(prev.collider) and prev.collider.is_inside_tree()):
+				# Hold only support geometry. Never replay the last impact.
+				last_barrier_hits[i] = []
+				var held := prev.duplicate()
+				held["barrier_hits"] = last_barrier_hits[i]
+				contacts.append(held)
+				continue
+			held_wheels &= ~(1 << i)
 		var cast := wheel_contact_casts[i]
 		# Alcance §2: deriva del mismo límite efectivo que usa la junta
 		# (droop + JOINT_LIMIT_MARGIN_M). Distancia referida al centro neutro.
@@ -1722,6 +1820,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				"normal": wheel_contact_normals[i],
 				"tread_axis": _spin_axis,
 				"distance": ray_distance,
+				"predicted": (predicted_wheels & (1 << i)) != 0,
 				"surface": wheel_surfaces[i],
 				"collider": hit.get("collider"),
 				"winter_layer_id": winter_layer_id,
@@ -1747,6 +1846,11 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			}
 		)
 
+	if contact_audit != null:
+		if tandem_cam_enabled:
+			contact_audit.invalidate()
+		else:
+			contact_audit.observe(contacts, state.linear_velocity.length(), contact_query_count, contact_overlap_query_count)
 	var profile_contact_us := Time.get_ticks_usec() - profile_contact_start if profile_start else 0
 	last_contacts = contacts
 	var fade_factors: Array[float] = []
@@ -2726,6 +2830,9 @@ func get_published_state() -> Dictionary:
 		"fuel": thermal_model.get_fuel_state_snapshot(),
 		"wheels": wheels,
 		"contact_queries": contact_query_count,
+		"predicted_wheels": predicted_wheels,
+		"held_wheels": held_wheels,
+		"contact_guard_queries": contact_scheduler.guards if contact_scheduler != null else 0,
 		"contact_overlap_queries": contact_overlap_query_count,
 		"aids": {
 			"automatic_transmission": _pub_auto_trans,
@@ -3170,6 +3277,9 @@ func suspension_calibration_report() -> Dictionary:
 
 
 func reset_dynamics() -> void:
+	invalidate_contact_schedule()
+	if contact_audit != null:
+		contact_audit.invalidate()
 	_flush_fuel_work()
 	_tire_thermal_elapsed = 0.0
 	_wheel_thermal_work.fill(Vector3.ZERO)

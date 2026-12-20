@@ -641,6 +641,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 		_rescue_pose = null
+		simulation.invalidate_contact_schedule()
 		simulation.unsprung_rig.reset_at(state.transform, simulation.suspension_model)
 		simulation.wheel_loads.fill(0.0)
 		simulation.wheel_slips.fill(Vector2.ZERO)
@@ -1231,6 +1232,8 @@ func _collect_wheel_cast_impacts(state: PhysicsDirectBodyState3D, contacts: Arra
 				lateral[i] = absf(sn.dot(state.transform.basis.x))
 	# 2) Barrido final del ShapeCast (suelo + barreras aún presentes).
 	for i in simulation.wheel_contact_casts.size():
+		if ((simulation.predicted_wheels | simulation.held_wheels) & (1 << i)) != 0:
+			continue
 		var cast: ShapeCast3D = simulation.wheel_contact_casts[i]
 		for hit in cast.get_collision_count():
 			var collider := cast.get_collider(hit) as PhysicsBody3D
