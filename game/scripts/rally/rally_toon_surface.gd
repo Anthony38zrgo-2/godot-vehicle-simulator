@@ -432,6 +432,8 @@ func apply_livery_parameters(params: Dictionary) -> int:
 					sm.set_shader_parameter("paint_env_mask_threshold", float(params.get("mask_threshold", 0.30)))
 					sm.set_shader_parameter("paint_env_strength", 0.12)
 			if not is_target or not enabled:
+				# A deferred bake must not overwrite the restored source texture.
+				sm.set_meta("livery_request_id", -1)
 				sm.set_meta("livery_enabled", false)
 				if sm.has_meta("original_albedo_texture"):
 					var orig := sm.get_meta("original_albedo_texture") as Texture2D

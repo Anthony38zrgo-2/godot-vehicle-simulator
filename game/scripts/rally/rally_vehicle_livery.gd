@@ -144,6 +144,8 @@ static func build_shader_params(car_key: String, livery_id: String) -> Dictionar
 		return {"enabled": false}
 
 	var vcfg := get_vehicle_config(car_key)
+	if vcfg.get("materials", []).is_empty():
+		return {"enabled": false}
 	var hex_str := str(livery.get("hex", "#D51E22"))
 	var col := Color.from_string(hex_str, Color("#D51E22"))
 	var st_arr: Array = livery.get("shadow_tint", [44, 14, 54])
@@ -165,6 +167,8 @@ static func build_shader_params(car_key: String, livery_id: String) -> Dictionar
 
 	var data_map_path := str(vcfg.get("data_map", ""))
 	var data_tex := _load_data_map(data_map_path)
+	if data_tex == null:
+		return {"enabled": false}
 
 	return {
 		"enabled": true,

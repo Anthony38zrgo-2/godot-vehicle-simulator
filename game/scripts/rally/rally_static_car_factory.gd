@@ -201,11 +201,12 @@ static func spawn_car(
 		var smoke := _create_damage_smoke(manifest, box_size)
 		body.add_child(smoke)
 
+	# Queue the rival's paint before Chassis._ready() can request a default bake.
+	var vehicles: Dictionary = load_registry()["vehicles"]
+	var car_key := str(vehicles.find_key(reg_entry))
+	VehicleLiveryScript.apply_to_vehicle(body, car_key, livery_id)
 	parent.add_child(body)
 	body.global_transform = Transform3D(car_basis, car_origin)
-
-	# Apply deterministic livery after Chassis._ready() has initialized rally_toon_surface.
-	VehicleLiveryScript.apply_to_vehicle(body, vehicle_id, livery_id)
 	return body
 
 
