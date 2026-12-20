@@ -131,6 +131,7 @@ var _substep_cached_mz_nm: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_raw_tire_torque: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_spin_damp: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_tire_power: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_ejection_power: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_lat_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_lon_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_load_scale: Array[float] = [1.0, 1.0, 1.0, 1.0]
@@ -145,7 +146,7 @@ var _prev_pt_chassis_omega_local: Vector3 = Vector3.ZERO
 var _prev_pt_chassis_omega_valid: bool = false
 var _tire_thermal_elapsed := 0.0
 # Friction, brake and radial damping work, in joules per wheel.
-var _wheel_thermal_work: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _wheel_thermal_work: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 var _engine_thermal_elapsed := 0.0
 var _engine_thermal_inputs := Vector4.ZERO
 var _engine_thermal_peak_rpm := 0.0
@@ -1866,6 +1867,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	for i in 4:
 		brake_torques[i] *= (1.0 - brake_collision_loss[i]) * thermal_model.brake_wear_factor(i)
 	var tire_powers: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var ejection_powers: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var target_count := 1
 	if configured_substeps_per_tick > 0:
 		target_count = configured_substeps_per_tick
@@ -2181,6 +2183,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 							profile_solver_us += elapsed_us
 							profile_air_solver_us += elapsed_us
 				tire_powers[i] = 0.0
+				ejection_powers[i] = 0.0
 				thermal_speeds[i] = pred_speed
 				thermal_slip_speeds[i] = 0.0
 				thermal_surfaces[i] = "Gravel"
@@ -2216,6 +2219,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				substep_lon_n[i] = _substep_cached_lon_n[i] * load_scale
 				substep_cg_h[i] = clampf(-r_patch.dot(pred_up), 0.15, 1.5)
 				tire_powers[i] = _substep_cached_tire_power[i] * load_scale
+				ejection_powers[i] = _substep_cached_ejection_power[i] * load_scale
 				spin_damping[i] = _substep_cached_spin_damp[i] * load_scale
 				tire_reactions[i] = _substep_cached_raw_tire_torque[i] * load_scale
 				continue
@@ -2381,6 +2385,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			last_local_conditions[i]["puddle_support"] = minf(eff_sup_x, eff_sup_y)
 			last_local_conditions[i]["puddle_drag_n"] = drag_n
 			last_local_conditions[i]["mud_drag_n"] = mud_drag_n
+			var thermal_slip := contact_spin * eff_radius - longitudinal_speed
+			var eject := VehicleThermalModel.ejection_fraction(thermal_model._axle_tire_config(i), str(contact["surface"]), thermal_slip)
+			ejection_powers[i] = eject * eff_sup_x * VehicleThermalModel.longitudinal_dissipation(
+				fric_power, rolling_f * longitudinal_speed, (fx + rolling_f) * thermal_slip, -fy * lateral_speed)
 			fx *= eff_sup_x
 			fy *= eff_sup_y
 			mz *= eff_sup_y
@@ -2430,13 +2438,14 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_substep_cached_raw_tire_torque[i] = raw_tire_torque
 				_substep_cached_spin_damp[i] = c_spin_i
 				_substep_cached_tire_power[i] = tire_powers[i]
+				_substep_cached_ejection_power[i] = ejection_powers[i]
 				_substep_cached_lat_n[i] = substep_lat_n[i]
 				_substep_cached_lon_n[i] = substep_lon_n[i]
 				_substep_cached_load_scale[i] = 1.0
 			tire_reactions[i] = raw_tire_torque
 			thermal_speeds[i] = point_velocity.length()
 			thermal_cambers[i] = wheel_camber
-			thermal_slip_speeds[i] = contact_spin * eff_radius - longitudinal_speed
+			thermal_slip_speeds[i] = thermal_slip
 			thermal_surfaces[i] = str(contact["surface"])
 			thermal_vx[i] = longitudinal_speed
 			thermal_fy[i] = fy
@@ -2562,7 +2571,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		for i in 4:
 			wheel_rotation_angles[i] = fposmod(wheel_rotation_angles[i] + wheel_spins[i] * h, TAU)
 			var radial_power := unsprung_rig.s_diss[i] if float(unsprung_rig.s_Fz[i]) > 0.0 else 0.0
-			_wheel_thermal_work[i] += Vector3(tire_powers[i] * h, float(brake_work[i]), radial_power * h)
+			_wheel_thermal_work[i] += Vector4(tire_powers[i] * h, float(brake_work[i]), radial_power * h, ejection_powers[i] * h)
 		_tire_thermal_elapsed += h
 		if _tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD:
 			for i in 4:
@@ -2574,9 +2583,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					normal_load, thermal_fy[i], wheel_spins[i], thermal_vx[i],
 					tire_model._fast_last_eff_radius[i] if (normal_load > 0.0 and tire_model._rust_state_dirty[i]) else (float(tire_model.states[i].get("effective_radius_m", wheel_radii[i])) if normal_load > 0.0 else wheel_radii[i]),
 					thermal_water[i], thermal_snow[i], thermal_ground[i], thermal_air[i], false,
-					thermal_irradiance[i],
+					thermal_irradiance[i], average_power.w,
 				)
-			_wheel_thermal_work.fill(Vector3.ZERO)
+			_wheel_thermal_work.fill(Vector4.ZERO)
 			_tire_thermal_elapsed = 0.0
 	var normal_loads := unsprung_rig.end_tick(state, dt, suspension_model)
 	for i in 4:
@@ -3282,7 +3291,7 @@ func reset_dynamics() -> void:
 		contact_audit.invalidate()
 	_flush_fuel_work()
 	_tire_thermal_elapsed = 0.0
-	_wheel_thermal_work.fill(Vector3.ZERO)
+	_wheel_thermal_work.fill(Vector4.ZERO)
 	_engine_thermal_elapsed = 0.0
 	_engine_thermal_inputs = Vector4.ZERO
 	_powertrain_step_samples = 0
@@ -3297,6 +3306,7 @@ func reset_dynamics() -> void:
 	_substep_cached_raw_tire_torque.fill(0.0)
 	_substep_cached_spin_damp.fill(0.0)
 	_substep_cached_tire_power.fill(0.0)
+	_substep_cached_ejection_power.fill(0.0)
 	_substep_cached_lat_n.fill(0.0)
 	_substep_cached_lon_n.fill(0.0)
 	_substep_cached_load_scale.fill(1.0)

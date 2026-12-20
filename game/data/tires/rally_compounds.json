@@ -643,7 +643,11 @@
           "lateral_tread_conductance_w_k": 25.0,
           "slip_heat_efficiency": 0.58,
           "carcass_hysteresis_efficiency": 0.65,
-          "gravel_eject_k": 0.25,
+          "ejection": {
+            "Gravel": {"max_loss": 0.45, "half_speed_ms": 5.0},
+            "Dirt": {"max_loss": 0.25, "half_speed_ms": 6.0},
+            "Sand": {"max_loss": 0.65, "half_speed_ms": 4.0}
+          },
           "rolling_hysteresis_coef": 0.0025,
           "block_bending_power_w": 350.0,
           "convection_velocity_gain_w_k": 8.0,
@@ -744,7 +748,11 @@
           "lateral_tread_conductance_w_k": 25.0,
           "slip_heat_efficiency": 0.5,
           "carcass_hysteresis_efficiency": 0.4,
-          "gravel_eject_k": 0.25,
+          "ejection": {
+            "Gravel": {"max_loss": 0.45, "half_speed_ms": 5.0},
+            "Dirt": {"max_loss": 0.25, "half_speed_ms": 6.0},
+            "Sand": {"max_loss": 0.65, "half_speed_ms": 4.0}
+          },
           "rolling_hysteresis_coef": 0.0025,
           "block_bending_power_w": 350.0,
           "convection_velocity_gain_w_k": 8.0,
@@ -832,7 +840,11 @@
         "lateral_tread_conductance_w_k": 25.0,
         "slip_heat_efficiency": 0.55,
         "carcass_hysteresis_efficiency": 0.55,
-        "gravel_eject_k": 0.25,
+        "ejection": {
+          "Gravel": {"max_loss": 0.45, "half_speed_ms": 5.0},
+          "Dirt": {"max_loss": 0.25, "half_speed_ms": 6.0},
+          "Sand": {"max_loss": 0.65, "half_speed_ms": 4.0}
+        },
         "rolling_hysteresis_coef": 0.0025,
         "block_bending_power_w": 350.0,
         "convection_velocity_gain_w_k": 8.0,

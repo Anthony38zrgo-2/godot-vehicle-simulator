@@ -40,6 +40,7 @@ var fuel_specific_kg_kwh := 0.35
 var fuel_idle_kg_hour := 3.0
 var fuel_burned_litres: float = 0.0
 var ambient_temperature_c: float = 25.0
+var drum_profiles: Array[Dictionary] = []
 var brake_thermal_config: Dictionary = {}
 # Chassis-mounted consumables: independent of the replaceable tire inventory.
 var brake_wear_fraction: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -109,11 +110,20 @@ func configure(domains: Dictionary) -> Dictionary:
 		var wear_doc: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/brakes/rally_wear.json"))
 		if wear_doc is Dictionary:
 			brake_wear_config = wear_doc
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/brakes/rally_brake_types.json"))
+	var types: Dictionary = catalog.get("brake_types", {})
+	var fitment: Dictionary = brakes.get("fitment", {})
+	drum_profiles.clear()
 	brake_disc_heat_capacity_j_k.clear()
 	brake_disc_area_m2.clear()
 	brake_disc_emissivity.clear()
 	for axle in ["front", "front", "rear", "rear"]:
 		var rotor: Dictionary = brake_thermal_config.get(axle, {})
+		var kind: Dictionary = types.get(fitment.get(axle, ""), {})
+		var drum: Dictionary = kind.get("thermal", {}) if kind.get("hardware") == "drum" else {}
+		drum_profiles.append(drum)
+		if not drum.is_empty():
+			rotor["installation_airflow_scale"] = drum.installation_airflow_scale
 		# Grey cast iron specific heat: 500 J/(kg K), published material value.
 		# Area is the two swept faces; hub/rim cooling is not assumed here.
 		var radius_outer := float(rotor.get("rotor_outer_diameter_m", 0.0)) * 0.5
@@ -121,6 +131,9 @@ func configure(domains: Dictionary) -> Dictionary:
 		var rotor_mass := float(rotor.get("rotor_mass_kg", 0.0))
 		var face_area := 2.0 * PI * maxf(radius_outer * radius_outer - radius_inner * radius_inner, 0.0)
 		brake_disc_heat_capacity_j_k.append(maxf(rotor_mass * 500.0, 1.0))
+		if not drum.is_empty():
+			# One outside face and cylindrical shell. The inner track is enclosed.
+			face_area = 0.5 * face_area + TAU * radius_outer * float(rotor.get("shell_width_m", drum.shell_width_m))
 		brake_disc_area_m2.append(face_area)
 		brake_disc_emissivity.append(float(rotor.get("rotor_radiation_emissivity", 0.7)))
 	var cold_pressures: Dictionary = pressure_config.get("cold_kpa_gauge", {})
@@ -142,6 +155,7 @@ func configure(domains: Dictionary) -> Dictionary:
 			"pressure_reference_temp_c": reference_temp,
 			"wear_fraction": 0.0,
 			"thermal_damage_fraction": 0.0,
+			"brake_body_c": maxf(float(brake_thermal_config.get("initial_temperature_c", ambient_temperature_c)), ambient_temperature_c),
 			"brake_disc_c": maxf(float(brake_thermal_config.get("initial_temperature_c", ambient_temperature_c)), ambient_temperature_c),
 			"brake_heating_w": 0.0,
 			"brake_cooling_w": 0.0,
@@ -314,6 +328,7 @@ func reset_for_stage(domains: Dictionary) -> void:
 		state.carcass_c = carcass
 		state.gas_c = carcass
 		state.brake_disc_c = brake_target
+		state.brake_body_c = brake_target
 		var cold: Dictionary = pressure.get("cold_kpa_gauge", {})
 		var cold_bar := float(cold.get(["FL", "FR", "RL", "RR"][i], 180.0)) / 100.0
 		var reference := float(pressure.get("reference_temperature_c", 25.0))
@@ -509,7 +524,22 @@ func _advance_high_rpm_wear(dt: float, rpm: float, peak_rpm: float, design_max_r
 		high_rpm_exposure_s = maxf(high_rpm_exposure_s - rec_rate * dt, 0.0)
 
 
-func advance_tire(index: int, friction_power_w: float, braking_power_w: float, speed_m_s: float, delta: float, camber_rad: float = 0.0, radial_damping_power_w: float = 0.0, longitudinal_slip_speed_m_s: float = 0.0, surface_name: String = "Gravel", normal_load_n: float = 0.0, lateral_force_n: float = 0.0, wheel_omega_rad_s: float = 0.0, longitudinal_speed_m_s: float = 0.0, wheel_radius_m: float = 0.28, water_mm: float = 0.0, snow_mm: float = 0.0, ground_c: float = 9999.0, air_c: float = 9999.0, advance_pressure_leak: bool = true, irradiance_w_m2: float = 0.0) -> void:
+# Allocate only dissipated contact work, excluding rolling and stored patch energy.
+static func longitudinal_dissipation(total: float, rolling: float, px: float, py: float) -> float:
+	var positive_x := maxf(px, 0.0)
+	var combined := positive_x + maxf(py, 0.0)
+	return maxf(total - absf(rolling), 0.0) * positive_x / combined if combined > 0.0 else 0.0
+
+
+static func ejection_fraction(config: Dictionary, surface: String, slip: float) -> float:
+	var profile: Dictionary = config.get("ejection", {}).get(surface, {})
+	if profile.is_empty():
+		return 0.0
+	var speed := absf(slip)
+	return clampf(profile.max_loss, 0.0, 1.0) * speed / (speed + maxf(profile.half_speed_ms, 0.001))
+
+
+func advance_tire(index: int, friction_power_w: float, braking_power_w: float, speed_m_s: float, delta: float, camber_rad: float = 0.0, radial_damping_power_w: float = 0.0, longitudinal_slip_speed_m_s: float = 0.0, surface_name: String = "Gravel", normal_load_n: float = 0.0, lateral_force_n: float = 0.0, wheel_omega_rad_s: float = 0.0, longitudinal_speed_m_s: float = 0.0, wheel_radius_m: float = 0.28, water_mm: float = 0.0, snow_mm: float = 0.0, ground_c: float = 9999.0, air_c: float = 9999.0, advance_pressure_leak: bool = true, irradiance_w_m2: float = 0.0, longitudinal_loss_w: float = -1.0) -> void:
 	if index < 0 or index >= tire_states.size():
 		return
 	var compound := compound_for_wheel(index)
@@ -527,13 +557,11 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var gas := float(state.gas_c)
 	var tread_to_carcass := float(axle_cfg.get("tread_to_carcass_w_k", 0.0)) * (tread - carcass)
 	var carcass_to_gas := float(axle_cfg.get("carcass_to_gas_w_k", 0.0)) * (carcass - gas)
-	# Opcion 4: particion de calor en grava. Patinando fuerte se excava y la
-	# energia se va en piedras proyectadas, no al tread. Solo superficies sueltas.
-	var eject_k := maxf(float(axle_cfg.get("gravel_eject_k", 0.0)), 0.0)
-	var loose_surface := str(surface_name) in ["Gravel", "Dirt", "Sand"]
-	var eta_base := float(axle_cfg.get("slip_heat_efficiency", 0.0))
-	var eta_eff := eta_base / (1.0 + eject_k * absf(longitudinal_slip_speed_m_s)) if loose_surface else eta_base
-	var slip_heat := maxf(friction_power_w, 0.0) * eta_eff
+	# Direct callers without a split supply longitudinal power only.
+	var loss := longitudinal_loss_w
+	if loss < 0.0:
+		loss = friction_power_w * ejection_fraction(axle_cfg, surface_name, longitudinal_slip_speed_m_s)
+	var slip_heat := maxf(friction_power_w - loss, 0.0) * float(axle_cfg.get("slip_heat_efficiency", 0.0))
 	var tread_capacity := maxf(float(axle_cfg.get("tread_zone_heat_capacity_j_k", 1.0)) / 3.0, 1.0)
 	var carcass_capacity := maxf(float(axle_cfg.get("carcass_heat_capacity_j_k", 1.0)), 1.0)
 	var gas_capacity := maxf(float(axle_cfg.get("gas_heat_capacity_j_k", 1.0)), 1.0)
@@ -623,14 +651,28 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	accumulate_tire_damage(state, friction_power_w, dt, compound, local_water)
 	var disc_temperature := float(state.brake_disc_c)
 	var heat_capacity := brake_disc_heat_capacity_j_k[index] if index < brake_disc_heat_capacity_j_k.size() else 2500.0
-	var losses := _brake_heat_losses(index, disc_temperature, speed_m_s, local_air, irradiance_w_m2)
+	var drum := drum_profiles[index]
+	var body_c := float(state.get("brake_body_c", disc_temperature)) if not drum.is_empty() else disc_temperature
+	var losses := _brake_heat_losses(index, body_c, speed_m_s, local_air, irradiance_w_m2)
 	var cooling_w := float(losses.cooling_w)
 	var heat_fraction := float(brake_thermal_config.get("braking_heat_fraction", 0.95))
 	state.brake_heating_w = maxf(braking_power_w, 0.0) * clampf(heat_fraction, 0.0, 1.0)
 	state.brake_cooling_w = cooling_w
 	state.brake_convection_w_k = losses.convection_w_k
 	var next_disc_temperature := disc_temperature + (float(state.brake_heating_w) - cooling_w) / heat_capacity * dt
+	if not drum.is_empty():
+		# Exact two-node solution with constant input and external losses over dt.
+		var fraction := clampf(drum.inner_capacity_fraction, 0.01, 0.99)
+		var inner_capacity := heat_capacity * fraction
+		var body_capacity := heat_capacity - inner_capacity
+		var rate := maxf(drum.conductance_w_k, 0.001) * (1.0 / inner_capacity + 1.0 / body_capacity)
+		var equilibrium := (float(state.brake_heating_w) / inner_capacity + cooling_w / body_capacity) / rate
+		var gap := lerpf(disc_temperature - body_c, equilibrium, 1.0 - exp(-rate * dt))
+		var mean_c := lerpf(body_c, disc_temperature, fraction) + (float(state.brake_heating_w) - cooling_w) * dt / heat_capacity
+		next_disc_temperature = mean_c + (1.0 - fraction) * gap
+		body_c = mean_c - fraction * gap
 	state.brake_disc_c = clampf(next_disc_temperature, -60.0, 1200.0)
+	state.brake_body_c = clampf(body_c, -60.0, 1200.0) if not drum.is_empty() else state.brake_disc_c
 	# Actual solver work, not pedal position: holding a stopped wheel causes no wear.
 	var hot_start := float(brake_wear_config.get("overheat_start_c", 550.0))
 	var hot_full := maxf(float(brake_wear_config.get("overheat_full_c", 800.0)), hot_start + 1.0)

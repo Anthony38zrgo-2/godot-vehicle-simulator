@@ -29,6 +29,12 @@
       "label": "Tambor autoenergizante",
       "short_label": "T-AUTO",
       "hardware": "drum",
+      "thermal": {
+        "shell_width_m": 0.045,
+        "inner_capacity_fraction": 0.2,
+        "conductance_w_k": 80.0,
+        "installation_airflow_scale": 0.35
+      },
       "response": {
         "apply_tau_s": 0.070,
         "release_tau_s": 0.035,
