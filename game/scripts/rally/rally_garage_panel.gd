@@ -40,6 +40,7 @@ const POWERTRAIN_PATHS: Array[String] = [
 	"powertrain.differential.clutches",
 	"powertrain.differential.power_ramp_angle_deg",
 	"powertrain.differential.coast_ramp_angle_deg",
+	RallySetupCatalog.LSD_PRESET_PATH,
 ]
 const STRATEGY_PATHS: Array[String] = [
 	"fuel.initial_kg",
@@ -340,6 +341,7 @@ func _build_ui_tree() -> void:
 
 	_powertrain_tab = _PowertrainTabScene.instantiate()
 	_powertrain_tab.value_changed.connect(_update_value)
+	_powertrain_tab.lsd_preset_selected.connect(_select_lsd_preset)
 	_powertrain_tab.field_selected.connect(func(p: String) -> void:
 		selected_field_path = p
 		_refresh_footer_notice()
@@ -1329,7 +1331,7 @@ func _active_nav_paths() -> Array[String]:
 		return _page_field_paths
 	var filtered: Array[String] = []
 	for p in _page_field_paths:
-		if not p.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX):
+		if not p.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX) and p != RallySetupCatalog.LSD_PRESET_PATH:
 			filtered.append(p)
 	return filtered
 
@@ -1342,6 +1344,12 @@ func _adjust_selected(direction: float) -> void:
 
 
 func _adjust_field(path: String, direction: float) -> void:
+	if path == RallySetupCatalog.LSD_PRESET_PATH:
+		var current := int(draft_values.get(path, 0))
+		var count := RallySetupCatalog.LSD_PRESETS.size()
+		var next := (1 if direction > 0.0 else count) if current == 0 else 1 + posmod(current - 1 + int(direction), count)
+		_select_lsd_preset(next)
+		return
 	if path.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX) and not bool(draft_values.get("garage.lsd", 0.0)):
 		return
 	var field := _setup_field(path)
@@ -1365,17 +1373,37 @@ func _update_value(path: String, value: float) -> void:
 		return
 	var next := draft_values.duplicate()
 	next[path] = next_value
+	if path in [RallySetupCatalog.POWER_RAMP_PATH, RallySetupCatalog.COAST_RAMP_PATH]:
+		next[RallySetupCatalog.LSD_PRESET_PATH] = 0.0
+	_apply_draft_values(next)
+
+
+func _select_lsd_preset(preset_id: int) -> void:
+	if not bool(draft_values.get("garage.lsd", 0.0)):
+		return
+	var next := draft_values.duplicate()
+	RallySetupCatalog.select_lsd_preset(next, preset_id)
+	_apply_draft_values(next)
+
+
+func _apply_draft_values(next: Dictionary) -> void:
 	var result := vehicle.apply_setup_values(next)
 	if not bool(result.get("ok", false)):
 		_show_notice(str(result.get("error", "Error de ajuste.")), true)
 	else:
 		draft_values = result.values
-		if path == "garage.lsd" and not bool(draft_values.get("garage.lsd", 0.0)) and selected_field_path.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX):
+		if not bool(draft_values.get("garage.lsd", 0.0)) and selected_field_path.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX):
 			selected_field_path = "garage.lsd"
 	_sync_ui()
 
 
 func _reset_single_field(path: String) -> void:
+	if path == RallySetupCatalog.LSD_PRESET_PATH:
+		var next := draft_values.duplicate()
+		for field in [path, RallySetupCatalog.POWER_RAMP_PATH, RallySetupCatalog.COAST_RAMP_PATH]:
+			next[field] = opening_values[field]
+		_apply_draft_values(next)
+		return
 	if not opening_values.has(path):
 		return
 	var base_val := float(opening_values[path])

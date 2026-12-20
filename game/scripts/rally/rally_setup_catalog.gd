@@ -10,6 +10,17 @@ const SPRING_FACTORS := [1.20, 1.10, 1.0, 0.90, 0.80]
 const ARB_FACTORS := [1.30, 1.15, 1.0, 0.85, 0.70]
 const DIFFERENTIAL_PREFIX := "powertrain.differential."
 const DIFFERENTIAL_PRESET_PATH := DIFFERENTIAL_PREFIX + "preset_id"
+const LSD_PRESET_PATH := "garage.lsd_preset"
+const POWER_RAMP_PATH := DIFFERENTIAL_PREFIX + "power_ramp_angle_deg"
+const COAST_RAMP_PATH := DIFFERENTIAL_PREFIX + "coast_ramp_angle_deg"
+# Saved setup IDs are the one-based positions in this list. Zero is manual.
+const LSD_PRESETS := [
+	["Equilibrado", 50, 50, "Respuesta similar al acelerar y al retener."],
+	["Tracción", 30, 70, "Más bloqueo al dar gas para ganar tracción a la salida."],
+	["Entrada ágil", 50, 85, "Gira más libre al levantar el pie y puede sentirse más nervioso."],
+	["Entrada estable", 70, 30, "Más bloqueo en retención para estabilizar la entrada."],
+	["Bloqueo suave", 75, 75, "Más libertad entre ruedas al acelerar y al retener."],
+]
 const MINIMUM_COOLING_OPENING := 0.03
 
 const FIELDS: Array[Dictionary] = [
@@ -27,9 +38,10 @@ const FIELDS: Array[Dictionary] = [
 	{"path": "garage.front_brake_duct", "min": 0, "max": 3, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.rear_brake_duct", "min": 0, "max": 3, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.lsd", "min": 0, "max": 1, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": LSD_PRESET_PATH, "min": 0, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.clutches", "min": 2, "max": 8, "step": 2, "suffix": "", "scale": 1, "digits": 0},
-	{"path": "powertrain.differential.power_ramp_angle_deg", "min": 45, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
-	{"path": "powertrain.differential.coast_ramp_angle_deg", "min": 45, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
+	{"path": POWER_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
+	{"path": COAST_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"page": 1, "label": "Fuerza de frenado", "path": "garage.brake_force_step", "min": 16, "max": 20, "step": 1, "group": "FRENOS"},
 	{"page": 1, "label": "Reparto de frenada", "path": "garage.brake_balance_position", "min": 0, "max": 0, "step": 1, "group": "FRENOS"},
 	{"page": 2, "label": "Relación final", "path": "powertrain.final_drive", "min": 2.0, "max": 6.0, "step": 0.01, "suffix": "", "scale": 1.0, "digits": 2, "group": "TRANSMISIÓN"},
@@ -90,13 +102,23 @@ static func defaults(domains: Dictionary) -> Dictionary:
 		if path.begins_with("garage."):
 			continue
 		var value: Variant = _read_segments(domains, _domain_segments(path), 0)
-		if open and path.begins_with(DIFFERENTIAL_PREFIX):
-			value = 4.0 if path.ends_with(".clutches") else 45.0
+		if open and path == DIFFERENTIAL_PREFIX + "clutches":
+			value = 4.0
 		result[path] = float(value) if value is int or value is float else float(field.get("default", 0.0))
+	result[LSD_PRESET_PATH] = 0.0
+	if open:
+		select_lsd_preset(result, 1)
 	var pressures: Dictionary = domains.get("tires", {}).get("tires", {}).get("pressure", {}).get("cold_kpa_gauge", {})
 	result["garage.front_pressure"] = axle_pressure(pressures, "F")
 	result["garage.rear_pressure"] = axle_pressure(pressures, "R")
 	return result
+
+
+static func select_lsd_preset(values: Dictionary, preset_id: int) -> void:
+	var preset: Array = LSD_PRESETS[preset_id - 1]
+	values[LSD_PRESET_PATH] = float(preset_id)
+	values[POWER_RAMP_PATH] = float(preset[1])
+	values[COAST_RAMP_PATH] = float(preset[2])
 
 
 static func axle_pressure(pressures: Dictionary, axle: String) -> float:
@@ -142,6 +164,11 @@ static func validate(values: Dictionary, design: Dictionary, stock_suspension: D
 		if not values.has(path) or (has_old_preset and path.begins_with(DIFFERENTIAL_PREFIX)):
 			continue
 		result[path] = clamp_field(field_for_vehicle(path, design, balance_max), float(values[path]), design)
+	var preset_id := int(result.get(LSD_PRESET_PATH, 0))
+	if preset_id > 0:
+		var preset: Array = LSD_PRESETS[preset_id - 1]
+		if not is_equal_approx(result[POWER_RAMP_PATH], float(preset[1])) or not is_equal_approx(result[COAST_RAMP_PATH], float(preset[2])):
+			result[LSD_PRESET_PATH] = 0.0
 	for axle in ["front", "rear"]:
 		var path: String = "garage." + axle + "_pressure"
 		var prefix := "tires.pressure.cold_kpa_gauge." + ("F" if axle == "front" else "R")

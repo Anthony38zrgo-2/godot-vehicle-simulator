@@ -9,12 +9,15 @@ const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
 
 signal value_changed(path: String, new_value: float)
 signal field_selected(path: String)
+signal lsd_preset_selected(preset_id: int)
 
 var _seg_buttons: Dictionary = {}
 var _sliders: Dictionary = {}
 var _gear_top_lbl: Label
 var _gears_hbox: HBoxContainer
-var _diff_summary_vbox: VBoxContainer
+var _lsd_controls: VBoxContainer
+var _lsd_presets: OptionButton
+var _lsd_description: Label
 var _initialized: bool = false
 
 
@@ -60,20 +63,48 @@ func _ensure_nodes() -> void:
 	var diff_panel := _make_group(Rect2(652, 156, 592, 518), "DIFERENCIAL", c_card, c_subtle, r)
 	add_child(diff_panel)
 	var d_body := diff_panel.get_meta("body") as VBoxContainer
-	d_body.add_theme_constant_override("separation", 18)
-	_add_segmented_row(d_body, "garage.lsd", "Tipo de diferencial", ["Abierto", "Autoblocante"], [0.0, 1.0], true)
-	_add_segmented_row(d_body, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0], true)
-	_add_slider(d_body, "powertrain.differential.power_ramp_angle_deg", "Rampa aceleración", true)
-	_add_slider(d_body, "powertrain.differential.coast_ramp_angle_deg", "Rampa retención", true)
-
-	_diff_summary_vbox = VBoxContainer.new()
-	_diff_summary_vbox.hide()
-	d_body.add_child(_diff_summary_vbox)
+	d_body.add_theme_constant_override("separation", 16)
+	_add_segmented_row(d_body, "garage.lsd", "Tipo de diferencial", ["Abierto", "Autoblocante (LSD)"], [0.0, 1.0])
+	_lsd_controls = VBoxContainer.new()
+	_lsd_controls.add_theme_constant_override("separation", 12)
+	_lsd_controls.hide()
+	d_body.add_child(_lsd_controls)
+	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0])
+	_add_slider(_lsd_controls, RallySetupCatalog.POWER_RAMP_PATH, "Aceleración")
+	_add_slider(_lsd_controls, RallySetupCatalog.COAST_RAMP_PATH, "Retención")
+	var ramp_hint := Label.new()
+	ramp_hint.text = "Menos grados = más bloqueo"
+	_Theme.apply_label(ramp_hint, "muted", 11, false, false)
+	_lsd_controls.add_child(ramp_hint)
+	_lsd_presets = OptionButton.new()
+	_lsd_presets.custom_minimum_size.y = 34.0
+	for preset: Array in RallySetupCatalog.LSD_PRESETS:
+		_lsd_presets.add_item("%s · %d° / %d°" % [preset[0], preset[1], preset[2]], _lsd_presets.item_count + 1)
+	_lsd_presets.item_selected.connect(func(index: int) -> void:
+		field_selected.emit(RallySetupCatalog.LSD_PRESET_PATH)
+		lsd_preset_selected.emit(_lsd_presets.get_item_id(index))
+	)
+	_lsd_controls.add_child(_lsd_presets)
+	_lsd_description = Label.new()
+	_lsd_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_Theme.apply_label(_lsd_description, "muted", 11, false, false)
+	_lsd_controls.add_child(_lsd_description)
 
 
 func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callable, format_cb: Callable, selected_path: String, opening_values: Dictionary = {}) -> void:
 	_ensure_nodes()
 	var lsd_enabled := bool(draft_values.get("garage.lsd", 0.0))
+	_lsd_controls.visible = lsd_enabled
+	var preset_id := int(draft_values.get(RallySetupCatalog.LSD_PRESET_PATH, 0))
+	_lsd_presets.select(preset_id - 1)
+	if preset_id == 0:
+		_lsd_presets.text = "Personalizado"
+	_lsd_presets.remove_theme_color_override("font_color")
+	if selected_path == RallySetupCatalog.LSD_PRESET_PATH:
+		_lsd_presets.add_theme_color_override("font_color", _Tokens.get_color("text_gold_soft"))
+	_lsd_description.visible = preset_id > 0
+	if preset_id > 0:
+		_lsd_description.text = RallySetupCatalog.LSD_PRESETS[preset_id - 1][3]
 	var r := _Tokens.get_radius("default")
 	var c_accent := _Tokens.get_color("accent_rally")
 	var c_gold_hi := _Tokens.get_color("text_gold_soft")
@@ -173,22 +204,6 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 		k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_Theme.apply_label(k_lbl, "primary", 11, true, true)
 		gv.add_child(k_lbl)
-
-	# Differential summary
-	for child in _diff_summary_vbox.get_children():
-		child.queue_free()
-	var sum_t := Label.new()
-	sum_t.text = "COMPORTAMIENTO RESULTANTE"
-	_Theme.apply_label(sum_t, "accent" if lsd_enabled else "muted", 10, false, true)
-	_diff_summary_vbox.add_child(sum_t)
-	var lines := _Presenter.differential_behavior_lines(draft_values, lsd_enabled)
-	for i in lines.size():
-		var l := Label.new()
-		l.text = lines[i]
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_Theme.apply_label(l, "primary" if i == 0 else "muted", 10, false, false)
-		_diff_summary_vbox.add_child(l)
-
 
 func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, labels: Array, values: Array, expand_v: bool = false) -> void:
 	var h := HBoxContainer.new()

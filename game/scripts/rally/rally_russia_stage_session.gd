@@ -160,6 +160,7 @@ func _ready() -> void:
 		competition.save_path = ""
 		event_manager.sim = competition
 		competition.set_weather_context(event_manager.weather_entry_for(session_track_id), event_manager.rival_compounds.get(session_track_id, {}))
+	_apply_cdi_differential_default()
 	if not _configure_course():
 		return
 	if practice_mode:
@@ -2839,6 +2840,31 @@ func get_competition_panel_state() -> Dictionary:
 		state["event_points"] = event_manager.points_ledger
 		state["event_final_rows"] = event_manager.standings()
 	return state
+
+
+func _apply_cdi_differential_default() -> void:
+	if not session_track_id.begins_with("cdi_"):
+		return
+	var catalog := MenuCatalogService.get_countries_stages()
+	var car_key := selected_vehicle_key
+	if car_key.is_empty() and event_manager != null:
+		car_key = event_manager.selected_vehicle_key
+	var registry: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/vehicles/registry.json"))
+	if not registry is Dictionary:
+		return
+	var vehicles: Dictionary = registry.get("vehicles", {})
+	var cdi_cars: Array = catalog.get("cdi_cars", [])
+	if car_key.is_empty():
+		for key: String in cdi_cars:
+			if str(vehicles.get(key, {}).get("Id", "")) == vehicle.simulation.active_profile_id:
+				car_key = key
+				break
+	if car_key not in cdi_cars:
+		return
+	var overrides: Dictionary = catalog.get("cdi_car_difficulty_overrides", {})
+	var tier: String = overrides.get(car_key, {}).get("DifficultyTier", vehicles.get(car_key, {}).get("DifficultyTier", ""))
+	if tier in ["easy", "medium"]:
+		vehicle.simulation.use_open_differential_default()
 
 
 func _resolve_vehicle_display_name(vkey: String) -> String:

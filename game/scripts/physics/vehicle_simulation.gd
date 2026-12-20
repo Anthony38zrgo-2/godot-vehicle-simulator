@@ -761,11 +761,7 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 		powertrain_model.maximum_forward_gear = powertrain_model.gear_ratios.size()
 	if powertrain.has("reverse_ratio"):
 		powertrain_model.reverse_ratio = -absf(float(powertrain.get("reverse_ratio", powertrain_model.reverse_ratio)))
-	powertrain_model.sync_setup_differentials(
-		_setup_differential("differential", effective_values),
-		_setup_differential("differential_front", effective_values),
-		_setup_differential("differential_rear", effective_values)
-	)
+	_sync_setup_differentials(effective_values)
 	powertrain_model.invalidate_rust_config()
 	powertrain_model.engine_rpm = minf(
 		powertrain_model.engine_rpm,
@@ -794,6 +790,25 @@ func _apply_setup_pressures(values: Dictionary) -> void:
 		thermal_model.set_pressure_reference(wheel_index, cold_bar, temperature_reference)
 
 
+func use_open_differential_default() -> void:
+	if setup_design_values.is_empty():
+		return
+	setup_design_values["garage.lsd"] = 0.0
+	RallySetupCatalog.select_lsd_preset(setup_design_values, 1)
+	setup_values["garage.lsd"] = 0.0
+	RallySetupCatalog.select_lsd_preset(setup_values, 1)
+	_sync_setup_differentials(setup_values)
+	powertrain_model.invalidate_rust_config()
+
+
+func _sync_setup_differentials(values: Dictionary) -> void:
+	powertrain_model.sync_setup_differentials(
+		_setup_differential("differential", values),
+		_setup_differential("differential_front", values),
+		_setup_differential("differential_rear", values)
+	)
+
+
 func _setup_differential(block: String, values: Dictionary) -> Variant:
 	if block != "differential" and not setup_design_powertrain.has(block):
 		return null
@@ -817,7 +832,7 @@ func _setup_differential(block: String, values: Dictionary) -> Variant:
 		differential["ramp_gain"] = 0.16
 	for key in ["clutches", "power_ramp_angle_deg", "coast_ramp_angle_deg"]:
 		var path: String = prefix + key
-		if stock_open or not is_equal_approx(float(values[path]), float(setup_design_values[path])):
+		if stock_open or not bool(setup_design_values["garage.lsd"]) or not is_equal_approx(float(values[path]), float(setup_design_values[path])):
 			differential[key] = values[path]
 			differential["preset_id"] = ""
 	return differential
