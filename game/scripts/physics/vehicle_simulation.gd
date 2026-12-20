@@ -1771,6 +1771,18 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	else:
 		target_count = maxi(1, ceili((dt - 1.0e-5) / maximum_substep_seconds))
 
+	var impact_substeps := false
+	# Resolve fast landings and the hub response to a Jolt underside impact
+	# with shorter steps. Use closing speed at each axle, including pitch.
+	for i in 4:
+		if not contacts[i].get("hit", false):
+			continue
+		var arm := state.transform.basis * (wheel_positions_local[i] - body.center_of_mass)
+		var approach := -(state.linear_velocity + state.angular_velocity.cross(arm)).dot(wheel_contact_normals[i])
+		if approach > 4.0 or (state.get_contact_count() > 0 and absf(unsprung_rig.u[i]) > 4.0):
+			impact_substeps = true
+			target_count = maxi(target_count, ceili(dt * 480.0 - 0.0001))
+			break
 	var count := target_count
 	var h := dt / float(count)
 	# Rig 1DOF: reconcilia u, ancla contactos y prepara coeficientes del tick.
@@ -1923,6 +1935,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	var pt_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_powertrain_hz), 1.0))) if float(configured_powertrain_hz) < effective_substep_hz else 1
 	var h_pt := (h / float(pt_substeps)) if pt_substeps > 1 else (h * float(pt_stride))
 	var tire_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_tangential_tire_hz), 1.0)))
+	# A rim impulse is transient. Never reuse its shear force on later substeps.
+	if impact_substeps:
+		tire_stride = 1
 	var dt_tire := h * float(tire_stride)
 	for _substep_index in count:
 		var run_tangential_step := (_substep_index % tire_stride) == 0

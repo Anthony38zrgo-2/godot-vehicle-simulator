@@ -920,7 +920,7 @@ func begin_substep(h: float, suspension: VehicleSuspensionModel, F_body: Vector3
 	for i in 4:
 		var dq_i := dq0 if i == 0 else (-dq0 if i == 1 else (dq2 if i == 2 else -dq2))
 		var du_i := du0 if i == 0 else (-du0 if i == 1 else (du2 if i == 2 else -du2))
-		var qn := clampf(q[i] - dq_i, -suspension._droop_m[i], suspension._bump_m[i])
+		var qn := clampf(q[i] - dq_i, -suspension._droop_m[i], _qmax[i])
 		suspension.compression[i] = qn
 		suspension.compression_velocity[i] = u[i] - du_i
 		suspension.filtered_arb_travel[i] = qn
@@ -1087,17 +1087,45 @@ func solve_normal(h: float) -> void:
 	_normals_prepared_this_tick = true
 	_prev_hh = hh
 
-	# Todas las correcciones de llanta leen la misma velocidad posterior al radial.
+	# Bloque unilateral llanta / tope, acoplado por el chasis.
 	for k in 10:
 		w_normal[k] = _w_rad[k]
-	var rim_impulse_cap := 8.0 * maxf(tick_m_s, 100.0) * tick_grav.length() * hh
+	var rims: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var stops: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	for sweep in 16:
+		var change := 0.0
+		for i in 4:
+			if not t_hit[i]:
+				continue
+			var n: Array[float] = _normal_response[i]
+			var axis: Array[float] = _axis_response[i]
+			var kn := maxf(s_Kn[i], 1.0e-9)
+			var ka := maxf(axis[6 + i], 1.0e-9)
+			var coupling := n[6 + i]
+			var target := minf(0.0, (_normal_deflection[i] - t_rim_max[i]) / hh)
+			var vn := _dot10(_normal_rows[i], w_normal) - _normal_road_speed[i]
+			var upper := (_qmax[i] - q[i]) / hh
+			var rn := target - vn + kn * rims[i] - coupling * stops[i]
+			var ra := w_normal[6 + i] - upper - coupling * rims[i] + ka * stops[i]
+			var rim := maxf(0.0, rn / kn)
+			var stop := maxf(0.0, (ra + coupling * rim) / ka)
+			if stop > 0.0:
+				rim = maxf(0.0, (rn + coupling * ra / ka) / maxf(kn - coupling * coupling / ka, 1.0e-9))
+				stop = maxf(0.0, (ra + coupling * rim) / ka)
+			var dr := rim - rims[i]
+			var ds := stop - stops[i]
+			change = maxf(change, maxf(absf(dr), absf(ds)))
+			if dr != 0.0 or ds != 0.0:
+				for k in 10:
+					w_normal[k] += n[k] * dr - axis[k] * ds
+				rims[i] = rim
+				stops[i] = stop
+		if change < 1.0e-6:
+			break
 	for i in 4:
 		if not t_hit[i]:
 			continue
-		var gap := t_rim_max[i] - _normal_deflection[i]
-		var target := -gap / hh if gap >= 0.0 else minf(2.0, -0.18 * gap / hh)
-		var normal_speed := _dot10(_normal_rows[i], _w_rad) - _normal_road_speed[i]
-		var impulse := clampf((target - normal_speed) / s_Kn[i], 0.0, rim_impulse_cap)
+		var impulse := rims[i]
 		var normal_impulse := s_Jrad[i] + impulse
 		s_Fz[i] = normal_impulse / hh
 		_radial_impulse_ns[i] += s_Jrad[i]
@@ -1105,9 +1133,6 @@ func solve_normal(h: float) -> void:
 		_contact_vertical_impulse_ns[i] += normal_impulse * t_n[i].y
 		if normal_impulse <= 0.0:
 			radial_states[i].clear()
-		var response: Array[float] = _normal_response[i]
-		for k in 10:
-			w_normal[k] += response[k] * impulse
 
 
 func contact_patch_position(wheel: int, initial_point: Vector3) -> Vector3:
@@ -1252,7 +1277,7 @@ func _set_q_limits(suspension: VehicleSuspensionModel) -> void:
 		suspension.sync_flat_parameters()
 	for i in 4:
 		_qmin[i] = -suspension._droop_m[i] - JOINT_LIMIT_MARGIN_M
-		_qmax[i] = suspension._bump_m[i] + JOINT_LIMIT_MARGIN_M
+		_qmax[i] = suspension._bump_m[i] + maxf(0.0, float(suspension.axle_parameters[i].get("hard_stop_overtravel", 0.0)))
 
 
 func end_tick(state: PhysicsDirectBodyState3D, dt: float, suspension: VehicleSuspensionModel) -> Array[float]:
@@ -1325,7 +1350,7 @@ func _publish_tick(suspension: VehicleSuspensionModel, dtt: float) -> void:
 		var mean_s := acc_diss[i] / dtt
 		radial_deflection_m[i] = mean_d
 		radial_dissipation_w[i] = mean_s
-		var qn := clampf(q[i], -suspension._droop_m[i], suspension._bump_m[i])
+		var qn := clampf(q[i], -suspension._droop_m[i], _qmax[i])
 		suspension.compression[i] = qn
 		suspension.compression_velocity[i] = u[i]
 		suspension.filtered_arb_travel[i] = qn

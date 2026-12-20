@@ -839,8 +839,9 @@ impl RustSuspensionRig {
                 let b_stiff = self.bump_stop_stiffness[i];
                 let bump_elastic = b_stiff * overtravel * norm_over * (0.5 + 0.5 * norm_over);
                 let bump_damp =
-                    self.bump_stop_damping[i] * speed.max(0.0) * norm_over.clamp(0.0, 1.0);
-                let bump_explicit = bump_elastic + bump_damp;
+                    self.bump_stop_damping[i] * speed * norm_over.clamp(0.0, 1.0);
+                // Dissipate on release too, without pulling the suspension into the stop.
+                let bump_explicit = (bump_elastic + bump_damp).max(0.0);
                 let mut k_lin = b_stiff * norm_over * (0.5 + 0.5 * norm_over);
                 k_lin = k_lin.max(bump_explicit.abs() / overtravel.max(1.0e-4));
                 bump_force = bump_explicit / (1.0 + (k_lin * dt * dt) / m_eff);
@@ -962,7 +963,7 @@ impl RustSuspensionRig {
                 2 => du2,
                 _ => -du2,
             };
-            let qn = (self.q[i] - dq_i).clamp(-self.droop_m[i], self.bump_m[i]);
+            let qn = (self.q[i] - dq_i).clamp(-self.droop_m[i], self.qmax[i]);
             self.compression[i] = qn;
             self.compression_velocity[i] = self.u[i] - du_i;
         }
@@ -1136,27 +1137,58 @@ impl RustSuspensionRig {
         self.prev_hh = hh;
 
         self.w_normal = w_rad;
-        let rim_impulse_cap = 8.0 * self.tick_m_s.max(100.0) * self.tick_grav.length() * hh;
+        // Solve each rim / upper travel pair as a unilateral 2x2 block.
+        // Revisit the other corners through the full chassis response. Never
+        // turn pre-existing penetration into a positive separation velocity.
+        let mut rims = [0.0; 4];
+        let mut stops = [0.0; 4];
+        for _ in 0..16 {
+            let mut change: f64 = 0.0;
+            for i in 0..4 {
+                if !self.t_hit[i] {
+                    continue;
+                }
+                let n = &self.normal_response[i];
+                let a = &self.axis_response[i];
+                let kn = self.s_kn[i].max(1.0e-9);
+                let ka = a[6 + i].max(1.0e-9);
+                let cross = n[6 + i];
+                let target = ((self.normal_deflection[i] - self.t_rim_max[i]) / hh).min(0.0);
+                let vn = dot10(&self.normal_rows[i], &self.w_normal) - self.normal_road_speed[i];
+                let upper = (self.qmax[i] - self.q[i]) / hh;
+                let rn = target - vn + kn * rims[i] - cross * stops[i];
+                let ra = self.w_normal[6 + i] - upper - cross * rims[i] + ka * stops[i];
+                let mut rim = (rn / kn).max(0.0);
+                let mut stop = ((ra + cross * rim) / ka).max(0.0);
+                if stop > 0.0 {
+                    rim = ((rn + cross * ra / ka) / (kn - cross * cross / ka).max(1.0e-9)).max(0.0);
+                    stop = ((ra + cross * rim) / ka).max(0.0);
+                }
+                let dr = rim - rims[i];
+                let ds = stop - stops[i];
+                change = change.max(dr.abs()).max(ds.abs());
+                if dr != 0.0 || ds != 0.0 {
+                    for k in 0..10 {
+                        self.w_normal[k] += n[k] * dr - a[k] * ds;
+                    }
+                    rims[i] = rim;
+                    stops[i] = stop;
+                }
+            }
+            if change < 1.0e-6 {
+                break;
+            }
+        }
         for i in 0..4 {
             if !self.t_hit[i] {
                 continue;
             }
-            let gap = self.t_rim_max[i] - self.normal_deflection[i];
-            let target = if gap >= 0.0 {
-                -gap / hh
-            } else {
-                (-0.18 * gap / hh).min(2.0)
-            };
-            let normal_speed = dot10(&self.normal_rows[i], &w_rad) - self.normal_road_speed[i];
-            let impulse = ((target - normal_speed) / self.s_kn[i]).clamp(0.0, rim_impulse_cap);
+            let impulse = rims[i];
             let normal_impulse = self.s_jrad[i] + impulse;
             self.s_fz[i] = normal_impulse / hh;
             self.radial_impulse_ns[i] += self.s_jrad[i];
             self.contact_axial_impulse_ns[i] += normal_impulse * self.t_n[i].dot(self.trace_axis);
             self.contact_vertical_impulse_ns[i] += normal_impulse * self.t_n[i].y;
-            for k in 0..10 {
-                self.w_normal[k] += self.normal_response[i][k] * impulse;
-            }
         }
     }
 

@@ -1034,12 +1034,12 @@ func suspension_forces() -> Array[float]:
 			var bump_elastic := float(p.bump_stop_stiffness) * overtravel * norm_over * (
 				0.5 + 0.5 * norm_over
 			)
-			var bump_damp := float(p.bump_stop_damping) * maxf(speed, 0.0) * clampf(
+			var bump_damp := float(p.bump_stop_damping) * speed * clampf(
 				norm_over,
 				0.0,
 				1.0,
 			)
-			bump_force = bump_elastic + bump_damp
+			bump_force = maxf(0.0, bump_elastic + bump_damp)
 			force += bump_force
 		last_bump_forces_n[i] = bump_force
 		forces[i] = force
@@ -1132,12 +1132,12 @@ func suspension_forces_1dof(dt: float, m_rel_kg: Array = []) -> Array[float]:
 			var bump_elastic := b_stiff * overtravel * norm_over * (
 				0.5 + 0.5 * norm_over
 			)
-			var bump_damp := _bump_stop_damping[i] * maxf(speed, 0.0) * clampf(
+			var bump_damp := _bump_stop_damping[i] * speed * clampf(
 				norm_over,
 				0.0,
 				1.0,
 			)
-			var bump_explicit := bump_elastic + bump_damp
+			var bump_explicit := maxf(0.0, bump_elastic + bump_damp)
 			var k_lin := b_stiff * norm_over * (0.5 + 0.5 * norm_over)
 			k_lin = maxf(k_lin, absf(bump_explicit) / maxf(overtravel, 1.0e-4))
 			bump_force = bump_explicit / (1.0 + (k_lin * dt * dt) / m_eff)
