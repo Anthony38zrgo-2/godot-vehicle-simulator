@@ -73,6 +73,9 @@ func _verify() -> void:
 		func(node: Node) -> bool: return node.scene_file_path == start_sector).front()
 	var first_tile_id := first_tile.get_instance_id()
 	var first_objects := first_tile.get_node("SectorObjects")
+	if not _require(stream._content.is_empty() and stream._prepared_objects.get(start_sector) == first_objects,
+			"CDI object factories must finish before driving"):
+		return
 	var props := session.get_node("StageProps")
 	var grass := session.get_node("StageGrass")
 	var start_grass_cells: Array[Vector2i] = grass.get_active_ichu_cells()
@@ -201,6 +204,9 @@ func _verify() -> void:
 			and not first_batch.visible and first_batch.multimesh == null,
 			"Distant ichu cell was not deactivated and returned to the pool"):
 		return
+	if not _require(is_instance_valid(first_objects) and not first_objects.is_inside_tree(),
+			"Inactive scenery and its colliders must be detached and retained"):
+		return
 	if not _require(not ResourceLoader.has_cached(start_sector) and stream.get_child_count() < index.sectors.size(),
 			"The starting mesh was not released"):
 		return
@@ -228,7 +234,10 @@ func _verify() -> void:
 	var reloaded: Node = stream.get_children().filter(
 		func(node: Node) -> bool: return node.scene_file_path == start_sector).front()
 	if not _require(reloaded.get_instance_id() != first_tile_id and reloaded.get_node("SectorObjects").get_child_count() > 0,
-			"Returning did not recreate streamed scenery"):
+			"Returning did not restore streamed scenery"):
+		return
+	if not _require(reloaded.get_node("SectorObjects") == first_objects,
+			"Returning must reuse the prepared scenery"):
 		return
 	print("CDI_STREAM_OK start_active=", start_active, " total=", index.sectors.size())
 	session.queue_free()

@@ -42,6 +42,7 @@ var _active := {}
 var _retiring: Array[Node3D] = []
 var _failed := {}
 var _content := {}
+var _prepared_objects := {}
 var _sector_generation: int = 0
 var _material_adjuster: RallyStageVisualMaterialAdjuster = null
 var sector_frame_budget_us: int = SECTOR_FRAME_BUDGET_US
@@ -663,6 +664,33 @@ func register_content(path: String, factory: Callable) -> void:
 		_build_sector_objects(_active[path].get_node("SectorObjects"), factory)
 
 
+# CDI tiles use world-space coordinates. Build under the stream so factories
+# can use global transforms, then detach to keep inactive colliders out of Jolt.
+func prepare_registered_objects() -> void:
+	var started := Time.get_ticks_usec()
+	for path: String in _content:
+		if _active.has(path):
+			_prepared_objects[path] = _active[path].get_node("SectorObjects")
+			continue
+		var objects := Node3D.new()
+		objects.name = "SectorObjects"
+		objects.visible = false
+		add_child(objects)
+		for factory: Callable in _content[path]:
+			_build_sector_objects(objects, factory)
+		remove_child(objects)
+		objects.visible = true
+		_prepared_objects[path] = objects
+	_content.clear()
+	print("CDI_OBJECTS_READY sectors=", _prepared_objects.size(), " ms=", (Time.get_ticks_usec() - started) / 1000.0)
+
+
+func _detach_objects(path: String, tile: Node) -> void:
+	var objects := _prepared_objects.get(path) as Node3D
+	if objects != null and objects.get_parent() == tile:
+		tile.remove_child(objects)
+
+
 func _build_sector_objects(objects: Node3D, factory: Callable) -> void:
 	var previous_count := objects.get_child_count()
 	factory.call(objects)
@@ -685,6 +713,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_sector_generation += 1
+	for objects: Node3D in _prepared_objects.values():
+		if objects.get_parent() == null:
+			objects.free()
+	_prepared_objects.clear()
 	_pending.clear()
 	for state_var in _preparing.values():
 		var state: Dictionary = state_var as Dictionary
@@ -902,6 +934,7 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 			_active.erase(path)
 			if is_instance_valid(node):
 				node.visible = false
+				_detach_objects(path, node)
 				if budget_us <= 0:
 					node.queue_free()
 				else:
@@ -916,6 +949,7 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 			var inst := state.get("instance") as Node3D
 			if is_instance_valid(inst):
 				inst.visible = false
+				_detach_objects(path, inst)
 				if inst.get_parent() == null:
 					inst.free()
 				elif budget_us <= 0:
@@ -1049,8 +1083,10 @@ func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> vo
 		_ensure_material_adjuster().adjust_node(state["instance"])
 		tune_materials(state["instance"])
 		add_child(state["instance"])
-		var objects := Node3D.new()
-		objects.name = "SectorObjects"
+		var objects := _prepared_objects.get(path) as Node3D
+		if objects == null:
+			objects = Node3D.new()
+			objects.name = "SectorObjects"
 		instance.add_child(objects)
 		state["objects"] = objects
 		state["stage"] = 2
@@ -1067,7 +1103,8 @@ func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> vo
 		var objects: Node3D = state["objects"]
 		var factories: Array = _content.get(path, [])
 		var cursor: int = int(state["factory_cursor"])
-		var created_before := _count_subtree_nodes(objects) if perf_telemetry_enabled else 0
+		var measure_creation := perf_telemetry_enabled and not factories.is_empty()
+		var created_before := _count_subtree_nodes(objects) if measure_creation else 0
 		while cursor < factories.size():
 			var factory: Callable = factories[cursor]
 			_build_sector_objects(objects, factory)
@@ -1076,7 +1113,7 @@ func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> vo
 				break
 		state["factory_cursor"] = cursor
 		var dt := Time.get_ticks_usec() - t2
-		if perf_telemetry_enabled:
+		if measure_creation:
 			_perf_frame["attach_factories_us"] = int(_perf_frame["attach_factories_us"]) + dt
 			_perf_frame["attach_total_us"] = int(_perf_frame["attach_total_us"]) + dt
 			_perf_frame["objects_created"] = int(_perf_frame["objects_created"]) + maxi(0, _count_subtree_nodes(objects) - created_before)

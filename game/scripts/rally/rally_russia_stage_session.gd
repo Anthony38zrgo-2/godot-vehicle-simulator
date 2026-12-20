@@ -512,6 +512,8 @@ func _build_stage_grass() -> void:
 		bushes.custom_variant_weights.assign([20.0, 20.0, 18.0, 14.0, 14.0, 14.0])
 		add_child(bushes)
 		bushes.build(map_course.points, hash(map_id + "_bushes"), track_collision.collision_layer)
+	if map_id.begins_with("cdi_stage") and sector_stream != null:
+		sector_stream.prepare_registered_objects()
 
 
 func _build_puddles() -> void:
