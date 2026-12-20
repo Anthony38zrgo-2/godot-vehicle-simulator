@@ -583,6 +583,8 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		dyn_air_total = conv_gain * pow(v_air / conv_ref, 0.8)
 	var air_conductance := (base_air_total + dyn_air_total) / 3.0
 	var road_conductance := float(axle_cfg.get("road_conductance_w_k", 0.0)) / 3.0
+	if surface_name == "Gravel" and compound.has("gravel_conductance_w_k"):
+		road_conductance = float(compound.gravel_conductance_w_k) / 3.0
 	var carcass_conductance := float(axle_cfg.get("tread_to_carcass_w_k", 0.0)) / 3.0
 	var lateral_conductance := float(axle_cfg.get("lateral_tread_conductance_w_k", 0.0)) / 2.0
 	# Balance por compuesto: el agua residual enfría aunque haya dejado de llover;
@@ -598,6 +600,10 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 			deform_gain = float(compound.get("deformation_heating_dry", 1.0))
 		else:
 			deform_gain = float(compound.get("deformation_heating_wet", 1.0))
+	# Opcion 5b: flexion lateral de tacos. Calor viscoelastico por deriva.
+	var block_power := maxf(float(axle_cfg.get("block_bending_power_w", 0.0)), 0.0)
+	var p_block := block_power * pow(absf(lateral_force_n) / 3000.0, 2.0) * (absf(wheel_omega_rad_s) / 90.0) * deform_gain
+	var block_tread := p_block * clampf(float(compound.get("block_tread_fraction", 0.0)), 0.0, 1.0)
 	var water_cool_w_k := local_water * 9.0 * water_gain
 	var snow_cool_w_k := local_snow * 7.0 * snow_gain
 	# Carga solar directa sobre la banda (superficie, no aire): el sol
@@ -614,7 +620,7 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		if zone_index < 2:
 			lateral_heat += lateral_conductance * (float(zones[zone_index + 1]) - zone_temperature)
 		var zone_to_carcass := carcass_conductance * (zone_temperature - carcass)
-		var zone_heat := slip_heat * float(heat_shares[zone_index]) + solar_w - zone_to_carcass
+		var zone_heat := (slip_heat + block_tread) * float(heat_shares[zone_index]) + solar_w - zone_to_carcass
 		zone_heat -= air_conductance * (zone_temperature - local_air)
 		zone_heat -= road_conductance * (zone_temperature - local_ground)
 		zone_heat -= (water_cool_w_k / 3.0) * (zone_temperature - minf(local_ground, local_air))
@@ -627,10 +633,7 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	# cargado (delantero en frenada/apoyo) aunque no patine.
 	var roll_hyst_coef := maxf(float(axle_cfg.get("rolling_hysteresis_coef", 0.0)), 0.0)
 	var p_roll_hyst := roll_hyst_coef * maxf(normal_load_n, 0.0) * absf(longitudinal_speed_m_s) * deform_gain
-	# Opcion 5b: flexion lateral de tacos. Calor viscoelastico por deriva.
-	var block_power := maxf(float(axle_cfg.get("block_bending_power_w", 0.0)), 0.0)
-	var p_block := block_power * pow(absf(lateral_force_n) / 3000.0, 2.0) * (absf(wheel_omega_rad_s) / 90.0) * deform_gain
-	var next_carcass := carcass + dt * (tread_to_carcass + maxf(radial_damping_power_w, 0.0) * hysteresis_eff + p_roll_hyst + p_block - carcass_to_gas - float(axle_cfg.get("carcass_to_air_w_k", 0.0)) * (carcass - local_air)) / carcass_capacity
+	var next_carcass := carcass + dt * (tread_to_carcass + maxf(radial_damping_power_w, 0.0) * hysteresis_eff + p_roll_hyst + (p_block - block_tread) - carcass_to_gas - float(axle_cfg.get("carcass_to_air_w_k", 0.0)) * (carcass - local_air)) / carcass_capacity
 	var next_gas := gas + dt * carcass_to_gas / gas_capacity
 	state.tread_zones_c = zones
 	state.tread_c = tread
