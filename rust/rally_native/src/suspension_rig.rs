@@ -291,14 +291,14 @@ fn radial_packed_force_n(
         (0.0, 0.0)
     };
     let tangent = stiffness * seating_tangent_scale + stop_tangent;
-    let tangent_for_damping = tangent.min(stiffness * 2.5 + 5000.0);
+    let tangent_for_damping = tangent.min(stiffness * 4.0 + 5000.0);
     let mut damping =
         2.0 * (tangent_for_damping.max(1.0) * unsprung_mass.max(1.0)).sqrt() * p[P_DAMP_RATIO];
     let cf = (deflection * p[P_INV_DAMP_RAMP]).clamp(0.0, 1.0);
     damping *= cf * cf * (3.0 - 2.0 * cf);
     let elastic = stiffness * effective_delta + stop_force;
-    let effective_speed = if speed >= 0.0 { speed } else { speed * 0.45 };
-    let viscous = damping * effective_speed.clamp(-8.0, 8.0) * viscous_scale;
+    let effective_speed = if speed >= 0.0 { speed } else { speed * 0.80 };
+    let viscous = damping * effective_speed.clamp(-12.0, 12.0) * viscous_scale;
     (elastic + viscous).max(0.0)
 }
 
@@ -334,14 +334,14 @@ fn radial_packed_force_and_dissipation(
         (0.0, 0.0)
     };
     let tangent = stiffness * seating_tangent_scale + stop_tangent;
-    let tangent_for_damping = tangent.min(stiffness * 2.5 + 5000.0);
+    let tangent_for_damping = tangent.min(stiffness * 4.0 + 5000.0);
     let mut damping =
         2.0 * (tangent_for_damping.max(1.0) * unsprung_mass.max(1.0)).sqrt() * p[P_DAMP_RATIO];
     let cf = (deflection * p[P_INV_DAMP_RAMP]).clamp(0.0, 1.0);
     damping *= cf * cf * (3.0 - 2.0 * cf);
     let elastic = stiffness * effective_delta + stop_force;
-    let effective_speed = if speed >= 0.0 { speed } else { speed * 0.45 };
-    let viscous = damping * effective_speed.clamp(-8.0, 8.0) * viscous_scale;
+    let effective_speed = if speed >= 0.0 { speed } else { speed * 0.80 };
+    let viscous = damping * effective_speed.clamp(-12.0, 12.0) * viscous_scale;
     let force = (elastic + viscous).max(0.0);
     let diss = if force > 0.0 {
         ((force - elastic) * speed).max(0.0)

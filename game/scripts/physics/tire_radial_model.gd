@@ -233,9 +233,9 @@ static func _evaluate_prepared(
 	# físico completo (el tope dispara la tangente a rim_stop_stiffness).
 	var base_damping_ratio := maxf(float(model.get("damping_ratio", 0.12)), MIN_DAMPING_RATIO)
 	# Estabilidad al entrar el tope: la tangente para amortiguación se acota a
-	# 2.5x la rigidez lineal + 5 kN/m. Sin esto el salto a 300 kN/m dispara c
+	# 4x la rigidez lineal + 5 kN/m. Sin esto el salto a 300 kN/m dispara c
 	# y el rig a 60 Hz oscila. La fuerza sigue usando la tangente completa.
-	var tangent_for_damping := minf(tangent, stiffness * 2.5 + 5000.0)
+	var tangent_for_damping := minf(tangent, stiffness * 4.0 + 5000.0)
 	var critical_damping := 2.0 * sqrt(maxf(tangent_for_damping, 1.0) * maxf(unsprung_mass, 1.0))
 	var damping := critical_damping * base_damping_ratio
 	var ramp_m := maxf(float(model.get("damping_contact_ramp_m", 0.015)), MIN_DAMPING_RAMP_M)
@@ -243,11 +243,11 @@ static func _evaluate_prepared(
 	damping *= contact_fraction * contact_fraction * (3.0 - 2.0 * contact_fraction)
 
 	var elastic := elastic_force_n(coeffs, delta)
-	var effective_speed := speed if speed >= 0.0 else speed * 0.45
+	var effective_speed := speed if speed >= 0.0 else speed * 0.80
 	# Escala de diagnóstico (segunda prueba Fulvia 60 Hz): 1.0 = producción,
 	# bit-idéntico. La sonda la pone a 0.0 en una variante para aislar el
 	# término viscoso conservando elástica, tope y proyección unilateral.
-	var viscous := damping * clampf(effective_speed, -8.0, 8.0) * float(viscous_scale)
+	var viscous := damping * clampf(effective_speed, -12.0, 12.0) * float(viscous_scale)
 	# Soporte falso eliminado: fuerza radial puede caer a cero en descarga
 	# (maxf(..., 0.0), no 0.15x elástico). §4.3 verificado.
 	# §closure-2: fuerza unilateral cero => disipación radial cero.
@@ -474,13 +474,13 @@ static func packed_force_n(
 		stop_tangent = stop_k * minf(over * p[P_INV_RIM_BAND], 1.0)
 		stop_force = 0.5 * stop_k * over * over * p[P_INV_RIM_BAND] if over < band else stop_k * (over - 0.5 * band)
 	var tangent := stiffness * seating_tangent_scale + stop_tangent
-	var tangent_for_damping := minf(tangent, stiffness * 2.5 + 5000.0)
+	var tangent_for_damping := minf(tangent, stiffness * 4.0 + 5000.0)
 	var damping := 2.0 * sqrt(maxf(tangent_for_damping, 1.0) * maxf(unsprung_mass, 1.0)) * p[P_DAMP_RATIO]
 	var cf := clampf(deflection * p[P_INV_DAMP_RAMP], 0.0, 1.0)
 	damping *= cf * cf * (3.0 - 2.0 * cf)
 	var elastic := stiffness * effective_delta + stop_force
-	var effective_speed := speed if speed >= 0.0 else speed * 0.45
-	var viscous := damping * clampf(effective_speed, -8.0, 8.0) * viscous_scale
+	var effective_speed := speed if speed >= 0.0 else speed * 0.80
+	var viscous := damping * clampf(effective_speed, -12.0, 12.0) * viscous_scale
 	return maxf(elastic + viscous, 0.0)
 
 
@@ -505,13 +505,13 @@ static func packed_force_and_dissipation(
 		stop_tangent = stop_k * minf(over * p[P_INV_RIM_BAND], 1.0)
 		stop_force = 0.5 * stop_k * over * over * p[P_INV_RIM_BAND] if over < band else stop_k * (over - 0.5 * band)
 	var tangent := stiffness * seating_tangent_scale + stop_tangent
-	var tangent_for_damping := minf(tangent, stiffness * 2.5 + 5000.0)
+	var tangent_for_damping := minf(tangent, stiffness * 4.0 + 5000.0)
 	var damping := 2.0 * sqrt(maxf(tangent_for_damping, 1.0) * maxf(unsprung_mass, 1.0)) * p[P_DAMP_RATIO]
 	var cf := clampf(deflection * p[P_INV_DAMP_RAMP], 0.0, 1.0)
 	damping *= cf * cf * (3.0 - 2.0 * cf)
 	var elastic := stiffness * effective_delta + stop_force
-	var effective_speed := speed if speed >= 0.0 else speed * 0.45
-	var viscous := damping * clampf(effective_speed, -8.0, 8.0) * viscous_scale
+	var effective_speed := speed if speed >= 0.0 else speed * 0.80
+	var viscous := damping * clampf(effective_speed, -12.0, 12.0) * viscous_scale
 	var force := maxf(elastic + viscous, 0.0)
 	var diss := maxf((force - elastic) * speed, 0.0) if force > 0.0 else 0.0
 	return Vector2(force, diss)
@@ -542,13 +542,13 @@ static func populate_radial_dict_from_packed(
 		stop_tangent = stop_k * minf(over * p[P_INV_RIM_BAND], 1.0)
 		stop_force = 0.5 * stop_k * over * over * p[P_INV_RIM_BAND] if over < band else stop_k * (over - 0.5 * band)
 	var tangent := stiffness * seating_tangent_scale + stop_tangent
-	var tangent_for_damping := minf(tangent, stiffness * 2.5 + 5000.0)
+	var tangent_for_damping := minf(tangent, stiffness * 4.0 + 5000.0)
 	var damping := 2.0 * sqrt(maxf(tangent_for_damping, 1.0) * maxf(unsprung_mass, 1.0)) * p[P_DAMP_RATIO]
 	var cf := clampf(delta * p[P_INV_DAMP_RAMP], 0.0, 1.0)
 	damping *= cf * cf * (3.0 - 2.0 * cf)
 	var elastic := stiffness * effective_delta + stop_force if delta > 0.0 else 0.0
-	var effective_speed := speed if speed >= 0.0 else speed * 0.45
-	var viscous := damping * clampf(effective_speed, -8.0, 8.0) * viscous_scale
+	var effective_speed := speed if speed >= 0.0 else speed * 0.80
+	var viscous := damping * clampf(effective_speed, -12.0, 12.0) * viscous_scale
 	var force := maxf(elastic + viscous, 0.0) if delta > 0.0 else 0.0
 	var diss := maxf((force - elastic) * speed, 0.0) if (delta > 0.0 and force > 0.0) else 0.0
 	var secant := elastic / maxf(delta, 1.0e-6) if delta > 1.0e-9 else stiffness
