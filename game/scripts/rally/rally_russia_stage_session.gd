@@ -1344,11 +1344,44 @@ func _sync_repaired_published_state() -> void:
 var _weather_visual_elapsed := 0.1
 
 
+var _saab_status: Label
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not session_ready or vehicle == null or awaiting_setup or rescue_in_progress:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L:
+		var drive := vehicle.simulation.powertrain_model
+		if drive.freewheel_enabled:
+			drive.toggle_freewheel_lock(vehicle.linear_velocity.length() < 0.3)
+			get_viewport().set_input_as_handled()
+
+
+func _update_freewheel_display() -> void:
+	var drive := vehicle.simulation.powertrain_model
+	if not drive.freewheel_enabled:
+		if is_instance_valid(_saab_status):
+			_saab_status.hide()
+		return
+	if not is_instance_valid(_saab_status):
+		_saab_status = Label.new()
+		_saab_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_saab_status.add_theme_constant_override("outline_size", 5)
+		head_up_display.add_child(_saab_status)
+		_saab_status.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_saab_status.position += Vector2(-140, -84)
+	_saab_status.visible = not awaiting_setup
+	var mode := "LIBRE" if drive.freewheel_active else "TRACCIÓN"
+	if drive.freewheel_lock_requested:
+		mode = "BLOQUEADA" if drive.freewheel_locked else "ESPERANDO RPM"
+	_saab_status.text = "[L] RUEDA LIBRE · " + mode
+
+
 func _physics_process(delta: float) -> void:
 	if not session_ready or vehicle == null:
 		return
 	if _rescue_cooldown_s > 0.0:
 		_rescue_cooldown_s = maxf(0.0, _rescue_cooldown_s - delta)
+	_update_freewheel_display()
 	stage_markers.update_finish(vehicle.global_position)
 	elapsed_seconds += delta
 	# Mientras se elige reglaje: cuenta atrás, reloj y coche detenidos.

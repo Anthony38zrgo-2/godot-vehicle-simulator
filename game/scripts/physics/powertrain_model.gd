@@ -8,6 +8,14 @@ var maximum_rpm: float = 7200.0
 var torque_curve_reference_rpm: float = 0.0
 var peak_torque_nm: float = 0.0
 var torque_curve: Array[Vector2] = []
+var displacement_l := 0.0
+var stroke_m := 0.0
+var manifold_l := 1.0
+var atmospheric_pressure_kpa := 101.325
+var manifold_pressure_kpa := -1.0
+var oil_c := 90.0
+var freewheel_locked := false
+var freewheel_lock_requested := false
 var mechanical_drag_ratio: float = 0.0
 var variable_drag_ratio: float = 0.0
 var constant_brake_ratio: float = 0.0
@@ -18,15 +26,8 @@ var final_drive_gravel: float = 0.0
 var final_drive_tarmac: float = 0.0
 var final_drive_preset: String = ""
 
-# P0: Saab freewheel (one-way clutch on primary shaft).
-# Decisión única por subpaso con histéresis (plan POWERTRAIN_CORRECTION_PLAN §1):
-# - freewheel_throttle guarda el acelerador del CONDUCTOR usado en la decisión;
-#   el solver y la integración consumen esa misma decisión (sin inferir
-#   acelerador a partir del signo del par).
-# - Desacopla con delta > disengage; reacopla con delta <= reengage o con
-#   reapertura de gas. El margen configurado se conserva como umbral de
-#   reenganche; la separación se fija en FREEWHEEL_HYSTERESIS_RAD_S
-#   (barrido de velocidad en tests/rally/powertrain_correction_contract.gd).
+# Speed hysteresis controls idle and telemetry. Only the unilateral solver
+# determines transmitted torque. Pedal position is diagnostic.
 var freewheel_enabled: bool = false
 var freewheel_idle_rpm: float = 1000.0
 var freewheel_reengage_margin_rad_s: float = 1.5
@@ -35,8 +36,6 @@ var freewheel_active: bool = false
 var freewheel_throttle: float = 0.0
 var freewheel_delta_rad_s: float = 0.0
 const FREEWHEEL_HYSTERESIS_RAD_S := 1.0
-const FREEWHEEL_DISENGAGE_THROTTLE := 0.1
-const FREEWHEEL_REENGAGE_THROTTLE := 0.2
 var engine_inertia_kg_m2: float = 0.1
 var clutch_max_torque_nm: float = 0.0
 var clutch_max_torque_ratio: float = 1.35
@@ -443,6 +442,14 @@ func configure(domains: Dictionary) -> Dictionary:
 	torque_curve.clear()
 	for point in values["torque_curve"]:
 		torque_curve.append(point)
+	var geometry: Dictionary = values["mean_value_engine"]
+	displacement_l = float(geometry.get("displacement_cc", 0.0)) * 0.001
+	stroke_m = float(geometry.get("stroke_mm", 0.0)) * 0.001
+	manifold_l = float(geometry.get("manifold_l", 1.0))
+	atmospheric_pressure_kpa = 101.325
+	oil_c = 90.0
+	freewheel_locked = false
+	freewheel_lock_requested = false
 	mechanical_drag_ratio = float(values["mechanical_drag_ratio"])
 	variable_drag_ratio = float(values["variable_drag_ratio"])
 	constant_brake_ratio = float(values["constant_brake_ratio"])
@@ -472,6 +479,7 @@ func configure(domains: Dictionary) -> Dictionary:
 	throttle_rpm_scale_min = float(values["throttle_rpm_scale_min"])
 	throttle_rpm_scale_max = float(values["throttle_rpm_scale_max"])
 	throttle_response_attack_rate_nm_s = float(values["throttle_response_attack_rate_nm_s"])
+	manifold_pressure_kpa = -1.0
 	manifold_fill = 0.0
 	front_torque_split = float(values["front_torque_split"])
 	gear_inertia_shift_seconds = float(values["gear_inertia"])
@@ -670,6 +678,15 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 	var mechanical: Variant = powertrain.get("mechanical_drag_ratio", 0.15 * float(values["variable_drag_ratio"]))
 	if not (mechanical is float or mechanical is int) or not is_finite(float(mechanical)) or float(mechanical) < 0.0:
 		return {"ok": false, "error": "Invalid mechanical_drag_ratio"}
+	var geometry: Variant = powertrain.get("mean_value_engine", {})
+	if not geometry is Dictionary:
+		return {"ok": false, "error": "Invalid mean_value_engine"}
+	if powertrain.has("mean_value_engine"):
+		for key in ["displacement_cc", "stroke_mm", "manifold_l"]:
+			var value: Variant = geometry.get(key)
+			if not (value is float or value is int) or not is_finite(float(value)) or float(value) <= 0.0:
+				return {"ok": false, "error": "Invalid mean_value_engine." + key}
+	values["mean_value_engine"] = geometry
 	values["mechanical_drag_ratio"] = float(mechanical)
 	values["constant_brake_ratio"] = maxf(float(powertrain.get("constant_brake_ratio", 0.0)), 0.0)
 	if powertrain.has("reverse_ratio") and not is_finite(float(powertrain.get("reverse_ratio", 0.0))):
@@ -1808,6 +1825,7 @@ func reset_compliance() -> void:
 	driveline_in_backlash = false
 	driveline_backlash_flank = 0
 	driveline_backlash_impact_rad_s = 0.0
+	manifold_pressure_kpa = -1.0
 	manifold_fill = 0.0
 	clutch_bite = 0.0
 	clutch_slip_rad_s = 0.0
@@ -1911,13 +1929,6 @@ func gear_ratio() -> float:
 	return _ratio_for_gear(current_gear)
 
 
-# Resuelve el estado de rueda libre una vez por subpaso (plan §1) con el
-# acelerador del conductor, la marcha efectiva y la diferencia de velocidad
-# referida al primario (delta = equiv - motor). Histéresis con estado:
-# desacopla con delta > disengage; solo reacopla con delta <= reengage
-# (margen configurado) o reapertura de gas. Punto muerto (incluido el paso
-# por N durante un cambio) y marcha atrás invalidan el estado.
-# La integración del motor y el solver consumen esta misma decisión.
 func resolve_freewheel(driver_throttle: float, carrier_omega_rad_s: float) -> void:
 	freewheel_throttle = clampf(driver_throttle, 0.0, 1.0)
 	if not freewheel_enabled:
@@ -1932,18 +1943,21 @@ func resolve_freewheel(driver_throttle: float, carrier_omega_rad_s: float) -> vo
 	var equiv_omega := carrier_omega_rad_s * gear_ratio() * final_drive_ratio
 	var delta := equiv_omega - engine_omega
 	freewheel_delta_rad_s = delta
-	if freewheel_active:
-		if (
-			freewheel_throttle >= FREEWHEEL_REENGAGE_THROTTLE
-			or delta <= freewheel_reengage_margin_rad_s
-		):
-			freewheel_active = false
-	else:
-		if (
-			freewheel_throttle <= FREEWHEEL_DISENGAGE_THROTTLE
-			and delta > freewheel_disengage_margin_rad_s
-		):
-			freewheel_active = true
+	# Synchronize before engaging the manual bypass. The solver handles torque direction.
+	if not freewheel_lock_requested:
+		freewheel_locked = false
+	elif absf(equiv_omega - input_shaft_omega_rad_s) <= freewheel_reengage_margin_rad_s:
+		freewheel_locked = true
+	freewheel_active = not freewheel_locked and delta > (freewheel_reengage_margin_rad_s if freewheel_active else freewheel_disengage_margin_rad_s)
+
+
+func toggle_freewheel_lock(stopped: bool) -> void:
+	if not freewheel_enabled:
+		return
+	freewheel_lock_requested = not freewheel_lock_requested
+	if stopped or not freewheel_lock_requested:
+		freewheel_locked = freewheel_lock_requested
+		freewheel_active = false
 
 
 func _update_freewheel(throttle: float, carrier_omega_rad_s: float) -> void:
@@ -1970,11 +1984,37 @@ func _idle_target_rpm() -> float:
 
 # Términos de par compartidos entre estimador e integrador (plan §2).
 # El rozamiento interno del motor SIEMPRE se incluye; la rueda libre corta
-# su transmisión a las ruedas (connected=false en el solver), no el par.
-static func _engine_torque_terms(
+# su transmisión a las ruedas (impulso unilateral), no el par.
+func set_engine_environment(altitude_m: float, oil_temperature_c: float) -> void:
+	oil_c = oil_temperature_c
+	atmospheric_pressure_kpa = 101.325 * pow(1.0 - 0.0000225577 * clampf(altitude_m, -500.0, 9000.0), 5.25588)
+
+
+# Linearized intake conductance and cylinder flow, in litres/s at ambient pressure.
+# Integrate the isothermal mass balance exactly for a constant pedal and speed.
+func _advance_map(dt: float, pedal: float, rpm: float) -> void:
+	var demand := displacement_l * maxf(rpm, 400.0) * 0.82 / 120.0
+	var bypass := displacement_l * 5.0
+	var closed := bypass / (bypass + demand)
+	var target := lerpf(closed, 1.0, pedal)
+	var conductance := demand * target / maxf(1.0 - target, 0.02)
+	if manifold_pressure_kpa < 0.0:
+		manifold_pressure_kpa = atmospheric_pressure_kpa * closed
+	var alpha := 1.0 - exp(-dt * (demand + conductance) / manifold_l)
+	manifold_pressure_kpa = lerpf(manifold_pressure_kpa, atmospheric_pressure_kpa * target, alpha)
+	manifold_fill = clampf((manifold_pressure_kpa / atmospheric_pressure_kpa - closed) / (1.0 - closed), 0.0, 1.0)
+
+
+static func fmep_torque(litres: float, stroke: float, rpm: float, oil_temp: float) -> float:
+	var speed := stroke * maxf(rpm, 0.0) / 30.0
+	var viscosity := clampf(exp((90.0 - oil_temp) * 0.006), 0.8, 1.8)
+	return litres / (2.0 * TAU) * (25.0 + 2.0 * speed + 0.12 * speed * speed) * (0.45 + 0.55 * viscosity)
+
+
+func _engine_torque_terms(
 	rpm: float, throttle: float, peak_torque: float, max_rpm: float,
 	idle: float, curve_val: float, variable_drag_ratio_value: float,
-	constant_brake_ratio_value: float, thermal_derating: float, curve_reference_rpm: float, mechanical_ratio: float
+	constant_brake_ratio_value: float, thermal_derating: float, curve_reference_rpm: float, mechanical_ratio: float, live_map: bool = false
 ) -> Dictionary:
 	var throttle_value := clampf(throttle, 0.0, 1.0)
 	var closed_throttle := 1.0 - throttle_value
@@ -1990,6 +2030,18 @@ static func _engine_torque_terms(
 	var pumping_drag := rpm_fraction * peak_torque * maxf(variable_drag_ratio_value - mechanical_ratio, 0.0) * closed_throttle
 	var variable_drag := internal_drag + pumping_drag
 	var constant_brake := peak_torque * constant_brake_ratio_value * closed_throttle
+	if displacement_l > 0.0:
+		# kPa * litres = joules. Four-stroke cycle spans 4 pi radians.
+		var scale := displacement_l / (2.0 * TAU)
+		var reference := fmep_torque(displacement_l, stroke_m, rpm, 90.0)
+		var friction := fmep_torque(displacement_l, stroke_m, rpm, oil_c)
+		var vacuum := atmospheric_pressure_kpa * closed_throttle * rpm / (rpm + 600.0 / 0.82)
+		if live_map and manifold_pressure_kpa >= 0.0:
+			vacuum = maxf(atmospheric_pressure_kpa - manifold_pressure_kpa, 0.0)
+		# Restore only losses already present in the measured full-load curve.
+		positive_requested += (reference - internal_drag) * throttle_value * clampf(thermal_derating, 0.0, 1.0)
+		variable_drag = friction
+		constant_brake = scale * vacuum
 	var idle_support := 0.0
 	if rpm < idle + 250.0:
 		var idle_error := clampf((idle + 100.0 - rpm) / 250.0, 0.0, 1.5)
@@ -2023,11 +2075,11 @@ func engine_torque_at_rpm(rpm: float, throttle: float, thermal_derating: float =
 # (engine_attack_limited == positive_requested) coincide con la estimación.
 func engine_delivered_torque_at_rpm(rpm: float, throttle: float, thermal_derating: float = 1.0) -> float:
 	var rpm_fraction := clampf(rpm / maxf(torque_curve_reference_rpm if torque_curve_reference_rpm > 0.0 else maximum_rpm, 1.0), 0.0, 1.0)
-	var effective_throttle := manifold_fill if throttle_response_enabled else throttle
+	var effective_throttle := manifold_fill if throttle_response_enabled or displacement_l > 0.0 else throttle
 	var terms := _engine_torque_terms(
 		rpm, effective_throttle, peak_torque_nm, maximum_rpm, _idle_target_rpm(),
 		_evaluate_torque_curve(rpm_fraction), variable_drag_ratio,
-		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio
+		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio, true
 	)
 	return engine_attack_limited_torque_nm * (1.0 if thermal_derating > 0.0 else 0.0) + float(terms["idle_support"]) * thermal_derating - float(terms["variable_drag"]) - float(terms["constant_brake"])
 
@@ -2084,8 +2136,7 @@ func advance(
 ) -> void:
 	var dt := maxf(delta, 0.00001)
 	_gearbox_popout_cooldown_s = maxf(_gearbox_popout_cooldown_s - dt, 0.0)
-	# Decisión única de rueda libre por subpaso con el acelerador del
-	# conductor (plan §1); la integración y el solver consumen este estado.
+	# Resolve the manual bypass before solving the one-way constraint.
 	resolve_freewheel(throttle, carrier_omega_rad_s)
 	shift_phase_seconds += dt
 	if shift_phase != "idle":
@@ -2272,10 +2323,8 @@ func solve_rotation(
 	var synchronizing := shift_phase == "synchronizing" and shift_phase_seconds >= 0.0 and pending_gear != 0
 	var ratio := (_ratio_for_gear(pending_gear) if synchronizing else gear_ratio()) * final_drive_ratio
 	var geared := current_gear != 0 and absf(ratio) > 0.000001
-	# La rueda libre consume la decisión única del subpaso (resolve_freewheel
-	# en advance con el acelerador del conductor): sin inferir acelerador a
-	# partir del signo del par ni reevaluar aquí (plan §1).
-	var connected := (geared or synchronizing) and not (freewheel_enabled and freewheel_active)
+	var connected := geared or synchronizing
+	var one_way := freewheel_enabled and not freewheel_locked and current_gear > 0 and not synchronizing
 	var pending_engine_imp := _pending_engine_impulse_nms
 	_pending_engine_impulse_nms = 0.0
 	if _ensure_rust_solver() != null:
@@ -2324,7 +2373,7 @@ func solve_rotation(
 		_rust_inp58[55] = _mount_filtered_chassis_alpha.y
 		_rust_inp58[56] = _mount_filtered_chassis_alpha.z
 		_rust_inp58[57] = driveshaft_roll_torque_nm
-		var step_flags := 0
+		var step_flags := (1 << 7) if one_way else 0
 		if connected:
 			step_flags |= (1 << 0)
 		if synchronizing:
@@ -2435,7 +2484,7 @@ func solve_rotation(
 			"missgear_active": missgear_active,
 			"missgear_intensity": missgear_intensity,
 		}
-	var use_clutch_damper := clutch_damper_enabled and connected and not synchronizing
+	var use_clutch_damper := clutch_damper_enabled and connected and not synchronizing and not one_way
 	var shaft_inertia := clutch_damper_disc_inertia_kg_m2 if clutch_damper_enabled else gearbox_input_inertia_kg_m2
 	var weights: Array[float] = [
 		front_torque_split * 0.5,
@@ -2738,6 +2787,8 @@ func solve_rotation(
 						effective_sync_cap,
 					)
 					impulse = next_gear_impulse - gear_impulse
+				if one_way:
+					impulse = minf(gear_impulse + impulse, 0.0) - gear_impulse
 				input_shaft_omega_rad_s += impulse / shaft_inertia
 				gear_impulse += impulse
 				if driveline_compliance_enabled:
@@ -3388,7 +3439,10 @@ func _advance_engine_torque(delta: float, throttle: float, thermal_derating: flo
 	# mantiene siempre y la rueda libre corta la transmisión en el solver.
 	var rpm_fraction_full := clampf(engine_rpm / maxf(torque_curve_reference_rpm if torque_curve_reference_rpm > 0.0 else maximum_rpm, 1.0), 0.0, 1.0)
 	var effective_throttle := clampf(throttle, 0.0, 1.0)
-	if throttle_response_enabled:
+	if displacement_l > 0.0:
+		_advance_map(delta, effective_throttle, engine_rpm)
+		effective_throttle = manifold_fill
+	elif throttle_response_enabled:
 		var base_tau := throttle_tau_up_s if effective_throttle > manifold_fill else throttle_tau_down_s
 		var rpm_scale := clampf(
 			throttle_rpm_reference / maxf(engine_rpm, 1.0),
@@ -3407,7 +3461,7 @@ func _advance_engine_torque(delta: float, throttle: float, thermal_derating: flo
 	var terms := _engine_torque_terms(
 		engine_rpm, effective_throttle, peak_torque_nm, maximum_rpm, _idle_target_rpm(),
 		_evaluate_torque_curve(rpm_fraction_full), variable_drag_ratio,
-		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio
+		constant_brake_ratio, thermal_derating, torque_curve_reference_rpm, mechanical_drag_ratio, true
 	)
 	var positive_target := float(terms["positive_requested"])
 	if throttle_response_enabled:

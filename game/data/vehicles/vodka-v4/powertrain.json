@@ -90,7 +90,14 @@
     "reverse_ratio": 2.0,
     "shift_time": 0.08,
     "thermal": {
-      "engine_block_heat_capacity_joules_per_kelvin": 65000.0,
+      "cooling_system": {
+        "fan_w_k": 0,
+        "oil_cooler_w_k": 105,
+        "oil_start_c": 90,
+        "air_start_c": 85,
+        "combustion_heat_share": 0.165
+      },
+      "engine_block_heat_capacity_joules_per_kelvin": 43000.0,
       "engine_block_heat_fraction": 0.3,
       "engine_to_oil_conductance_watts_per_kelvin": 380.0,
       "exhaust_heat_fraction": 0.6,
@@ -100,7 +107,7 @@
       "initial_oil_temperature_celsius": 85.0,
       "minimum_hot_engine_torque_fraction": 0.85,
       "oil_critical_temperature_celsius": 135.0,
-      "oil_heat_capacity_joules_per_kelvin": 15000.0,
+      "oil_heat_capacity_joules_per_kelvin": 10000.0,
       "oil_heat_fraction": 0.09,
       "oil_hot_derating_temperature_celsius": 120.0,
       "oil_minimum_cold_engine_torque_fraction": 0.88,
@@ -117,7 +124,7 @@
         "warning_ratio": 0.5,
         "warning_pressure_bar": 0.8
       },
-      "oil_sump_cooling_conductance_watts_per_kelvin": 95.0,
+      "oil_sump_cooling_conductance_watts_per_kelvin": 16.0,
       "air_cooled": true,
       "air_cooling_damage_enabled": true,
       "air_idle_conductance_watts_per_kelvin": 77.0,
@@ -175,6 +182,12 @@
         0.82
       ]
     ],
+    "mean_value_engine": {
+      "architecture": "V4",
+      "displacement_cc": 1197,
+      "stroke_mm": 54.5,
+      "manifold_l": 1.1
+    },
     "mechanical_drag_ratio": 0.0057,
     "variable_drag_ratio": 0.075,
     "final_drive_gravel": 4.3,

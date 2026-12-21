@@ -90,7 +90,14 @@
     "reverse_ratio": 3.17,
     "shift_time": 0.08,
     "thermal": {
-      "engine_block_heat_capacity_joules_per_kelvin": 65000.0,
+      "cooling_system": {
+        "fan_w_k": 130,
+        "oil_cooler_w_k": 70,
+        "oil_start_c": 96,
+        "air_start_c": 0,
+        "combustion_heat_share": 0.165
+      },
+      "engine_block_heat_capacity_joules_per_kelvin": 96000.0,
       "engine_block_heat_fraction": 0.1,
       "engine_to_oil_conductance_watts_per_kelvin": 380.0,
       "engine_to_water_conductance_watts_per_kelvin": 850.0,
@@ -103,7 +110,7 @@
       "initial_water_temperature_celsius": 82.0,
       "minimum_hot_engine_torque_fraction": 0.85,
       "oil_critical_temperature_celsius": 135.0,
-      "oil_heat_capacity_joules_per_kelvin": 15000.0,
+      "oil_heat_capacity_joules_per_kelvin": 14000.0,
       "oil_heat_fraction": 0.09,
       "oil_hot_derating_temperature_celsius": 120.0,
       "oil_minimum_cold_engine_torque_fraction": 0.88,
@@ -130,11 +137,11 @@
         "drag_coefficient": 0.5,
         "heat_exchanger_conductance_watts_per_kelvin": 4000.0,
         "maximum_inlet_area_square_meters": 0.2,
-        "opening": 0.1,
+        "opening": 0.15,
         "pressure_recovery": 0.75
       },
       "water_critical_temperature_celsius": 115.0,
-      "water_heat_capacity_joules_per_kelvin": 28000.0,
+      "water_heat_capacity_joules_per_kelvin": 49000.0,
       "water_heat_fraction": 0.2,
       "water_hot_derating_temperature_celsius": 105.0,
       "water_minimum_cold_engine_torque_fraction": 0.95,
@@ -176,6 +183,12 @@
         0.58
       ]
     ],
+    "mean_value_engine": {
+      "architecture": "V8",
+      "displacement_cc": 4727,
+      "stroke_mm": 72.9,
+      "manifold_l": 5.5
+    },
     "mechanical_drag_ratio": 0.0057,
     "variable_drag_ratio": 0.085,
     "final_drive_gravel": 2.79,

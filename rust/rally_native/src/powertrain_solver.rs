@@ -473,7 +473,9 @@ impl RustPowertrainSolver {
         let mount_ch_initialized = (step_flags & (1 << 6)) != 0;
 
         let ie = self.engine_inertia_kg_m2.max(0.000001);
-        let use_clutch_damper = self.clutch_damper_enabled && connected && !synchronizing;
+        // Forward freewheel permits only drive torque (-ratio * gear_impulse).
+        let one_way = connected && !synchronizing && (step_flags & (1 << 7)) != 0;
+        let use_clutch_damper = self.clutch_damper_enabled && connected && !synchronizing && !one_way;
         let shaft_inertia = if self.clutch_damper_enabled {
             self.clutch_damper_disc_inertia_kg_m2
         } else {
@@ -810,6 +812,9 @@ impl RustPowertrainSolver {
                         let next_gear_impulse = (gear_impulse + impulse)
                             .clamp(-effective_sync_cap, effective_sync_cap);
                         impulse = next_gear_impulse - gear_impulse;
+                    }
+                    if one_way {
+                        impulse = (gear_impulse + impulse).min(0.0) - gear_impulse;
                     }
                     input_shaft_omega += impulse / shaft_inertia;
                     gear_impulse += impulse;

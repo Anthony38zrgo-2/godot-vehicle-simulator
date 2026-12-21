@@ -125,6 +125,12 @@ static func axle_pressure(pressures: Dictionary, axle: String) -> float:
 	return clampf((float(pressures.get(axle + "L", 180.0)) + float(pressures.get(axle + "R", 180.0))) * 0.5, PRESSURE_MIN, PRESSURE_MAX)
 
 
+# Preserve saved mode IDs. These percentages refer to each car's stock inlet.
+static func radiator_area_percent(mode: int) -> int:
+	const PERCENT := [70, 100, 115, 130, 150, 175]
+	return PERCENT[clampi(mode, -1, 4) + 1]
+
+
 static func brake_duct_opening_for_mode(mode: int, stock_opening: float) -> float:
 	match clampi(mode, 0, 3):
 		0:
@@ -132,7 +138,7 @@ static func brake_duct_opening_for_mode(mode: int, stock_opening: float) -> floa
 		1:
 			return stock_opening
 		2:
-			return clampf(maxf(stock_opening, 0.20) + 0.15, 0.35, 0.60)
+			return clampf(maxf(stock_opening, 0.20) + 0.15, 0.35, 1.0)
 		_:
 			return 1.0
 

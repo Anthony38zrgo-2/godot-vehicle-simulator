@@ -93,7 +93,7 @@ func run_freewheel_checks() -> void:
 	check(model.freewheel_active, "saab elastica: rueda libre activa tras solver")
 	# Reapertura de gas: reacopla de inmediato.
 	model.resolve_freewheel(1.0, carrier)
-	check(not model.freewheel_active, "reapertura de gas reacopla")
+	check(model.freewheel_active, "reapertura sin sincronía mantiene rueda libre")
 	# Barrido lento de ambos umbrales (histéresis con estado).
 	model.engine_rpm = 1000.0
 	model.current_gear = 3
@@ -109,13 +109,13 @@ func run_freewheel_checks() -> void:
 	check(model.freewheel_active, "histeresis: 2.0 activo sigue activo")
 	model.resolve_freewheel(0.0, for_delta.call(1.0))
 	check(not model.freewheel_active, "histeresis: 1.0 reacopla")
-	# Histéresis de acelerador.
+	# Independencia del acelerador.
 	model.resolve_freewheel(0.0, for_delta.call(3.0))
 	check(model.freewheel_active, "gas: 0.0 desacopla")
 	model.resolve_freewheel(0.15, for_delta.call(3.0))
 	check(model.freewheel_active, "gas: 0.15 mantiene")
 	model.resolve_freewheel(0.25, for_delta.call(3.0))
-	check(not model.freewheel_active, "gas: 0.25 reacopla")
+	check(model.freewheel_active, "gas: 0.25 sin sincronía mantiene rueda libre")
 	# Punto muerto y marcha atrás invalidan.
 	model.resolve_freewheel(0.0, for_delta.call(5.0))
 	check(model.freewheel_active, "pre: activo en 3a")

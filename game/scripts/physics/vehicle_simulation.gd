@@ -146,7 +146,9 @@ var _prev_pt_chassis_omega_local: Vector3 = Vector3.ZERO
 var _prev_pt_chassis_omega_valid: bool = false
 var _tire_thermal_elapsed := 0.0
 # Friction, brake and radial damping work, in joules per wheel.
+var _wheel_contact_time := Vector4.ZERO
 var _wheel_thermal_work: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+var _engine_positive_work_j := 0.0
 var _engine_thermal_elapsed := 0.0
 var _engine_thermal_inputs := Vector4.ZERO
 var _engine_thermal_peak_rpm := 0.0
@@ -738,16 +740,7 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	brake_model.balance_position = int(effective_values["garage.brake_balance_position"])
 	var powertrain: Dictionary = domains.get("powertrain", { }).get("powertrain", { })
 	powertrain_model.maximum_rpm = float(effective_values["powertrain.max_rpm"])
-	var stock_thermal: Dictionary = setup_design_powertrain.get("thermal", {})
-	var duct: Dictionary = stock_thermal.get("water_cooling_duct", {})
-	if not duct.is_empty():
-		duct = duct.duplicate()
-		var opening := int(effective_values["garage.cooling"])
-		if opening < 0:
-			duct["opening"] = RallySetupCatalog.MINIMUM_COOLING_OPENING
-		elif opening > 0:
-			duct["opening"] = opening * 0.25
-		thermal_model.engine_config["water_cooling_duct"] = duct
+	thermal_model.set_radiator_mode(int(effective_values["garage.cooling"]))
 	powertrain_model.final_drive_gravel = float(powertrain.get("final_drive_gravel", powertrain_model.final_drive_gravel))
 	powertrain_model.final_drive_tarmac = float(powertrain.get("final_drive_tarmac", powertrain_model.final_drive_tarmac))
 	var _preset := str(setup_design_powertrain.get("final_drive_preset", ""))
@@ -2197,6 +2190,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var raw_tire_state: Dictionary = thermal_model.tire_states[i]
 			if not eval_wheel_full:
 				var load_scale := clampf(normal_load / _substep_cached_fz_n[i], 0.0, 2.0)
+				_accumulate_thermal_contact(i, normal_load, h)
 				_substep_cached_load_scale[i] = load_scale
 				var tire_force := _substep_cached_tire_force[i] * load_scale
 				var sat_torque := _substep_cached_sat_torque[i] * load_scale
@@ -2418,6 +2412,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				substep_lon_n[i] = tire_force.dot(pred_fwd_chassis)
 				substep_cg_h[i] = clampf(-r_patch.dot(pred_up), 0.15, 1.5)
 			wheel_slips[i] = Vector2(slip_r, slip_a)
+			_accumulate_thermal_contact(i, normal_load, h)
 			tire_powers[i] = fric_power * eff_sup_x
 			var hydro_wheel_torque: float = hydro_wheel_torque_mag * signf(longitudinal_speed)
 			var raw_tire_torque := (fx + rolling_f) * eff_radius + hydro_wheel_torque
@@ -2583,8 +2578,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					normal_load, thermal_fy[i], wheel_spins[i], thermal_vx[i],
 					tire_model._fast_last_eff_radius[i] if (normal_load > 0.0 and tire_model._rust_state_dirty[i]) else (float(tire_model.states[i].get("effective_radius_m", wheel_radii[i])) if normal_load > 0.0 else wheel_radii[i]),
 					thermal_water[i], thermal_snow[i], thermal_ground[i], thermal_air[i], false,
-					thermal_irradiance[i], average_power.w,
+					thermal_irradiance[i], average_power.w, _wheel_contact_time[i] / _tire_thermal_elapsed,
 				)
+			_wheel_contact_time = Vector4.ZERO
 			_wheel_thermal_work.fill(Vector4.ZERO)
 			_tire_thermal_elapsed = 0.0
 	var normal_loads := unsprung_rig.end_tick(state, dt, suspension_model)
@@ -2600,8 +2596,12 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	var velocity := state.linear_velocity
 	var rpm := powertrain_model.engine_rpm
 	var torque := powertrain_model.engine_torque_nm
+	_engine_positive_work_j += maxf(torque * rpm * TAU / 60.0, 0.0) * dt
 	_engine_thermal_elapsed += dt
-	_engine_thermal_inputs += Vector4(rpm, torque, velocity.length(), aero_model.air_density_kg_m3) * dt
+	var cooling_density := aero_model.air_density_kg_m3
+	if powertrain_model.displacement_l > 0.0:
+		cooling_density = thermal_model.cooling_air_density(powertrain_model.atmospheric_pressure_kpa)
+	_engine_thermal_inputs += Vector4(rpm, torque, velocity.length(), cooling_density) * dt
 	if _engine_thermal_elapsed + 1.0e-6 >= ENGINE_THERMAL_PERIOD:
 		var average := _engine_thermal_inputs / _engine_thermal_elapsed
 		thermal_model.advance_engine(
@@ -2613,7 +2613,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			_ambient_irradiance_w_m2,
 			powertrain_model.torque_curve_reference_rpm,
 			_engine_thermal_peak_rpm,
+			_engine_positive_work_j / _engine_thermal_elapsed,
 		)
+		_engine_positive_work_j = 0.0
 		_engine_thermal_elapsed = 0.0
 		_engine_thermal_inputs = Vector4.ZERO
 		_engine_thermal_peak_rpm = 0.0
@@ -2778,6 +2780,10 @@ func get_published_state() -> Dictionary:
 		"autoblip_active": powertrain_model.autoblip_active,
 		"autoblip_target_rpm": powertrain_model.autoblip_target_rpm,
 		"autoblip_throttle": powertrain_model.autoblip_throttle,
+		"map_kpa": powertrain_model.manifold_pressure_kpa,
+		"ambient_kpa": powertrain_model.atmospheric_pressure_kpa,
+		"freewheel_locked": powertrain_model.freewheel_locked,
+		"freewheel_lock_requested": powertrain_model.freewheel_lock_requested,
 		"freewheel_active": powertrain_model.freewheel_active,
 		"freewheel_enabled": powertrain_model.freewheel_enabled,
 		"freewheel_throttle": powertrain_model.freewheel_throttle,
@@ -2905,6 +2911,12 @@ func set_final_drive_preset(preset: String) -> bool:
 	return powertrain_model.set_final_drive_preset(preset)
 
 
+# Only supported substeps contribute, including when tire forces are reused.
+func _accumulate_thermal_contact(index: int, load_n: float, dt: float) -> void:
+	var ratio := tire_model.dynamic_contact_patch_m(index) / maxf(tire_model.base_contact_patch_m[index], 0.001)
+	_wheel_contact_time[index] += dt * VehicleThermalModel.ground_contact_scale(load_n, ratio)
+
+
 func _prepare_powertrain(delta: float, inputs: Dictionary) -> void:
 	var clutch := clampf(float(inputs.get("clutch", 1.0)), 0.0, 1.0)
 	var split := powertrain_model.front_torque_split
@@ -2912,6 +2924,12 @@ func _prepare_powertrain(delta: float, inputs: Dictionary) -> void:
 		split * (wheel_spins[0] + wheel_spins[1])
 		+ (1.0 - split) * (wheel_spins[2] + wheel_spins[3])
 	)
+	if powertrain_model.displacement_l > 0.0:
+		var altitude := 0.0
+		if weather_controller != null and weather_controller.get("current_blend") is Dictionary:
+			altitude = float(weather_controller.current_blend.get("altitude_m", 0.0))
+		powertrain_model.set_engine_environment(altitude, thermal_model.oil_temperature_c)
+	thermal_model.ambient_pressure_kpa = powertrain_model.atmospheric_pressure_kpa
 	powertrain_model.advance(
 		delta,
 		float(inputs.get("throttle", 0.0)),
@@ -3291,7 +3309,9 @@ func reset_dynamics() -> void:
 		contact_audit.invalidate()
 	_flush_fuel_work()
 	_tire_thermal_elapsed = 0.0
+	_wheel_contact_time = Vector4.ZERO
 	_wheel_thermal_work.fill(Vector4.ZERO)
+	_engine_positive_work_j = 0.0
 	_engine_thermal_elapsed = 0.0
 	_engine_thermal_inputs = Vector4.ZERO
 	_powertrain_step_samples = 0

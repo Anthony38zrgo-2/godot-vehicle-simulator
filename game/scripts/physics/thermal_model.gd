@@ -29,6 +29,18 @@ var available_engine_torque_fraction: float = 1.0
 var dirt_cooler: float = 0.0
 var dirt_brakes: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
+var cooling_system: Dictionary = {}
+var displacement_l := 0.0
+var stroke_m := 0.0
+var oil_valve := 0.0
+var air_flap := 0.0
+var pump_flow := 0.0
+var friction_w := 0.0
+var combustion_w := 0.0
+var ambient_pressure_kpa := 101.325
+var thermostat_opening := 0.0
+var radiator_mode := 0
+var _stock_inlet := 0.0
 var water_cooling_conductance_w_k: float = 0.0
 var oil_cooling_conductance_w_k: float = 0.0
 var cooling_drag_force_n: float = 0.0
@@ -81,6 +93,19 @@ func configure(domains: Dictionary) -> Dictionary:
 	engine_config = powertrain.get("thermal", {}).duplicate(true)
 	if engine_config.is_empty():
 		return {"ok": false, "error": "powertrain.thermal configuration is required for the thermal HUD and torque derating."}
+	cooling_system = engine_config.get("cooling_system", {})
+	var geometry: Dictionary = powertrain.get("mean_value_engine", {})
+	displacement_l = float(geometry.get("displacement_cc", 0.0)) * 0.001
+	stroke_m = float(geometry.get("stroke_mm", 0.0)) * 0.001
+	oil_valve = 0.0
+	air_flap = 0.0
+	pump_flow = 0.0
+	friction_w = 0.0
+	combustion_w = 0.0
+	ambient_pressure_kpa = 101.325
+	radiator_mode = 0
+	_stock_inlet = float(engine_config.get("water_cooling_duct", {}).get("opening", 0.0))
+	thermostat_opening = 0.0
 	engine_block_temperature_c = float(engine_config.get("initial_engine_block_temperature_celsius", 85.0))
 	water_temperature_c = float(engine_config.get("initial_water_temperature_celsius", 82.0))
 	oil_temperature_c = float(engine_config.get("initial_oil_temperature_celsius", 85.0))
@@ -261,7 +286,13 @@ func reset_for_stage(domains: Dictionary) -> void:
 	var previous_air_cooling_damage := air_cooling_damage
 	var previous_engine_damage := engine_damage
 	var previous_ambient := ambient_temperature_c
+	var previous_mode := radiator_mode
+	var previous_brakes := brake_thermal_config
 	configure(domains)
+	for key in ["front_duct", "rear_duct"]:
+		if previous_brakes.has(key) and brake_thermal_config.has(key) and previous_brakes[key].has("opening"):
+			brake_thermal_config[key].opening = previous_brakes[key].opening
+	set_radiator_mode(previous_mode)
 	# El ambiente lo publica el clima (o el fallback de práctica); configure()
 	# no debe pisarlo con el fallback genérico de 25 °C.
 	ambient_temperature_c = previous_ambient
@@ -422,9 +453,45 @@ func oil_pressure_state() -> String:
 	return "ok"
 
 
-func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float, air_density_kg_m3: float, irradiance_w_m2: float = 0.0, design_max_rpm: float = 0.0, peak_rpm: float = -1.0) -> void:
-	# Un solo radiador de agua enfria todo el motor. El aceite solo cede calor
-	# al bloque, al agua (oil_to_water) y, muy poco, al aire por el carter.
+func set_radiator_mode(mode: int) -> void:
+	var duct: Dictionary = engine_config.get("water_cooling_duct", {})
+	if duct.is_empty() or engine_config.get("air_cooled", false):
+		return
+	radiator_mode = clampi(mode, -1, 4)
+	duct["opening"] = clampf(_stock_inlet * RallySetupCatalog.radiator_area_percent(radiator_mode) / 100.0, 0.0, 1.0)
+
+
+func cooling_air_density(pressure_kpa: float, air_c: float = NAN) -> float:
+	var temperature := ambient_temperature_c if is_nan(air_c) else air_c
+	return clampf(pressure_kpa * 1000.0 / (287.05 * (273.15 + clampf(temperature, -40.0, 60.0))), 0.5, 1.6)
+
+
+func _radiator_flow_fraction(dt: float) -> float:
+	# Wax valve with a closing curve 2 C below the opening curve.
+	# The bypass keeps the block coupled to the coolant even when closed.
+	var start := float(engine_config.get("thermostat_start_c", 75.0))
+	var full := maxf(start + 1.0, float(engine_config.get("thermostat_full_c", 94.0)))
+	var lower := smoothstep(start, full, water_temperature_c)
+	var upper := smoothstep(start - 2.0, full - 2.0, water_temperature_c)
+	var target := clampf(thermostat_opening, lower, upper)
+	thermostat_opening = lerpf(thermostat_opening, target, 1.0 - exp(-dt / 3.0))
+	return lerpf(0.04, 1.0, thermostat_opening)
+
+
+func _fuel_rate_kg_s(power_w: float) -> float:
+	if fuel_remaining_litres <= 0.0:
+		return 0.0
+	return maxf(maxf(power_w, 0.0) * fuel_specific_kg_kwh / 3600000.0, fuel_idle_kg_hour / 3600.0)
+
+
+func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float, air_density_kg_m3: float, irradiance_w_m2: float = 0.0, design_max_rpm: float = 0.0, peak_rpm: float = -1.0, mean_power_w: float = -1.0) -> void:
+	var detailed := not cooling_system.is_empty()
+	var dt := clampf(delta, 0.001, 0.05)
+	var air_cooled := bool(engine_config.get("air_cooled", false))
+	var rpm_ratio := clampf(rpm / (design_max_rpm if design_max_rpm > 0.0 else 6000.0), 0.0, 1.0)
+	var density_scale := sqrt(maxf(air_density_kg_m3, 0.0) / 1.225)
+	var fan_damage := lerpf(1.0, 0.45, air_cooling_damage) if air_cooled else 1.0
+	var flow := clampf(absf(speed_m_s) / 30.0 + rpm_ratio * fan_damage, 0.0, 1.0) * density_scale
 	var water_duct: Dictionary = engine_config.get("water_cooling_duct", {})
 	var water_flow := _cooling_duct(water_duct, air_density_kg_m3, speed_m_s)
 	var thermal_damage_cfg: Dictionary = damage_config.get("thermal", {})
@@ -432,38 +499,68 @@ func advance_engine(delta: float, rpm: float, torque_nm: float, speed_m_s: float
 	var cooling_damage_factor := lerpf(1.0, min_cooling_factor, radiator_damage)
 	water_cooling_conductance_w_k = (float(water_duct.get("base_cooling_conductance_watts_per_kelvin", 0.0)) + float(water_flow.conductance) * (1.0 - DIRT_RADIATOR_BLOCKAGE * dirt_cooler)) * cooling_damage_factor
 	oil_cooling_conductance_w_k = float(engine_config.get("oil_sump_cooling_conductance_watts_per_kelvin", 0.0))
+	pump_flow = 1.0
+	if detailed:
+		if air_cooled:
+			pump_flow = 0.0
+			var start := float(cooling_system.air_start_c)
+			air_flap = lerpf(air_flap, smoothstep(start, start + 25.0, engine_block_temperature_c), 1.0 - exp(-dt / 4.0))
+		else:
+			# Shaft-driven pump and fan. Ram air progressively dominates fan flow.
+			pump_flow = 0.18 + 0.82 * sqrt(minf(rpm_ratio / 0.65, 1.0))
+			var forced := float(cooling_system.fan_w_k) * rpm_ratio * density_scale
+			var ram := float(water_flow.conductance)
+			water_cooling_conductance_w_k += (sqrt(ram * ram + forced * forced) - ram) * cooling_damage_factor * (1.0 - DIRT_RADIATOR_BLOCKAGE * dirt_cooler)
+			water_cooling_conductance_w_k *= pump_flow
+		if float(cooling_system.oil_cooler_w_k) > 0.0:
+			var start := float(cooling_system.oil_start_c)
+			oil_valve = lerpf(oil_valve, smoothstep(start, start + 15.0, oil_temperature_c), 1.0 - exp(-dt / 3.0))
+			oil_cooling_conductance_w_k += oil_valve * float(cooling_system.oil_cooler_w_k) * flow * minf(rpm_ratio * 3.0, 1.0)
 	cooling_drag_force_n = float(water_flow.drag)
 	var engine_omega := maxf(rpm, 0.0) * TAU / 60.0
 	var mechanical_power := maxf(torque_nm * engine_omega, 0.0)
 	var generated_heat := float(engine_config.get("idle_heat_generation_watts", 0.0)) + mechanical_power * float(engine_config.get("heat_generation_per_mechanical_power", 0.0))
-	if design_max_rpm > 0.0:
+	if detailed:
+		var useful_w := mean_power_w if mean_power_w >= 0.0 else mechanical_power
+		combustion_w = _fuel_rate_kg_s(useful_w) * 43000000.0
+		friction_w = VehiclePowertrainModel.fmep_torque(displacement_l, stroke_m, rpm, oil_temperature_c) * engine_omega
+		# Subtract friction before partitioning combustion waste. On overrun the
+		# wheels supply friction work, so it remains present even with no fuel.
+		var losses := maxf(combustion_w - useful_w - minf(friction_w, useful_w), 0.0)
+		var shares := float(engine_config.engine_block_heat_fraction) + float(engine_config.get("water_heat_fraction", 0.0)) + float(engine_config.oil_heat_fraction)
+		generated_heat = losses * float(cooling_system.combustion_heat_share) / maxf(shares, 0.001)
+	elif design_max_rpm > 0.0:
 		var rpm_norm := clampf(maxf(rpm, 0.0) / design_max_rpm, 0.0, 1.35)
 		var friction_heat := float(engine_config.get("rpm_friction_heat_watts", 2200.0)) * rpm_norm * rpm_norm
 		generated_heat += friction_heat
 	# Calor solar del vano motor: pequeño frente al idle, pero sube el techo
 	# en paradas al sol (Kenia) y desaparece con cielo frío/nublado (Suecia).
 	generated_heat += float(engine_config.get("solar_heat_gain_w_per_kw_m2", 0.0)) * maxf(irradiance_w_m2, 0.0) / 1000.0
-	var dt := clampf(delta, 0.001, 0.05)
 	var block_c := engine_block_temperature_c
-	var air_cooled := bool(engine_config.get("air_cooled", false))
+	if not air_cooled:
+		water_cooling_conductance_w_k *= _radiator_flow_fraction(dt)
 	var air_rejected := 0.0
 	if air_cooled:
-		var fan_speed := clampf(rpm / maxf(design_max_rpm, 1.0), 0.0, 1.0)
+		var fan_speed := rpm_ratio
 		var airflow := sqrt(maxf(air_density_kg_m3, 0.0) / 1.225)
 		var air_conductance := float(engine_config.get("air_idle_conductance_watts_per_kelvin", 0.0))
 		air_conductance += fan_speed * float(engine_config.get("air_fan_conductance_watts_per_kelvin", 0.0))
 		air_conductance += absf(speed_m_s) * float(engine_config.get("air_speed_conductance_per_mps", 0.0))
 		air_conductance *= lerpf(1.0, min_cooling_factor, engine_damage)
 		air_conductance *= lerpf(1.0, min_cooling_factor, air_cooling_damage)
+		if detailed:
+			air_conductance *= lerpf(0.24, 1.0, air_flap)
 		air_rejected = air_conductance * airflow * (block_c - ambient_temperature_c)
 	var water_c := water_temperature_c
 	var oil_c := oil_temperature_c
-	var to_water := float(engine_config.get("engine_to_water_conductance_watts_per_kelvin", 0.0)) * (block_c - water_c)
+	var to_water := float(engine_config.get("engine_to_water_conductance_watts_per_kelvin", 0.0)) * pump_flow * (block_c - water_c)
 	var to_oil := float(engine_config.get("engine_to_oil_conductance_watts_per_kelvin", 0.0)) * (block_c - oil_c)
-	var oil_to_water := float(engine_config.get("oil_to_water_conductance_watts_per_kelvin", 0.0)) * (oil_c - water_c)
+	var oil_to_water := float(engine_config.get("oil_to_water_conductance_watts_per_kelvin", 0.0)) * pump_flow * (oil_c - water_c)
 	var generated_block := generated_heat * float(engine_config.get("engine_block_heat_fraction", 1.0))
 	var generated_water := generated_heat * float(engine_config.get("water_heat_fraction", 0.0))
 	var generated_oil := generated_heat * float(engine_config.get("oil_heat_fraction", 0.0))
+	generated_block += friction_w * 0.65
+	generated_oil += friction_w * 0.35
 	var water_rejected := water_cooling_conductance_w_k * (water_c - ambient_temperature_c)
 	var oil_rejected := oil_cooling_conductance_w_k * (oil_c - ambient_temperature_c)
 	engine_block_temperature_c = block_c + (generated_block - to_water - to_oil - air_rejected) / maxf(float(engine_config.get("engine_block_heat_capacity_joules_per_kelvin", 1.0)), 1.0) * dt
@@ -539,7 +636,15 @@ static func ejection_fraction(config: Dictionary, surface: String, slip: float) 
 	return clampf(profile.max_loss, 0.0, 1.0) * speed / (speed + maxf(profile.half_speed_ms, 0.001))
 
 
-func advance_tire(index: int, friction_power_w: float, braking_power_w: float, speed_m_s: float, delta: float, camber_rad: float = 0.0, radial_damping_power_w: float = 0.0, longitudinal_slip_speed_m_s: float = 0.0, surface_name: String = "Gravel", normal_load_n: float = 0.0, lateral_force_n: float = 0.0, wheel_omega_rad_s: float = 0.0, longitudinal_speed_m_s: float = 0.0, wheel_radius_m: float = 0.28, water_mm: float = 0.0, snow_mm: float = 0.0, ground_c: float = 9999.0, air_c: float = 9999.0, advance_pressure_leak: bool = true, irradiance_w_m2: float = 0.0, longitudinal_loss_w: float = -1.0) -> void:
+# Normalized contact area proxy. The solver already accounts for load in
+# patch length, so blend it geometrically with normalized vertical force.
+static func ground_contact_scale(load_n: float, patch_ratio: float = 1.0) -> float:
+	if load_n <= 0.0:
+		return 0.0
+	return minf(sqrt(load_n / 2500.0 * clampf(patch_ratio, 0.70, 1.45)), 1.6)
+
+
+func advance_tire(index: int, friction_power_w: float, braking_power_w: float, speed_m_s: float, delta: float, camber_rad: float = 0.0, radial_damping_power_w: float = 0.0, longitudinal_slip_speed_m_s: float = 0.0, surface_name: String = "Gravel", normal_load_n: float = 0.0, lateral_force_n: float = 0.0, wheel_omega_rad_s: float = 0.0, longitudinal_speed_m_s: float = 0.0, wheel_radius_m: float = 0.28, water_mm: float = 0.0, snow_mm: float = 0.0, ground_c: float = 9999.0, air_c: float = 9999.0, advance_pressure_leak: bool = true, irradiance_w_m2: float = 0.0, longitudinal_loss_w: float = -1.0, mean_contact_scale: float = -1.0) -> void:
 	if index < 0 or index >= tire_states.size():
 		return
 	var compound := compound_for_wheel(index)
@@ -549,8 +654,11 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	# Condiciones locales por contacto (mismas que alimentan el grip).
 	var local_ground := float(axle_cfg.get("track_fallback_c", ambient_temperature_c)) if ground_c > 9000.0 else ground_c
 	var local_air := ambient_temperature_c if air_c > 9000.0 else air_c
-	var local_water := clampf(water_mm, 0.0, 12.0)
-	var local_snow := clampf(snow_mm, 0.0, 8.0)
+	var contact := mean_contact_scale if mean_contact_scale >= 0.0 else ground_contact_scale(normal_load_n)
+	var local_water := clampf(water_mm, 0.0, 12.0) if contact > 0.0 else 0.0
+	var local_snow := clampf(snow_mm, 0.0, 8.0) if contact > 0.0 else 0.0
+	if contact == 0.0:
+		local_ground = local_air
 	var zones: Array = state.get("tread_zones_c", [state.tread_c, state.tread_c, state.tread_c]).duplicate()
 	var tread := (float(zones[0]) + float(zones[1]) + float(zones[2])) / 3.0
 	var carcass := float(state.carcass_c)
@@ -581,10 +689,14 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		var rim_speed := absf(wheel_omega_rad_s) * maxf(wheel_radius_m, 0.05)
 		var v_air := conv_alpha * absf(speed_m_s) + (1.0 - conv_alpha) * rim_speed
 		dyn_air_total = conv_gain * pow(v_air / conv_ref, 0.8)
-	var air_conductance := (base_air_total + dyn_air_total) / 3.0
+	# Natural and forced convection relative to the reference air density.
+	var relative_density := cooling_air_density(ambient_pressure_kpa, local_air) / 1.225
+	var natural_scale := sqrt(relative_density)
+	var air_conductance := (base_air_total * natural_scale + dyn_air_total * pow(relative_density, 0.8)) / 3.0
 	var road_conductance := float(axle_cfg.get("road_conductance_w_k", 0.0)) / 3.0
 	if surface_name == "Gravel" and compound.has("gravel_conductance_w_k"):
 		road_conductance = float(compound.gravel_conductance_w_k) / 3.0
+	road_conductance *= contact
 	var carcass_conductance := float(axle_cfg.get("tread_to_carcass_w_k", 0.0)) / 3.0
 	var lateral_conductance := float(axle_cfg.get("lateral_tread_conductance_w_k", 0.0)) / 2.0
 	# Balance por compuesto: el agua residual enfría aunque haya dejado de llover;
@@ -604,8 +716,8 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var block_power := maxf(float(axle_cfg.get("block_bending_power_w", 0.0)), 0.0)
 	var p_block := block_power * pow(absf(lateral_force_n) / 3000.0, 2.0) * (absf(wheel_omega_rad_s) / 90.0) * deform_gain
 	var block_tread := p_block * clampf(float(compound.get("block_tread_fraction", 0.0)), 0.0, 1.0)
-	var water_cool_w_k := local_water * 9.0 * water_gain
-	var snow_cool_w_k := local_snow * 7.0 * snow_gain
+	var water_cool_w_k := local_water * 9.0 * water_gain * contact
+	var snow_cool_w_k := local_snow * 7.0 * snow_gain * contact
 	# Carga solar directa sobre la banda (superficie, no aire): el sol
 	# caliente impide bajar la temperatura aunque se vaya rápido; en
 	# climas fríos/nublados aporta casi nada.
@@ -626,14 +738,14 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		zone_heat -= (water_cool_w_k / 3.0) * (zone_temperature - minf(local_ground, local_air))
 		zone_heat -= (snow_cool_w_k / 3.0) * (zone_temperature - minf(local_ground, 2.0))
 		zone_heat += lateral_heat
-		zones[zone_index] = clampf(zone_temperature + dt * zone_heat / tread_capacity, minf(local_air, local_ground) - 5.0, 150.0)
+		zones[zone_index] = clampf(zone_temperature + dt * zone_heat / tread_capacity, minf(zone_temperature, minf(local_air, local_ground) - 5.0), 150.0)
 	tread = (float(zones[0]) + float(zones[1]) + float(zones[2])) / 3.0
 	var hysteresis_eff := clampf(float(axle_cfg.get("carcass_hysteresis_efficiency", 0.55)), 0.0, 1.0)
 	# Opcion 5a: histeresis de rodadura por carga vertical. Calienta el eje
 	# cargado (delantero en frenada/apoyo) aunque no patine.
 	var roll_hyst_coef := maxf(float(axle_cfg.get("rolling_hysteresis_coef", 0.0)), 0.0)
 	var p_roll_hyst := roll_hyst_coef * maxf(normal_load_n, 0.0) * absf(longitudinal_speed_m_s) * deform_gain
-	var next_carcass := carcass + dt * (tread_to_carcass + maxf(radial_damping_power_w, 0.0) * hysteresis_eff + p_roll_hyst + (p_block - block_tread) - carcass_to_gas - float(axle_cfg.get("carcass_to_air_w_k", 0.0)) * (carcass - local_air)) / carcass_capacity
+	var next_carcass := carcass + dt * (tread_to_carcass + maxf(radial_damping_power_w, 0.0) * hysteresis_eff + p_roll_hyst + (p_block - block_tread) - carcass_to_gas - float(axle_cfg.get("carcass_to_air_w_k", 0.0)) * natural_scale * (carcass - local_air)) / carcass_capacity
 	var next_gas := gas + dt * carcass_to_gas / gas_capacity
 	state.tread_zones_c = zones
 	state.tread_c = tread
@@ -652,6 +764,12 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		if carcass_failure >= 1.0:
 			state.rim_deformation = minf(1.0, float(state.get("rim_deformation", 0.0)) + dt * speed_factor * maxf(load_factor - 1.25, 0.0) * 0.2)
 	accumulate_tire_damage(state, friction_power_w, dt, compound, local_water)
+	advance_brake_heat(index, braking_power_w, speed_m_s, dt, local_air, irradiance_w_m2)
+	refresh_wheel_scalar_cache(index)
+
+
+func advance_brake_heat(index: int, braking_power_w: float, speed_m_s: float, dt: float, local_air: float, irradiance_w_m2: float = 0.0) -> void:
+	var state: Dictionary = tire_states[index]
 	var disc_temperature := float(state.brake_disc_c)
 	var heat_capacity := brake_disc_heat_capacity_j_k[index] if index < brake_disc_heat_capacity_j_k.size() else 2500.0
 	var drum := drum_profiles[index]
@@ -687,7 +805,6 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var wear_increment := wear_energy * wear_rate * heat_multiplier * NATURAL_WEAR_MULTIPLIER * BRAKE_WEAR_MULTIPLIER
 	brake_wear_fraction[index] = clampf(brake_wear_fraction[index] + wear_increment, 0.0, 1.0)
 	tire_states[index] = state
-	refresh_wheel_scalar_cache(index)
 
 # Presión manométrica desde referencia en frío (hallazgo 7, §1):
 # única función pura del modelo térmico. Entradas: referencia en frío,
@@ -777,9 +894,10 @@ func _brake_heat_losses(index: int, temperature_c: float, speed_m_s: float, air_
 	var disc_k := temperature_c + 273.15
 	var air_k := air_c + 273.15
 	var film_k := maxf(0.5 * (disc_k + air_k), 200.0)
-	# Air at one atmosphere, Sutherland viscosity; conductivity approximation.
+	# Same local pressure, different film and intake temperatures.
+	var pressure_pa := ambient_pressure_kpa * 1000.0
 	var viscosity := 1.716e-5 * pow(film_k / 273.15, 1.5) * 383.55 / (film_k + 110.4)
-	var density := 101325.0 / (287.05 * film_k)
+	var density := pressure_pa / (287.05 * film_k)
 	var conductivity := 0.02624 * pow(film_k / 300.0, 0.85)
 	var prandtl := 1005.0 * viscosity / conductivity
 	var nu := viscosity / density
@@ -798,7 +916,7 @@ func _brake_heat_losses(index: int, temperature_c: float, speed_m_s: float, air_
 	var conductance := area * conductivity / length_m * maxf(natural_nusselt, forced_nusselt)
 	var duct: Dictionary = brake_thermal_config.get(axle + "_duct", {})
 	if float(duct.get("opening", 0.0)) > 0.0:
-		var flow := _cooling_duct(duct, 101325.0 / maxf(287.05 * air_k, 1.0), speed_m_s)
+		var flow := _cooling_duct(duct, pressure_pa / maxf(287.05 * air_k, 1.0), speed_m_s)
 		conductance += float(flow.conductance) * clampf(float(duct.get("rotor_cooling_fraction", 1.0)), 0.0, 1.0)
 	conductance *= 1.0 - DIRT_BRAKE_BLOCKAGE * dirt_brakes[index]
 	var view_factor := clampf(float(rotor.get("rotor_radiation_ambient_view_factor", 0.4)), 0.0, 1.0)
@@ -865,7 +983,7 @@ func brake_fade_factor(index: int) -> float:
 
 func advance_fuel(engine_power_w: float, delta: float) -> float:
 	# Profile-specific consumption with an idle floor while fuel is available.
-	var kg_per_second := maxf(maxf(engine_power_w, 0.0) * fuel_specific_kg_kwh / 3600000.0, fuel_idle_kg_hour / 3600.0) if fuel_remaining_litres > 0.0 else 0.0
+	var kg_per_second := _fuel_rate_kg_s(engine_power_w)
 	var burn := kg_per_second * maxf(delta, 0.0) / maxf(fuel_density_kg_litre, 0.000001)
 	var actual_burn := minf(fuel_remaining_litres, burn)
 	fuel_remaining_litres -= actual_burn
@@ -887,8 +1005,12 @@ func get_engine_thermal_state_snapshot() -> Dictionary:
 	var snapshot := {
 		"air_cooled": bool(engine_config.get("air_cooled", false)),
 		"cooling_damage_label": cooling_damage_label(),
+		"cooling": {"oil_valve": oil_valve, "air_flap": air_flap, "pump_flow": pump_flow,
+			"combustion_w": combustion_w, "friction_w": friction_w},
 		"block": {"temperature_c": engine_block_temperature_c},
 		"water": {
+			"thermostat_opening": thermostat_opening,
+			"radiator_opening": engine_config.get("water_cooling_duct", {}).get("opening", 0.0),
 			"temperature_c": water_temperature_c,
 			"optimal_min_c": engine_config.get("water_optimal_minimum_temperature_celsius"),
 			"optimal_max_c": engine_config.get("water_optimal_maximum_temperature_celsius"),

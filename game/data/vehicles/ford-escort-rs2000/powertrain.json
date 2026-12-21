@@ -98,7 +98,14 @@
     "reverse_ratio": 3.317,
     "shift_time": 0.08,
     "thermal": {
-      "engine_block_heat_capacity_joules_per_kelvin": 65000.0,
+      "cooling_system": {
+        "fan_w_k": 80,
+        "oil_cooler_w_k": 68,
+        "oil_start_c": 92,
+        "air_start_c": 0,
+        "combustion_heat_share": 0.165
+      },
+      "engine_block_heat_capacity_joules_per_kelvin": 60000.0,
       "engine_block_heat_fraction": 0.1,
       "engine_to_oil_conductance_watts_per_kelvin": 380.0,
       "engine_to_water_conductance_watts_per_kelvin": 850.0,
@@ -111,7 +118,7 @@
       "initial_water_temperature_celsius": 82.0,
       "minimum_hot_engine_torque_fraction": 0.85,
       "oil_critical_temperature_celsius": 135.0,
-      "oil_heat_capacity_joules_per_kelvin": 15000.0,
+      "oil_heat_capacity_joules_per_kelvin": 12000.0,
       "oil_heat_fraction": 0.09,
       "oil_hot_derating_temperature_celsius": 120.0,
       "oil_minimum_cold_engine_torque_fraction": 0.88,
@@ -224,6 +231,12 @@
         0.75
       ]
     ],
+    "mean_value_engine": {
+      "architecture": "I4",
+      "displacement_cc": 1993,
+      "stroke_mm": 76.95,
+      "manifold_l": 1.4
+    },
     "mechanical_drag_ratio": 0.0057,
     "variable_drag_ratio": 0.075,
     "final_drive_gravel": 4.63,

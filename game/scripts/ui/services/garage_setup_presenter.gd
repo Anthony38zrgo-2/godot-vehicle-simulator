@@ -326,7 +326,7 @@ static func field_description(path: String) -> String:
 		"powertrain.max_rpm":
 			return "Limitador RPM: bajar el corte reduce consumo, calor y desgaste mecánico del motor en tramos largos."
 		"garage.cooling":
-			return "Mínima (3 %) reduce el flujo de aire en frío. Abrir el conducto enfría el motor y aumenta la resistencia."
+			return "Radiador de agua. El porcentaje indica el área respecto a la de serie. Abrir más aumenta la refrigeración y la resistencia."
 		"garage.lsd":
 			return "Diferencial: ABIERTO gira libre; AUTOBLOCANTE reparte par para traccionar en salida."
 		"powertrain.differential.clutches":
@@ -353,9 +353,7 @@ static func format_field(field: Dictionary, path: String, draft_values: Dictiona
 	if path in ["garage.suspension", "garage.front_arb", "garage.rear_arb"]:
 		return RallySetupCatalog.POSITION_LABELS[clampi(int(value) - 1, 0, 4)]
 	if path == "garage.cooling":
-		if value < 0.0:
-			return "Mínima (%d %%)" % roundi(RallySetupCatalog.MINIMUM_COOLING_OPENING * 100.0)
-		return "De serie" if value == 0.0 else "%d %%" % int(value * 25.0)
+		return "De serie (100 %)" if value == 0.0 else "%d %% de serie" % RallySetupCatalog.radiator_area_percent(int(value))
 	if path == "garage.lsd":
 		return "Autoblocante" if bool(value) else "Abierto"
 	var scaled := value * float(field.get("scale", 1.0))
