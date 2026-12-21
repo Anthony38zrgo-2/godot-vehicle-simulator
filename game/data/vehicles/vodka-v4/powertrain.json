@@ -25,6 +25,8 @@
     "clutch_out_rpm_offset": 300.0,
     "constant_brake_ratio": 0.023,
     "differential": {
+      "pressure_tau_s": 0.015,
+      "release_tau_s": 0.015,
       "type": "clutch_lsd",
       "preload_nm": 15.0,
       "clutches": 4.0,
