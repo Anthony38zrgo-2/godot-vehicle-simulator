@@ -567,6 +567,15 @@ func _apply_resolved_mass(mass_state: Dictionary) -> void:
 var body_contact_audio: Dictionary = {}
 var body_contact_vfx: Array[Dictionary] = []
 var _prev_body_contact_count: int = 0
+const ALIGNMENT_VERTICAL_START_MS := 4.5
+const ALIGNMENT_VERTICAL_FULL_MS := 9.0
+const ALIGNMENT_VERTICAL_MIN_DV := 0.8
+const ALIGNMENT_VERTICAL_MAX_DAMAGE := 0.15
+var _belly_alignment_peak := 0.0
+var _belly_alignment_wheel := -1
+var _belly_peak := 0.0
+var _belly_quiet := 0.0
+var _landing_guard := 0.0
 var _is_airborne: bool = false
 var _airborne_fall_speed: float = 0.0
 # Daño de chasis simcade: cada obstáculo abre una ventana de contacto donde
@@ -658,6 +667,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var impulse_peak := 0.0
 	var scrape_power := 0.0
 	var ground_drag_power := 0.0
+	var belly_impulse := 0.0
+	var belly_moment := Vector3.ZERO
+	var belly_speed := 0.0
+	var vertical_speed := 0.0
+	var vertical_impulse := 0.0
+	var vertical_moment := Vector3.ZERO
+	var belly_work := 0.0
 	# Strongest closing contact this frame: speed selects the impact tier
 	# (<40 small, 40-70 medium, >70 large km/h) and the local position stages
 	# the one-shot in 3D where the hit landed.
@@ -793,13 +809,37 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				if vfx_collider.is_in_group(group):
 					vfx_surface = group
 					break
+		var underbody := not is_obstacle and local_normal.y > 0.55 and self_local_pos.y < 0.32
+		if underbody and normal.y > 0.0 and (collider is StaticBody3D or role in ["terrain", "road"] or not vfx_surface.is_empty()):
+			# Sum the manifold before thresholding so split contacts count once.
+			var jn := maxf(contact_impulse.dot(normal), 0.0)
+			if jn > 0.0:
+				var approach := closing_speed
+				var downward := -velocity.y
+				if _previous_impact_valid:
+					var arm := state.get_contact_local_position(index) - _previous_impact_pose * center_of_mass
+					var prior := _previous_impact_linear + _previous_impact_angular.cross(arm)
+					var relative := prior - state.get_contact_collider_velocity_at_position(index)
+					approach = maxf(approach, -relative.dot(normal))
+					downward = maxf(downward, -relative.y)
+				# Horizontal motion against a slope must not count as a vertical landing.
+				if downward > ALIGNMENT_VERTICAL_START_MS:
+					var vertical_j := jn * normal.y
+					vertical_impulse += vertical_j
+					vertical_moment += self_local_pos * vertical_j
+					vertical_speed = maxf(vertical_speed, downward)
+				belly_impulse += jn
+				belly_moment += self_local_pos * jn
+				belly_speed = maxf(belly_speed, approach)
+				var abrasion := 0.5 if vfx_surface in ["Grass", "Sand"] else 1.0
+				belly_work += jn * maxf(tangent_speed - 0.5, 0.0) * abrasion
 		body_contact_vfx.append({
 			"position": state.get_contact_collider_position(index), "normal": normal,
 			"impulse_ns": impulse, "speed_ms": closing_speed, "tangent_ms": tangent_speed,
 			"surface": vfx_surface,
 			"collision_role": role,
 			"chassis_contact": true,
-			"underbody_ground": not is_obstacle and local_normal.y > 0.55 and self_local_pos.y < 0.32,
+			"underbody_ground": underbody,
 			"wood_impact": vfx_collider != null and bool(vfx_collider.get_meta("wood_impact", false)),
 			"collider_name": str(vfx_collider.name).to_lower() if vfx_collider != null else "",
 		})
@@ -911,8 +951,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 					var zone_weights: Dictionary = landing_cfg.get("zone_weights", {}).get(land_zone, {})
 					var rad_dmg := severity * max_rad * float(zone_weights.get("radiator", 0.2))
 					var eng_dmg := severity * max_eng * float(zone_weights.get("engine", 0.2))
+					if severity > 0.0:
+						_landing_guard = 0.15
 					simulation.thermal_model.apply_damage(rad_dmg, eng_dmg, _air_cooling_impact_damage(landing_cfg, zone_weights, severity))
 
+	if not collision_cfg.is_empty():
+		if vertical_impulse > 0.0:
+			_apply_vertical_alignment(vertical_speed, vertical_impulse / mass, vertical_moment / vertical_impulse)
+		_update_underbody_damage(frame_dt, belly_impulse / mass, belly_speed, belly_work / mass, belly_moment / maxf(belly_impulse, 0.00001), collision_cfg)
 	body_contact_audio = {"count": contact_count, "impulse_ns": impulse_peak, "lateral_impulse_ns": lateral_impulse_peak, "lateral_speed_kph": lateral_speed_ms * 3.6, "lateral_position": lateral_position, "impact_speed_kph": impact_speed_ms * 3.6, "impact_position": impact_position, "landing_speed_ms": landing_speed_ms, "scrape_power_w": scrape_power, "ground_drag_power_w": ground_drag_power, "height_m": state.transform.origin.y}
 	# Primeros ticks tras teletransporte (Â§2): capturan el asentamiento por
 	# gravedad/contacto sin arrastre previo. Aceptar cuando los hubs estÃ©n en
@@ -1000,6 +1046,74 @@ func toggle_driving_assistance(assistance_name: String) -> Dictionary:
 	return driving_assistance_state.duplicate(true)
 
 
+# Normal impulse per kg (m/s) and abrasion proxy per kg (J/kg).
+# The landing guard covers engine/cooling damage only. Keep one corner and
+# charge only increases in peak damage during the same floor contact.
+func _apply_vertical_alignment(speed: float, dv: float, pos: Vector3) -> void:
+	if speed <= ALIGNMENT_VERTICAL_START_MS or dv < ALIGNMENT_VERTICAL_MIN_DV:
+		return
+	var suspension := simulation.suspension_model
+	if simulation.wheel_positions_local.size() != 4 or suspension.axle_parameters.size() != 4:
+		return
+	var wheel := _belly_alignment_wheel
+	if wheel < 0:
+		var closest := INF
+		for i in 4:
+			var offset := simulation.wheel_positions_local[i] - pos
+			var distance := offset.x * offset.x + offset.z * offset.z
+			if distance < closest:
+				closest = distance
+				wheel = i
+	if suspension.compression[wheel] < float(suspension.axle_parameters[wheel].bump_m):
+		return
+	var fraction := clampf(inverse_lerp(ALIGNMENT_VERTICAL_START_MS, ALIGNMENT_VERTICAL_FULL_MS, speed), 0.0, 1.0)
+	var damage := ALIGNMENT_VERTICAL_MAX_DAMAGE * fraction * fraction
+	if damage > _belly_alignment_peak:
+		var alignment := simulation.alignment_collision_damage
+		alignment[wheel] = minf(1.0, alignment[wheel] + (damage - _belly_alignment_peak))
+		_belly_alignment_peak = damage
+		_belly_alignment_wheel = wheel
+
+
+func _reset_belly_peaks() -> void:
+	_belly_peak = 0.0
+	_belly_alignment_peak = 0.0
+	_belly_alignment_wheel = -1
+
+
+func _update_underbody_damage(dt: float, dv: float, speed: float, work: float, pos: Vector3, cfg: Dictionary) -> void:
+	var guarded := _landing_guard > 0.0
+	_landing_guard = maxf(0.0, _landing_guard - dt)
+	if dv <= 0.10 * 9.81 * dt:
+		_belly_quiet += dt
+		if _belly_quiet >= 0.08:
+			_reset_belly_peaks()
+		return
+	var zone := "front_underbody" if pos.z < -0.35 else "rear"
+	if absf(pos.x) > 0.65:
+		zone = "side"
+	var severity := pow(clampf((maxf(speed, dv) - 0.8) / 5.2, 0.0, 1.0), 1.4) * smoothstep(0.10, 0.60, dv)
+	var increment := maxf(severity - _belly_peak, 0.0)
+	_belly_peak = maxf(_belly_peak, severity)
+	if severity <= 0.0:
+		_belly_quiet += dt
+		if _belly_quiet >= 0.08:
+			_reset_belly_peaks()
+	else:
+		_belly_quiet = 0.0
+	# A landing owns the initial compression. Only sustained sliding wears the floor.
+	if guarded:
+		return
+	var amount := 0.16 * increment if severity > 0.0 else 0.00015 * work
+	if amount <= 0.0:
+		return
+	if zone == "rear" and pos.z <= 0.65:
+		var drive := simulation.powertrain_model
+		drive.transmission_damage = minf(1.0, drive.transmission_damage + amount * float(cfg.get("maximum_transmission_damage", 0.35)))
+	else:
+		_apply_chassis_damage(zone, amount, pos.x, cfg, false)
+
+
 func _directional_collision_scale(zone: String, collision_cfg: Dictionary) -> float:
 	if zone == "nose" or zone == "front_underbody":
 		return maxf(float(collision_cfg.get("frontal_damage_scale", 1.0)), 0.0)
@@ -1020,7 +1134,7 @@ func _collision_severity(speed: float, collision_cfg: Dictionary) -> float:
 
 ## Reparte un incremento de severidad de chasis entre radiador, motor,
 ## transmisión y (en laterales) alineación del costado golpeado.
-func _apply_chassis_damage(zone: String, severity: float, side_x: float, collision_cfg: Dictionary) -> void:
+func _apply_chassis_damage(zone: String, severity: float, side_x: float, collision_cfg: Dictionary, transfer_alignment: bool = true) -> void:
 	if severity <= 0.0 or collision_cfg.is_empty():
 		return
 	var weights: Dictionary = collision_cfg.get("zone_weights", {}).get(zone, {})
@@ -1030,7 +1144,7 @@ func _apply_chassis_damage(zone: String, severity: float, side_x: float, collisi
 	var powertrain := simulation.powertrain_model
 	var transmission := severity * float(collision_cfg.get("maximum_transmission_damage", 0.0)) * float(weights.get("transmission", 1.0))
 	powertrain.transmission_damage = clampf(powertrain.transmission_damage + transmission, 0.0, 1.0)
-	if zone == "side":
+	if transfer_alignment and zone == "side":
 		var transfer := float(collision_cfg.get("side_chassis_alignment_transfer", 0.0))
 		if transfer > 0.0:
 			for w in ([0, 2] if side_x < 0.0 else [1, 3]):
@@ -1132,6 +1246,9 @@ func _reset_to_transform(pose: Transform3D) -> void:
 	_is_airborne = false
 	_airborne_fall_speed = 0.0
 	_obstacle_tracks.clear()
+	_reset_belly_peaks()
+	_belly_quiet = 0.0
+	_landing_guard = 0.0
 	_zone_impact_peak.clear()
 	_wheel_impact_peak.fill(0.0)
 	_wheel_quiet_frames.fill(0)
@@ -1145,6 +1262,9 @@ func prepare_for_stage() -> void:
 	_is_airborne = false
 	_airborne_fall_speed = 0.0
 	_obstacle_tracks.clear()
+	_reset_belly_peaks()
+	_belly_quiet = 0.0
+	_landing_guard = 0.0
 	_zone_impact_peak.clear()
 	_wheel_impact_peak.fill(0.0)
 	_wheel_quiet_frames.fill(0)

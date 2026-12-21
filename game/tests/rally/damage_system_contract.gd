@@ -22,6 +22,7 @@ func run_tests() -> void:
 	test_thermal_damage_mechanics()
 	test_oil_model()
 	test_impact_zones()
+	test_underbody_damage()
 	test_wheel_damage()
 	test_transmission_damage()
 	test_visual_damage()
@@ -198,6 +199,61 @@ func _fresh_damage_vehicle(domains: Dictionary) -> RallyEscortVehicle:
 	vehicle.simulation.thermal_model.configure(domains)
 	vehicle.simulation.powertrain_model.configure(domains)
 	return vehicle
+
+
+func test_underbody_damage() -> void:
+	var profile := VehicleProfileLoader.load_profile("res://data/vehicles/ford-escort-rs2000/vehicle.json")
+	var cfg: Dictionary = profile.domains.damage.collision
+	var car := _fresh_damage_vehicle(profile.domains)
+	var thermal := car.simulation.thermal_model
+	var drive := car.simulation.powertrain_model
+	var front := Vector3.FORWARD
+	var dt := 1.0 / 120.0
+	car._update_underbody_damage(dt, 0.6, 0.8, 0.0, front, cfg)
+	check(thermal.engine_damage == 0.0, "Light touch")
+	car._update_underbody_damage(dt, 0.6, 3.0, 0.0, front, cfg)
+	var first := thermal.engine_damage
+	check(first > 0.0 and thermal.radiator_damage > 0.0, "Grounded front strike")
+	car._update_underbody_damage(dt, 0.6, 3.0, 0.0, front, cfg)
+	check(thermal.engine_damage == first, "Repeated manifold")
+	car._landing_guard = 0.15
+	car._update_underbody_damage(dt, 1.0, 6.0, 20.0, front, cfg)
+	check(thermal.engine_damage == first, "Landing guard")
+	for i in 24:
+		car._update_underbody_damage(dt, 0.0, 0.0, 0.0, front, cfg)
+	var before := drive.transmission_damage
+	for i in 120:
+		car._update_underbody_damage(dt, 3.0 * dt, 0.0, 60.0 * dt, Vector3.ZERO, cfg)
+	check(is_equal_approx(drive.transmission_damage - before, 60.0 * 0.00015 * 0.35), "Sliding wear")
+	car._update_underbody_damage(dt, 0.6, 3.0, 0.0, front, cfg)
+	check(is_equal_approx(thermal.engine_damage, 2.0 * first), "Rearmed strike")
+	var corner := Vector3(0.75, 0.0, -1.2)
+	car.simulation.wheel_positions_local.assign([front + Vector3.LEFT, corner, Vector3.BACK + Vector3.LEFT, Vector3.BACK + Vector3.RIGHT])
+	var suspension := car.simulation.suspension_model
+	for i in 4:
+		suspension.axle_parameters.append({"bump_m": 0.2})
+	var alignment := car.simulation.alignment_collision_damage
+	car._update_underbody_damage(dt, 0.03, 0.0, 10.0, corner, cfg)
+	car._update_underbody_damage(dt, 1.0, 9.0, 0.0, corner, cfg)
+	car._apply_vertical_alignment(9.0, 1.0, corner)
+	check(alignment.max() == 0.0, "Scraping, side floor transfer and remaining travel spare alignment")
+	suspension.compression.fill(0.2)
+	car._apply_vertical_alignment(4.5, 1.0, corner)
+	car._apply_vertical_alignment(9.0, 0.79, corner)
+	check(alignment.max() == 0.0, "Both vertical gates required")
+	car._landing_guard = 0.15
+	car._apply_vertical_alignment(6.75, 0.8, corner)
+	car._apply_vertical_alignment(6.75, 0.8, corner)
+	check(is_equal_approx(alignment[1], 0.0375), "Quadratic damage once during landing")
+	car._apply_vertical_alignment(12.0, 1.0, Vector3.BACK)
+	check(is_equal_approx(alignment[1], 0.15) and alignment[0] + alignment[2] + alignment[3] == 0.0, "Single corner and peak cap")
+	for i in 12:
+		car._update_underbody_damage(dt, 0.0, 0.0, 0.0, corner, cfg)
+	car._apply_vertical_alignment(9.0, 1.0, Vector3.BACK + Vector3.LEFT)
+	check(is_equal_approx(alignment[2], 0.15), "New strike rearms at nearest wheel")
+	car._apply_chassis_damage("side", 1.0, -1.0, cfg)
+	check(is_equal_approx(alignment[0], 0.15), "Direct side impacts retain alignment transfer")
+	car.free()
 
 
 func test_simcade_damage_targets() -> void:
