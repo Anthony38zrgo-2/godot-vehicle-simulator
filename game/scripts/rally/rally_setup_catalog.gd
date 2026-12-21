@@ -11,6 +11,8 @@ const ARB_FACTORS := [1.30, 1.15, 1.0, 0.85, 0.70]
 const DIFFERENTIAL_PREFIX := "powertrain.differential."
 const DIFFERENTIAL_PRESET_PATH := DIFFERENTIAL_PREFIX + "preset_id"
 const LSD_PRESET_PATH := "garage.lsd_preset"
+const PRELOAD_PATH := DIFFERENTIAL_PREFIX + "preload_nm"
+const DEFAULT_PRELOAD_NM := 15.0
 const POWER_RAMP_PATH := DIFFERENTIAL_PREFIX + "power_ramp_angle_deg"
 const COAST_RAMP_PATH := DIFFERENTIAL_PREFIX + "coast_ramp_angle_deg"
 # Saved setup IDs are the one-based positions in this list. Zero is manual.
@@ -40,6 +42,7 @@ const FIELDS: Array[Dictionary] = [
 	{"path": "garage.lsd", "min": 0, "max": 1, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": LSD_PRESET_PATH, "min": 0, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "powertrain.differential.clutches", "min": 2, "max": 8, "step": 2, "suffix": "", "scale": 1, "digits": 0},
+	{"path": PRELOAD_PATH, "min": 0, "max": 100, "step": 5, "suffix": " Nm", "scale": 1, "digits": 0},
 	{"path": POWER_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"path": COAST_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"page": 1, "label": "Fuerza de frenado", "path": "garage.brake_force_step", "min": 16, "max": 20, "step": 1, "group": "FRENOS"},
@@ -78,7 +81,6 @@ const LEGACY_PATHS := [
 	"powertrain.gear_ratios.2",
 	"powertrain.gear_ratios.3",
 	"powertrain.reverse_ratio",
-	"powertrain.differential.preload_nm",
 	"steering.max_steering_angle",
 	"steering.steering_speed",
 ]
@@ -107,6 +109,7 @@ static func defaults(domains: Dictionary) -> Dictionary:
 		result[path] = float(value) if value is int or value is float else float(field.get("default", 0.0))
 	result[LSD_PRESET_PATH] = 0.0
 	if open:
+		result[PRELOAD_PATH] = DEFAULT_PRELOAD_NM
 		select_lsd_preset(result, 1)
 	var pressures: Dictionary = domains.get("tires", {}).get("tires", {}).get("pressure", {}).get("cold_kpa_gauge", {})
 	result["garage.front_pressure"] = axle_pressure(pressures, "F")

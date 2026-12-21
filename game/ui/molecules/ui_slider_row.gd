@@ -147,7 +147,7 @@ func configure(
 		slider.max_value = max_v
 	if not is_equal_approx(slider.step, step_size):
 		slider.step = step_size
-	var clamped := clampf(current_v, min_v, max_v)
+	var clamped := _map_position(clampf(current_v, min_v, max_v))
 	if not is_equal_approx(slider.value, clamped):
 		slider.value = clamped
 	_suppress_signal = false
@@ -158,14 +158,19 @@ func configure(
 func set_value_silent(new_v: float) -> void:
 	_ensure_nodes()
 	_suppress_signal = true
-	slider.value = clampf(new_v, slider.min_value, slider.max_value)
+	slider.value = _map_position(clampf(new_v, slider.min_value, slider.max_value))
 	_suppress_signal = false
 	_update_readout()
 
 
+# Reflection is its own inverse. Only the thumb uses position coordinates.
+func _map_position(value: float) -> float:
+	return slider.min_value + slider.max_value - value if inverted_display else value
+
+
 func get_value() -> float:
 	_ensure_nodes()
-	return float(slider.value)
+	return _map_position(slider.value)
 
 
 func set_disabled(is_disabled: bool) -> void:
@@ -187,11 +192,11 @@ func _on_plus() -> void:
 func _on_slider_changed(v: float) -> void:
 	_update_readout()
 	if not _suppress_signal:
-		value_changed.emit(param_path, v)
+		value_changed.emit(param_path, _map_position(v))
 
 
 func _update_readout() -> void:
-	var v := float(slider.value)
+	var v := get_value()
 	if custom_formatter.is_valid():
 		value_label.text = str(custom_formatter.call(v))
 	else:

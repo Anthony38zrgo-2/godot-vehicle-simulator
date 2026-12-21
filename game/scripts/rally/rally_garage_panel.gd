@@ -38,6 +38,7 @@ const POWERTRAIN_PATHS: Array[String] = [
 	"garage.cooling",
 	"garage.lsd",
 	"powertrain.differential.clutches",
+	RallySetupCatalog.PRELOAD_PATH,
 	"powertrain.differential.power_ramp_angle_deg",
 	"powertrain.differential.coast_ramp_angle_deg",
 	RallySetupCatalog.LSD_PRESET_PATH,
@@ -47,7 +48,9 @@ const STRATEGY_PATHS: Array[String] = [
 	"garage.front_pressure",
 	"garage.rear_pressure",
 ]
-const INVERTED_DISCRETE_PATHS: Array[String] = [
+const INVERTED_FIELD_PATHS: Array[String] = [
+	RallySetupCatalog.POWER_RAMP_PATH,
+	RallySetupCatalog.COAST_RAMP_PATH,
 	"garage.suspension",
 	"garage.front_arb",
 	"garage.rear_arb",
@@ -1339,7 +1342,7 @@ func _active_nav_paths() -> Array[String]:
 func _adjust_selected(direction: float) -> void:
 	if selected_field_path.is_empty() and not _page_field_paths.is_empty():
 		selected_field_path = _page_field_paths[0]
-	var effective_dir := -direction if (selected_field_path in INVERTED_DISCRETE_PATHS) else direction
+	var effective_dir := -direction if (selected_field_path in INVERTED_FIELD_PATHS) else direction
 	_adjust_field(selected_field_path, effective_dir)
 
 

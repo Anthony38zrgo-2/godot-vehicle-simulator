@@ -329,6 +329,8 @@ static func field_description(path: String) -> String:
 			return "Radiador de agua. El porcentaje indica el área respecto a la de serie. Abrir más aumenta la refrigeración y la resistencia."
 		"garage.lsd":
 			return "Diferencial: ABIERTO gira libre; AUTOBLOCANTE reparte par para traccionar en salida."
+		RallySetupCatalog.PRELOAD_PATH:
+			return "Una precarga baja permite que las ruedas giren más libremente al entrar en curva, incluso sin gas."
 		"powertrain.differential.clutches":
 			return "Discos de fricción: más superficies aumentan la fuerza máxima de bloqueo del autoblocante."
 		"powertrain.differential.power_ramp_angle_deg":

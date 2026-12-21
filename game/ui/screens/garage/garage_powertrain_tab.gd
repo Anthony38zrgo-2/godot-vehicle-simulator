@@ -70,10 +70,12 @@ func _ensure_nodes() -> void:
 	_lsd_controls.hide()
 	d_body.add_child(_lsd_controls)
 	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0])
+	_add_slider(_lsd_controls, RallySetupCatalog.PRELOAD_PATH, "Precarga")
 	_add_slider(_lsd_controls, RallySetupCatalog.POWER_RAMP_PATH, "Aceleración")
 	_add_slider(_lsd_controls, RallySetupCatalog.COAST_RAMP_PATH, "Retención")
 	var ramp_hint := Label.new()
-	ramp_hint.text = "Menos grados = más bloqueo"
+	ramp_hint.text = "← 90° sin bloqueo de rampa     ·     30° más bloqueo →     ·     La precarga se mantiene."
+	ramp_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_Theme.apply_label(ramp_hint, "muted", 11, false, false)
 	_lsd_controls.add_child(ramp_hint)
 	_lsd_presets = OptionButton.new()
@@ -240,6 +242,7 @@ func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, 
 
 func _add_slider(parent: VBoxContainer, path: String, label_txt: String, expand_v: bool = false) -> void:
 	var row := _SliderRowScript.new()
+	row.inverted_display = path in [RallySetupCatalog.POWER_RAMP_PATH, RallySetupCatalog.COAST_RAMP_PATH]
 	row.set_meta("label", label_txt)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var target_path := path
