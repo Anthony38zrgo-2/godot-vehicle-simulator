@@ -846,6 +846,19 @@ func begin_rust_batch() -> bool:
 	return true
 
 
+func finish_wheel_dynamics(geometry: PackedVector3Array, params: PackedFloat64Array, rig: RefCounted, chassis: PackedFloat64Array) -> PackedFloat64Array:
+	_collecting_rust_batch = false
+	var out: PackedFloat64Array = _rust_solver.call(
+		"step_wheels_4", _rust_inputs, _batch_flags, _batch_active_mask, _batch_frame_mask, geometry, params, rig, chassis
+	)
+	if out.size() != 4 * (RUST_OUTPUT_STRIDE + 14 + 7) + 27:
+		return _empty_rust_output
+	for i in 4:
+		if _batch_active_mask & (1 << i):
+			_publish_rust_output(i, out, i * RUST_OUTPUT_STRIDE, i * RUST_INPUT_STRIDE)
+	return out
+
+
 func finish_rust_batch() -> void:
 	if not _collecting_rust_batch:
 		return

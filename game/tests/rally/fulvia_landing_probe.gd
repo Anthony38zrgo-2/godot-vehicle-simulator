@@ -158,7 +158,7 @@ func _prepare_scene(hz: int, substeps: int = 1) -> Dictionary:
 	# calibración y medida corren a frecuencia nativa (idéntico pre-impacto).
 	sim.configured_substeps_per_tick = 1
 	pending_substeps = maxi(1, substeps)
-	var payload: Dictionary = sim.filter_garage_values(RallySetupCatalog.defaults(sim.domains))
+	var payload: Dictionary = RallySetupCatalog.defaults(sim.domains)
 	payload["fuel.initial_kg"] = NOMINAL_FUEL_KG
 	var applied: Dictionary = sim.apply_setup_values(payload)
 	if not bool(applied.get("ok", false)):

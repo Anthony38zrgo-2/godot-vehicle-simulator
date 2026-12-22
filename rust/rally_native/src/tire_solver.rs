@@ -1,3 +1,5 @@
+#[path = "wheel_dynamics.rs"]
+mod wheel_dynamics;
 use godot::builtin::{PackedFloat64Array, Vector3};
 use godot::classes::RefCounted;
 use godot::prelude::*;
@@ -417,6 +419,14 @@ impl RustTireSolver {
             self.evaluate_row(wheel as usize, inp24.as_slice(), flags, out.as_mut_slice());
         }
         out
+    }
+
+    #[func]
+    fn step_wheels_4(&mut self, inputs: PackedFloat64Array, flags: PackedInt32Array,
+        active: i32, loaded: i32, geometry: PackedVector3Array, params: PackedFloat64Array,
+        rig: Gd<crate::suspension_rig::RustSuspensionRig>, chassis: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        self.dynamics(inputs, flags, active, loaded, geometry, params, rig, chassis)
     }
 
     #[func]

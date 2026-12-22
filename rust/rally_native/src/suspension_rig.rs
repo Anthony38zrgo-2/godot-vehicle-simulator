@@ -1621,7 +1621,7 @@ impl RustSuspensionRig {
     /// Fused apply_tangential + solve_hard_stops + end_substep (1 FFI crossing per substep).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step_substep_tangential_and_end(
+    pub(crate) fn step_substep_tangential_and_end(
         &mut self,
         h: f64,
         f_patch_j: Vector3,

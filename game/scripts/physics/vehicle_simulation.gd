@@ -52,6 +52,13 @@ class TireStepKinematics:
 
 
 var use_rust_tire_batch := false
+var native_wheels := not OS.get_cmdline_user_args().has("--wheel-dynamics=legacy")
+var log_contact_frequency := OS.get_cmdline_user_args().has("--log-contact-frequency")
+var native_wheel_steps := 0
+var _wheel_geometry := PackedVector3Array()
+var _wheel_params := PackedFloat64Array()
+var _wheel_chassis := PackedFloat64Array()
+var _wheel_config_version := -1
 var _tire_step_kinematics: Array[TireStepKinematics] = [
 	TireStepKinematics.new(), TireStepKinematics.new(),
 	TireStepKinematics.new(), TireStepKinematics.new(),
@@ -245,6 +252,7 @@ var active_profile_id: String = ""
 
 
 func configure(asset_document: Dictionary, manifest_path: String = PROFILE_PATH) -> Dictionary:
+	_wheel_config_version = -1
 	asset_manifest = asset_document
 	var loaded := VehicleProfileLoader.load_profile(manifest_path)
 	if not bool(loaded.get("ok", false)):
@@ -1632,6 +1640,78 @@ func _query_tandem_contact(
 	return {"position": position, "normal": normal, "collider": dominant.collider, "distance": -float(envelope.height)}
 
 
+# Per corner: roll centre, axes, anti-dive/squat, compliance, travel and cardan impulse.
+func _prepare_wheel_chassis(h: float) -> void:
+	var sm := suspension_model
+	if not sm._flat_ready:
+		sm.sync_flat_parameters()
+	if _wheel_config_version != sm._param_version:
+		_wheel_chassis.resize(81)
+		for i in 4:
+			var k := 20 * i
+			_wheel_chassis[k] = sm._rc_height[i]
+			_wheel_chassis[k + 1] = sm._rc_gain[i]
+			_wheel_chassis[k + 2] = sm._rest_offset[i]
+			_wheel_chassis[k + 3] = maxf(absf(wheel_positions_local[i].x), 0.25)
+			_wheel_chassis[k + 4] = sm._has_axis_roll[i]
+			_wheel_chassis[k + 5] = sm._has_axis_pitch[i]
+			_wheel_chassis[k + 6] = sm._solid_axle[i]
+			_wheel_chassis[k + 7] = sm._anti_dive_tan[i] if i < 2 else sm._anti_squat_tan[i]
+			_wheel_chassis[k + 8] = sm._anti_lift_tan[i]
+			_wheel_chassis[k + 9] = sm._comp_steer_lat[i]
+			_wheel_chassis[k + 10] = sm._comp_toe_lon[i]
+			_wheel_chassis[k + 11] = sm._comp_camber_lat[i]
+			_wheel_chassis[k + 12] = sm._comp_camber_lon[i]
+			_wheel_chassis[k + 13] = 1.0 - exp(-h / sm._comp_tau[i])
+		_wheel_config_version = sm._param_version
+	_wheel_chassis[80] = h
+	for i in 4:
+		var k := 20 * i
+		_wheel_chassis[k + 16] = unsprung_rig.q[i]
+		_wheel_chassis[k + 17] = sm.compliance_toe_rad[i]
+		_wheel_chassis[k + 18] = sm.compliance_camber_rad[i]
+		_wheel_chassis[k + 19] = 0.0
+	if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
+		var left := 2 if powertrain_model.front_torque_split < 0.5 else 0
+		var track := absf(wheel_positions_local[left + 1].x - wheel_positions_local[left].x)
+		if track > 0.2:
+			var impulse := (powertrain_model.driveshaft_roll_torque_nm / track) * h
+			_wheel_chassis[20 * left + 19] = impulse
+			_wheel_chassis[20 * (left + 1) + 19] = -impulse
+
+
+func _publish_wheel_geometry(data: PackedFloat64Array) -> void:
+	var sm := suspension_model
+	for i in 4:
+		var k := 228 + i * 7
+		sm.ic_lat_jack_n[i] = data[k]
+		sm.ic_lon_jack_n[i] = data[k + 1]
+		sm.ic_hub_forces_n[i] = data[k] + data[k + 1]
+		sm.ic_geo_transfer_n[i] = -sm.ic_hub_forces_n[i]
+		sm.ic_rc_heights_m[i] = data[k + 2]
+		sm.compliance_toe_target_rad[i] = data[k + 3]
+		sm.compliance_camber_target_rad[i] = data[k + 4]
+		sm.compliance_toe_rad[i] = data[k + 5]
+		sm.compliance_camber_rad[i] = data[k + 6]
+	unsprung_rig._unpack_rust_end(data.slice(256))
+
+
+# Reject unsupported forces before advancing any Brush state.
+func _can_step_native(contacts: Array[Dictionary], mud: Array[float]) -> bool:
+	for i in 4:
+		if not contacts[i].get("hit", false):
+			continue
+		var local: Dictionary = last_local_conditions[i]
+		if (
+			contacts[i].get("collider") is RigidBody3D or mud[i] > 0.0
+			or float(local.get("puddle_depth_mm", 0.0)) > 0.001
+			or float(local.get("snow_patch_depth_mm", 0.0)) > 0.001
+			or float(thermal_model.tire_states[i].get("rim_deformation", 0.0)) > 0.0001
+		):
+			return false
+	return true
+
+
 func _tire_step_load(index: int, low_confidence: bool) -> float:
 	var load_n := maxf(float(unsprung_rig.s_Fz[index]), 0.0)
 	if low_confidence:
@@ -1692,7 +1772,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	if contact_frequency_samples < 120:
 		contact_frequency_samples += 1
 		contact_frequency_elapsed_s += dt
-		if contact_frequency_samples == 120:
+		if contact_frequency_samples == 120 and log_contact_frequency:
 			print(
 				"RALLY_CONTACT_FREQUENCY ",
 				JSON.stringify(
@@ -1873,18 +1953,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	else:
 		target_count = maxi(1, ceili((dt - 1.0e-5) / maximum_substep_seconds))
 
-	var impact_substeps := false
-	# Resolve fast landings and the hub response to a Jolt underside impact
-	# with shorter steps. Use closing speed at each axle, including pitch.
-	for i in 4:
-		if not contacts[i].get("hit", false):
-			continue
-		var arm := state.transform.basis * (wheel_positions_local[i] - body.center_of_mass)
-		var approach := -(state.linear_velocity + state.angular_velocity.cross(arm)).dot(wheel_contact_normals[i])
-		if approach > 4.0 or (state.get_contact_count() > 0 and absf(unsprung_rig.u[i]) > 4.0):
-			impact_substeps = true
-			target_count = maxi(target_count, ceili(dt * 480.0 - 0.0001))
-			break
+	# Keep the configured rate through landings (one step per tick at 120 Hz).
 	var count := target_count
 	var h := dt / float(count)
 	# Rig 1DOF: reconcilia u, ancla contactos y prepara coeficientes del tick.
@@ -2037,9 +2106,6 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	var pt_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_powertrain_hz), 1.0))) if float(configured_powertrain_hz) < effective_substep_hz else 1
 	var h_pt := (h / float(pt_substeps)) if pt_substeps > 1 else (h * float(pt_stride))
 	var tire_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_tangential_tire_hz), 1.0)))
-	# A rim impulse is transient. Never reuse its shear force on later substeps.
-	if impact_substeps:
-		tire_stride = 1
 	var dt_tire := h * float(tire_stride)
 	for _substep_index in count:
 		var run_tangential_step := (_substep_index % tire_stride) == 0
@@ -2093,7 +2159,24 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var F_patch := Vector3.ZERO
 		var T_patch := Vector3.ZERO
 		var steering_input := float(inputs.get("steering", 0.0))
-		var batch_tires := use_rust_tire_batch and tire_model.begin_rust_batch()
+		var native := (
+			native_wheels and unsprung_rig._rust_rig != null
+			and instant_center_kinematics_enabled and elastokinematics_enabled
+			and absf(h - 1.0 / 120.0) < 1e-8 and count == 1 and tire_stride == 1
+			and _can_step_native(contacts, thermal_mud_factor)
+		)
+		var dynamics := PackedFloat64Array()
+		var batch_tires := (native or use_rust_tire_batch) and tire_model.begin_rust_batch()
+		native = native and batch_tires and tire_model._rust_solver.has_method(&"step_wheels_4")
+		if native:
+			_prepare_wheel_chassis(h)
+			_wheel_geometry.resize(21)
+			_wheel_params.resize(20)
+			_wheel_geometry[0] = pred_V
+			_wheel_geometry[1] = unsprung_rig.omega_pred
+			_wheel_geometry[2] = pred_up
+			_wheel_geometry[3] = pred_right_chassis
+			_wheel_geometry[4] = pred_fwd_chassis
 		if batch_tires:
 			# Gather solver inputs before any wheel changes its carcass reaction.
 			var batch_started := Time.get_ticks_usec() if profile_start else 0
@@ -2122,7 +2205,21 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					continue
 				var point := unsprung_rig.contact_patch_position(i, contact["position"])
 				var normal: Vector3 = contact["normal"]
-				var kin := _prepare_tire_kinematics(i, contact, point, point - pred_C, normal, pred_R, pred_up, steering_input)
+				var kin := _tire_step_kinematics[i]
+				if native:
+					_wheel_geometry[5 + i * 3] = point - pred_C
+					_wheel_geometry[6 + i * 3] = normal
+					_wheel_geometry[7 + i * 3] = unsprung_rig.tick_e_wheel[i]
+					var eject_cfg: Dictionary = thermal_model._axle_tire_config(i).get("ejection", {}).get(contact.surface, {})
+					_wheel_geometry[17 + i] = (-pred_R.z).rotated(pred_up, _wheel_steer_angle(i, steering_input) + _effective_toe(i))
+					_wheel_params[i * 5 + 1] = thermal_model.tire_states[i].get("pressure_loss_fraction", 0.0)
+					_wheel_params[i * 5 + 2] = eject_cfg.get("max_loss", 0.0)
+					_wheel_params[i * 5 + 3] = eject_cfg.get("half_speed_ms", 1.0)
+					_wheel_params[i * 5 + 4] = tire_model.base_contact_patch_m[i]
+					kin.camber = suspension_model.dynamic_camber(i)
+					kin.wheel_camber = suspension_model.dynamic_wheel_camber(i)
+				else:
+					kin = _prepare_tire_kinematics(i, contact, point, point - pred_C, normal, pred_R, pred_up, steering_input)
 				var spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
 				tire_model.evaluate_fast_with_frame(
 					i, kin.forward, kin.right, true, normal_load, str(contact["surface"]),
@@ -2131,7 +2228,15 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					background_water[i], thermal_snow[i], thermal_ground[i], str(contact.get("winter_layer_id", "")),
 					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i], unsprung_rig.s_defl[i],
 				)
-			tire_model.finish_rust_batch()
+			if native:
+				dynamics = tire_model.finish_wheel_dynamics(_wheel_geometry, _wheel_params, unsprung_rig._rust_rig, _wheel_chassis)
+				native = not dynamics.is_empty()
+				batch_tires = native
+				if native:
+					native_wheel_steps += 1
+					_publish_wheel_geometry(dynamics)
+			else:
+				tire_model.finish_rust_batch()
 			if profile_start:
 				profile_batch_us += Time.get_ticks_usec() - batch_started
 				if tire_model._batch_active_mask != 0:
@@ -2187,6 +2292,28 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				thermal_fy[i] = 0.0
 				continue
 			var normal: Vector3 = contact["normal"]
+			if native:
+				var k := 172 + i * 14
+				J_tang_hub[i] = dynamics[k]
+				substep_lat_n[i] = dynamics[k + 1]
+				substep_lon_n[i] = dynamics[k + 2]
+				substep_cg_h[i] = dynamics[k + 3]
+				tire_reactions[i] = dynamics[k + 4]
+				spin_damping[i] = dynamics[k + 5]
+				thermal_speeds[i] = dynamics[k + 6]
+				thermal_slip_speeds[i] = dynamics[k + 7]
+				thermal_vx[i] = dynamics[k + 8]
+				thermal_fy[i] = dynamics[k + 9]
+				_wheel_contact_time[i] += dynamics[k + 12]
+				if i < 2:
+					front_road_torque_nm += dynamics[k + 13]
+				wheel_slips[i] = Vector2(dynamics[i * 43 + 8], dynamics[i * 43 + 9])
+				thermal_surfaces[i] = contact.surface
+				thermal_cambers[i] = _tire_step_kinematics[i].wheel_camber
+				last_local_conditions[i]["puddle_support"] = 1.0
+				last_local_conditions[i]["puddle_drag_n"] = 0.0
+				last_local_conditions[i]["mud_drag_n"] = 0.0
+				continue
 			var eval_wheel_full := run_tangential_step or (not _substep_cached_valid[i]) or _substep_cached_fz_n[i] <= 1.0
 			var point := _tire_step_kinematics[i].point if batch_tires and eval_wheel_full else unsprung_rig.contact_patch_position(i, contact["position"])
 			var r_patch := point - pred_C
@@ -2449,7 +2576,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			thermal_fy[i] = fy
 		_last_front_road_torque_nm = front_road_torque_nm
 		if instant_center_kinematics_enabled:
-			if run_tangential_step:
+			if run_tangential_step and not native:
 				suspension_model.evaluate_instant_center_jacking(
 					substep_lat_n,
 					substep_lon_n,
@@ -2467,31 +2594,32 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				acc_kin_jacking_imp[i] += q_kin * h
 				acc_geo_transfer_imp[i] += ic_geo[i] * ic_scale * h
 				acc_rc_heights[i] += ic_rc[i] * h
-		if elastokinematics_enabled:
-			if run_tangential_step:
-				suspension_model.step_elastokinematics(dt_tire, substep_lat_n, substep_lon_n)
-		else:
-			suspension_model.clear_compliance_state()
-		if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
-			# Cierre de 3.ª ley de Newton para el par de cardán: par interno
-			# entre chasis y eje motriz vía impulsos generalizados en J_tang_hub
-			# (par externo neto sobre el vehículo = 0).
-			var ds_left := 2 if powertrain_model.front_torque_split < 0.5 else 0
-			var ds_right := ds_left + 1
-			var ds_track := absf(wheel_positions_local[ds_right].x - wheel_positions_local[ds_left].x)
-			if ds_track > 0.2:
-				var ds_couple_imp := (powertrain_model.driveshaft_roll_torque_nm / ds_track) * h
-				J_tang_hub[ds_left] += ds_couple_imp
-				J_tang_hub[ds_right] -= ds_couple_imp
-		unsprung_rig.step_substep_tangential_and_end(
-			h,
-			F_patch * h,
-			T_patch * h,
-			J_tang_hub[0],
-			J_tang_hub[1],
-			J_tang_hub[2],
-			J_tang_hub[3],
-		)
+		if not native:
+			if elastokinematics_enabled:
+				if run_tangential_step:
+					suspension_model.step_elastokinematics(dt_tire, substep_lat_n, substep_lon_n)
+			else:
+				suspension_model.clear_compliance_state()
+			if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
+				# Cierre de 3.ª ley de Newton para el par de cardán: par interno
+				# entre chasis y eje motriz vía impulsos generalizados en J_tang_hub
+				# (par externo neto sobre el vehículo = 0).
+				var ds_left := 2 if powertrain_model.front_torque_split < 0.5 else 0
+				var ds_right := ds_left + 1
+				var ds_track := absf(wheel_positions_local[ds_right].x - wheel_positions_local[ds_left].x)
+				if ds_track > 0.2:
+					var ds_couple_imp := (powertrain_model.driveshaft_roll_torque_nm / ds_track) * h
+					J_tang_hub[ds_left] += ds_couple_imp
+					J_tang_hub[ds_right] -= ds_couple_imp
+			unsprung_rig.step_substep_tangential_and_end(
+				h,
+				F_patch * h,
+				T_patch * h,
+				J_tang_hub[0],
+				J_tang_hub[1],
+				J_tang_hub[2],
+				J_tang_hub[3],
+			)
 		var brake_work: Array = [0.0, 0.0, 0.0, 0.0]
 		if pt_substeps > 1 or pt_stride <= 1:
 			var curr_chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
@@ -2569,7 +2697,11 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		for i in 4:
 			wheel_rotation_angles[i] = fposmod(wheel_rotation_angles[i] + wheel_spins[i] * h, TAU)
 			var radial_power := unsprung_rig.s_diss[i] if float(unsprung_rig.s_Fz[i]) > 0.0 else 0.0
-			_wheel_thermal_work[i] += Vector4(tire_powers[i] * h, float(brake_work[i]), radial_power * h, ejection_powers[i] * h)
+			if native:
+				var k := 172 + i * 14
+				_wheel_thermal_work[i] += Vector4(dynamics[k + 10], float(brake_work[i]), radial_power * h, dynamics[k + 11])
+			else:
+				_wheel_thermal_work[i] += Vector4(tire_powers[i] * h, float(brake_work[i]), radial_power * h, ejection_powers[i] * h)
 		_tire_thermal_elapsed += h
 		if _tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD:
 			for i in 4:
