@@ -13,6 +13,7 @@ const HUD_BOLD: Font = preload("res://fonts/montserrat/Montserrat-Bold.ttf")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MainMenuView := preload("res://ui/screens/main_menu/main_menu_view.gd")
 const _StageResultsViewScene := preload("res://ui/screens/competition/stage_results_view.tscn")
 const _FinalPodiumViewScene := preload("res://ui/screens/competition/final_podium_view.tscn")
@@ -27,6 +28,7 @@ var show_live_corner_block: bool = false
 var results: PanelContainer
 var title: Label
 var header_subtitle: Label
+var _status_badge_panel: PanelContainer
 var badge_label: Label
 var badge_value: Label
 
@@ -38,6 +40,7 @@ var table_panel: PanelContainer
 var table_title: Label
 var table_legend: Label
 var table: Tree
+var _notice_panel: PanelContainer
 var notice: Label
 
 var retry_button: Button
@@ -136,22 +139,24 @@ func _build_ui() -> void:
 	header_subtitle.add_theme_font_override("font", _Tokens.get_font("medium"))
 	header_subtitle.add_theme_font_size_override("font_size", 10)
 	header_subtitle.add_theme_color_override("font_color", c_muted)
+	header_subtitle.hide()
 	title_vbox.add_child(header_subtitle)
 
 	var header_spacer := Control.new()
 	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_hbox.add_child(header_spacer)
 
-	var status_badge := PanelContainer.new()
-	status_badge.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_border, 1, r, 14, 4))
-	header_hbox.add_child(status_badge)
+	_status_badge_panel = PanelContainer.new()
+	_status_badge_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_border, 1, r, 14, 4))
+	_status_badge_panel.hide()
+	header_hbox.add_child(_status_badge_panel)
 
 	var status_vbox := VBoxContainer.new()
 	status_vbox.add_theme_constant_override("separation", 1)
-	status_badge.add_child(status_vbox)
+	_status_badge_panel.add_child(status_vbox)
 
 	badge_label = Label.new()
-	badge_label.text = "ESTADO DE PRUEBA"
+	badge_label.text = _I18n.t("results.badge_top")
 	badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge_label.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	badge_label.add_theme_font_size_override("font_size", 11)
@@ -159,7 +164,7 @@ func _build_ui() -> void:
 	status_vbox.add_child(badge_label)
 
 	badge_value = Label.new()
-	badge_value.text = "OFICIAL"
+	badge_value.text = _I18n.t("results.badge_official")
 	badge_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge_value.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
 	badge_value.add_theme_font_size_override("font_size", 13)
@@ -189,7 +194,7 @@ func _build_ui() -> void:
 	hero_margin.add_child(hero_vbox)
 
 	hero_header_label = Label.new()
-	hero_header_label.text = "RESUMEN DEL PILOTO"
+	hero_header_label.text = _I18n.t("results.driver_summary")
 	hero_header_label.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	hero_header_label.add_theme_font_size_override("font_size", 15)
 	hero_header_label.add_theme_color_override("font_color", c_accent)
@@ -232,7 +237,7 @@ func _build_ui() -> void:
 	table_vbox.add_child(table_header_hbox)
 
 	table_title = Label.new()
-	table_title.text = "CLASIFICACIÓN OFICIAL"
+	table_title.text = _I18n.t("results.official_standings")
 	table_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	table_title.add_theme_font_size_override("font_size", 15)
 	table_title.add_theme_color_override("font_color", c_text)
@@ -243,10 +248,11 @@ func _build_ui() -> void:
 	table_header_hbox.add_child(table_spacer)
 
 	table_legend = Label.new()
-	table_legend.text = "FILA DESTACADA: TU VEHÍCULO"
+	table_legend.text = _I18n.t("results.table_legend")
 	table_legend.add_theme_font_override("font", _Tokens.get_font("medium"))
 	table_legend.add_theme_font_size_override("font_size", 10)
 	table_legend.add_theme_color_override("font_color", c_accent)
+	table_legend.hide()
 	table_header_hbox.add_child(table_legend)
 
 	table = Tree.new()
@@ -262,7 +268,14 @@ func _build_ui() -> void:
 	table.add_theme_constant_override("v_separation", 4)
 	table.add_theme_constant_override("h_separation", 8)
 	table.add_theme_constant_override("item_margin", 6)
-	var headers := ["Posición", "Piloto", "Coche - equipo", "Tiempo del stage", "Tiempo acumulado", "Estado"]
+	var headers := [
+		_I18n.t("results.col_pos"),
+		_I18n.t("results.col_driver"),
+		_I18n.t("results.col_car_team"),
+		_I18n.t("results.col_stage_time"),
+		_I18n.t("results.col_total_time"),
+		_I18n.t("results.col_status"),
+	]
 	for i in headers.size():
 		table.set_column_title(i, headers[i])
 		table.set_column_expand(i, true)
@@ -271,16 +284,17 @@ func _build_ui() -> void:
 		table.set_column_expand_ratio(i, [1, 3, 5, 2, 2, 5][i])
 	table_vbox.add_child(table)
 
-	var notice_panel := PanelContainer.new()
-	notice_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_border, 1, r, 12, 6))
-	table_vbox.add_child(notice_panel)
+	_notice_panel = PanelContainer.new()
+	_notice_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_well, c_border, 1, r, 12, 6))
+	_notice_panel.hide()
+	table_vbox.add_child(_notice_panel)
 
 	notice = Label.new()
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.add_theme_font_override("font", _Tokens.get_font("regular"))
 	notice.add_theme_font_size_override("font_size", 10)
 	notice.add_theme_color_override("font_color", c_text)
-	notice_panel.add_child(notice)
+	_notice_panel.add_child(notice)
 
 	# 3. Pie de página
 	var footer_panel := PanelContainer.new()
@@ -292,14 +306,14 @@ func _build_ui() -> void:
 	footer_panel.add_child(footer_hbox)
 
 	back_to_summary_button = Button.new()
-	back_to_summary_button.text = "◀ VOLVER AL RESUMEN"
+	back_to_summary_button.text = _I18n.t("results.back_to_summary")
 	_Theme.apply_tone_button(back_to_summary_button, "chrome", 15, 18, 8)
 	back_to_summary_button.hide()
 	back_to_summary_button.pressed.connect(_on_back_to_summary_pressed)
 	footer_hbox.add_child(back_to_summary_button)
 
 	retry_button = Button.new()
-	retry_button.text = "REINTENTAR ESPECIAL (PRÁCTICA)"
+	retry_button.text = _I18n.t("results.retry_stage")
 	_Theme.apply_tone_button(retry_button, "chrome", 15, 18, 8)
 	retry_button.pressed.connect(func(): retry_requested.emit())
 	footer_hbox.add_child(retry_button)
@@ -309,10 +323,11 @@ func _build_ui() -> void:
 	footer_hbox.add_child(footer_spacer1)
 
 	shortcuts_label = Label.new()
-	shortcuts_label.text = "[ ENTER / A ] CONTINUAR  ·  [ R / X ] REINTENTAR  ·  [ ESC / B ] SALIR"
+	shortcuts_label.text = _I18n.t("results.shortcuts_bar")
 	shortcuts_label.add_theme_font_override("font", _Tokens.get_font("regular"))
 	shortcuts_label.add_theme_font_size_override("font_size", 10)
 	shortcuts_label.add_theme_color_override("font_color", Color(c_muted, 0.8))
+	shortcuts_label.hide()
 	footer_hbox.add_child(shortcuts_label)
 
 	var footer_spacer2 := Control.new()
@@ -320,20 +335,20 @@ func _build_ui() -> void:
 	footer_hbox.add_child(footer_spacer2)
 
 	restart_button = Button.new()
-	restart_button.text = "NUEVO RALLY"
+	restart_button.text = _I18n.t("results.new_rally")
 	_style_muted_button(restart_button)
 	restart_button.pressed.connect(func(): new_rally_requested.emit())
 	footer_hbox.add_child(restart_button)
 
 	workshop_button = Button.new()
-	workshop_button.text = "RUEDAS Y REPARACIONES"
+	workshop_button.text = _I18n.t("results.wheels_repairs")
 	_Theme.apply_tone_button(workshop_button, "gold", 16, 24, 8)
 	workshop_button.hide()
 	workshop_button.pressed.connect(func(): workshop_requested.emit())
 	footer_hbox.add_child(workshop_button)
 
 	next_button = Button.new()
-	next_button.text = "CONTINUAR A LA SIGUIENTE ESPECIAL ▶"
+	next_button.text = _I18n.t("results.continue_next")
 	_Theme.apply_tone_button(next_button, "gold", 16, 24, 8)
 	next_button.pressed.connect(func(): next_requested.emit())
 	footer_hbox.add_child(next_button)
@@ -400,7 +415,7 @@ func _build_ss_summary_overlay() -> void:
 	# Título superior minimalista
 	ss_title_label = Label.new()
 	ss_title_label.name = "SSTitleLabel"
-	ss_title_label.text = "ESPECIAL COMPLETADA"
+	ss_title_label.text = _I18n.t("results.stage_completed_generic")
 	ss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ss_title_label.add_theme_font_override("font", _Tokens.get_font("logo_inline"))
 	ss_title_label.add_theme_font_size_override("font_size", 42)
@@ -441,17 +456,17 @@ func _build_ss_summary_overlay() -> void:
 	stats_hbox.add_theme_constant_override("separation", 32)
 	stats_margin.add_child(stats_hbox)
 
-	var pos_col := _make_ss_stat_column("GENERAL")
+	var pos_col := _make_ss_stat_column(_I18n.t("results.pos_general"))
 	ss_pos_value = pos_col.get_node("Value") as Label
 	stats_hbox.add_child(pos_col)
 	stats_hbox.add_child(_make_ss_sep(34))
 
-	var time_col := _make_ss_stat_column("TIEMPO DEL TRAMO")
+	var time_col := _make_ss_stat_column(_I18n.t("results.stage_time"))
 	ss_time_value = time_col.get_node("Value") as Label
 	stats_hbox.add_child(time_col)
 	stats_hbox.add_child(_make_ss_sep(34))
 
-	var gap_col := _make_ss_stat_column("DIFERENCIA CON 1º")
+	var gap_col := _make_ss_stat_column(_I18n.t("results.gap_leader"))
 	ss_gap_caption = gap_col.get_node("Caption") as Label
 	ss_gap_value = gap_col.get_node("Value") as Label
 	stats_hbox.add_child(gap_col)
@@ -491,15 +506,15 @@ func _build_ss_summary_overlay() -> void:
 	buttons_box.add_theme_constant_override("separation", 8)
 	bar_margin.add_child(buttons_box)
 
-	ss_btn_car = _make_ss_action_btn("Revisar coche", func() -> void: workshop_requested.emit())
+	ss_btn_car = _make_ss_action_btn(_I18n.t("results.review_car"), func() -> void: workshop_requested.emit())
 	buttons_box.add_child(ss_btn_car)
 	buttons_box.add_child(_make_ss_sep(28))
 
-	ss_btn_times = _make_ss_action_btn("Revisar tiempos", _on_view_times_pressed)
+	ss_btn_times = _make_ss_action_btn(_I18n.t("results.review_times"), _on_view_times_pressed)
 	buttons_box.add_child(ss_btn_times)
 	buttons_box.add_child(_make_ss_sep(28))
 
-	ss_btn_continue = _make_ss_action_btn("Continuar", func() -> void: next_requested.emit())
+	ss_btn_continue = _make_ss_action_btn(_I18n.t("results.continue"), func() -> void: next_requested.emit())
 	buttons_box.add_child(ss_btn_continue)
 
 	bar_margin.resized.connect(func() -> void: bar_wrapper.custom_minimum_size = bar_margin.size)
@@ -625,7 +640,7 @@ func _populate_ss_summary(state: Dictionary, workshop_available: bool, allow_nex
 	if ss_summary_root == null:
 		return
 	var num := _stage_number(state)
-	ss_title_label.text = "SS %d COMPLETADA" % num
+	ss_title_label.text = _I18n.t("results.ss_completed", {"num": num})
 
 	var rows: Array = state.get("rows", [])
 	var player_row: Dictionary = {}
@@ -652,10 +667,10 @@ func _populate_ss_summary(state: Dictionary, workshop_available: bool, allow_nex
 
 	# 1. Posición en la general
 	if retired:
-		ss_pos_value.text = "ABANDONO"
+		ss_pos_value.text = _I18n.t("results.dnf")
 		ss_pos_value.add_theme_color_override("font_color", c_danger)
 	elif player_pos > 0:
-		ss_pos_value.text = "%dº" % player_pos
+		ss_pos_value.text = ("%dº" % player_pos) if _I18n.get_locale() == "es" else ("P%d" % player_pos)
 		ss_pos_value.add_theme_color_override("font_color", c_gold if player_pos == 1 else c_white)
 	else:
 		ss_pos_value.text = "—"
@@ -671,21 +686,21 @@ func _populate_ss_summary(state: Dictionary, workshop_available: bool, allow_nex
 
 	# 3. Diferencia con la punta (1º) o ventaja con el 2º si el jugador es 1º
 	if retired or player_total_ms == null:
-		ss_gap_caption.text = "DIFERENCIA CON 1º"
+		ss_gap_caption.text = _I18n.t("results.gap_leader")
 		ss_gap_value.text = "—"
 		ss_gap_value.add_theme_color_override("font_color", c_danger)
 	elif player_pos == 1:
-		ss_gap_caption.text = "VENTAJA CON 2º"
+		ss_gap_caption.text = _I18n.t("results.lead_over_2nd")
 		var second_total = second_row.get("total_ms") if not second_row.is_empty() else null
 		if second_total != null:
 			var lead_ms: int = int(second_total) - int(player_total_ms)
 			ss_gap_value.text = _format_gap(lead_ms, "-")
 			ss_gap_value.add_theme_color_override("font_color", c_success)
 		else:
-			ss_gap_value.text = "LÍDER"
+			ss_gap_value.text = _I18n.t("results.leader")
 			ss_gap_value.add_theme_color_override("font_color", c_gold)
 	else:
-		ss_gap_caption.text = "DIFERENCIA CON 1º"
+		ss_gap_caption.text = _I18n.t("results.gap_leader")
 		var first_total = first_row.get("total_ms") if not first_row.is_empty() else null
 		if first_total != null:
 			var behind_ms: int = int(player_total_ms) - int(first_total)
@@ -815,61 +830,45 @@ func _present_results(state: Dictionary) -> void:
 	if not _viewing_times:
 		call_deferred("_focus_ss_default_button")
 
-	title.text = _event_title(state)
+	title.text = _I18n.t("results.overall_standings_title")
 	var num := _stage_number(state)
-	var total := int(state.get("event_total", 10))
-	var sid := _stage_id(state).to_upper()
-	if is_single_stage:
-		header_subtitle.text = "TRAMO ÚNICO · %s · CRONOMETRAJE INDEPENDIENTE" % sid
-	elif mode_name == "championship":
-		header_subtitle.text = "CAMPEONATO · ESPECIAL %d DE %d · %s · CRONOMETRAJE OFICIAL" % [num, total, sid]
-	else:
-		header_subtitle.text = "ESPECIAL %d DE %d · %s · CRONOMETRAJE OFICIAL" % [num, total, sid]
-
-	var retired := bool(state.get("event_player_retired", state.get("player_retired", false)))
-	var rejoin_s := int(state.get("rejoin_penalty_s", 300))
-	if retired:
-		badge_label.text = "SITUACIÓN DEL PILOTO"
-		badge_value.text = "REENGANCHE (+%ds)" % rejoin_s
-		badge_value.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
-	elif is_single_stage:
-		badge_label.text = "MODO DE PRUEBA"
-		badge_value.text = "SINGLE STAGE"
-		badge_value.add_theme_color_override("font_color", _Tokens.get_color("status_info"))
-	elif mode_name == "championship":
-		badge_label.text = "ESTADO DE PRUEBA"
-		badge_value.text = "CAMPEONATO · COMPLETADO"
-		badge_value.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
-	else:
-		badge_label.text = "ESTADO DE PRUEBA"
-		badge_value.text = "OFICIAL · COMPLETADO"
-		badge_value.add_theme_color_override("font_color", _Tokens.get_color("status_info"))
+	header_subtitle.visible = false
+	if _status_badge_panel != null:
+		_status_badge_panel.visible = false
+	if hero_panel != null:
+		hero_panel.visible = false
+	if table_legend != null:
+		table_legend.visible = false
+	if _notice_panel != null:
+		_notice_panel.visible = false
+	if shortcuts_label != null:
+		shortcuts_label.visible = false
+	restart_button.visible = false
 
 	if is_single_stage:
-		retry_button.text = "REINTENTAR TRAMO"
+		retry_button.text = _I18n.t("results.retry_short")
 		_Theme.apply_tone_button(retry_button, "chrome", 15, 18, 8)
 	next_button.disabled = _next_disabled(state)
 	next_button.text = _next_label(state)
 	_Theme.apply_tone_button(next_button, "gold", 16, 24, 8)
 	_style_muted_button(restart_button)
-	restart_button.text = "NUEVO RALLY"
-	var shortcut_parts: Array[String] = []
-	if workshop_available:
-		shortcut_parts.append("[ ENTER / A ] TALLER")
-	if allow_next:
-		shortcut_parts.append("[ CONTINUAR ]")
-	if retry_button.visible:
-		shortcut_parts.append("[ R ] REINTENTAR")
-	shortcuts_label.text = "  ·  ".join(shortcut_parts) if not shortcut_parts.is_empty() else "[ A / ENTER ] CONFIRMAR"
+	restart_button.text = _I18n.t("results.new_rally")
 	notice.text = _event_notice(state)
 
-	hero_header_label.text = "RENDIMIENTO DEL PILOTO"
+	hero_header_label.text = _I18n.t("results.driver_summary")
 	_stage_results_view.populate_stage_cards(hero_content_vbox, state, clock)
 
-	table_title.text = "CLASIFICACIÓN GENERAL TRAS ESPECIAL %d" % num
+	table_title.text = _I18n.t("results.standings_after_ss", {"num": num})
 	table.clear()
 	table.columns = 6
-	var headers := ["Pos.", "Piloto", "Coche - equipo", "Tiempo stage", "Tiempo total", "Estado"]
+	var headers := [
+		_I18n.t("results.col_pos"),
+		_I18n.t("results.col_driver"),
+		_I18n.t("results.col_car_team"),
+		_I18n.t("results.col_stage_time"),
+		_I18n.t("results.col_total_time"),
+		_I18n.t("results.col_status"),
+	]
 	for i in headers.size():
 		table.set_column_title(i, headers[i])
 		table.set_column_expand(i, true)
@@ -887,14 +886,15 @@ func _present_results(state: Dictionary) -> void:
 		var is_player := bool(row.get("player", false))
 		var rank_val := int(row.get("position", 0))
 		var rank_str := "%d" % rank_val if rank_val > 0 else "—"
-		var car_team := str(row.get("car", "")) + " - " + str(row.get("team", ""))
+		var driver_name := _localize_driver_text(str(row.get("name", "")))
+		var car_team := str(row.get("car", "")) + " - " + _localize_team_text(str(row.get("team", "")))
 		var pen := float(row.get("penalty_ms", 0)) / 1000.0
-		var status_str := str(row.get("status", ""))
+		var status_str := _localize_status_text(str(row.get("status", "")))
 		if pen > 0.0:
 			status_str += " (+%.0f s)" % pen
 
 		var columns := [
-			rank_str, str(row.get("name", "")), car_team,
+			rank_str, driver_name, car_team,
 			clock(row.get("stage_ms")), clock(row.get("total_ms")), status_str
 		]
 		var base_bg := Color(0.06, 0.09, 0.12, 0.7) if (row_idx % 2 == 0) else Color(0.045, 0.065, 0.085, 0.7)
@@ -918,14 +918,26 @@ func _present_results(state: Dictionary) -> void:
 
 
 func _present_final(state: Dictionary) -> void:
+	header_subtitle.visible = true
+	if _status_badge_panel != null:
+		_status_badge_panel.visible = true
+	if hero_panel != null:
+		hero_panel.visible = true
+	if table_legend != null:
+		table_legend.visible = false
+	if _notice_panel != null:
+		_notice_panel.visible = false
+	if shortcuts_label != null:
+		shortcuts_label.visible = false
+	restart_button.visible = true
 	var rows: Array = state.get("event_final_rows", [])
 	var points: Dictionary = state.get("event_points", {})
 	var mode_name: String = str(state.get("session_mode", "rally"))
 	var event_name: String = str(state.get("event_name", "Rally de Rusia"))
 	var total_stages: int = int(state.get("event_total", 10))
 	var event_upper := event_name.to_upper()
-	title.text = "RESULTADO FINAL · CAMPEONATO %s" % event_upper if mode_name == "championship" else "RESULTADO FINAL · %s" % event_upper
-	header_subtitle.text = "EVENTO DE %d ESPECIALES FINALIZADO · CLASIFICACIÓN OFICIAL" % total_stages
+	title.text = _I18n.t("podium.title", {"event": event_upper})
+	header_subtitle.text = _I18n.t("podium.subtitle", {"total": total_stages})
 
 	var winner_id := str(points.get("winner", ""))
 	var winner_name := ""
@@ -933,23 +945,31 @@ func _present_final(state: Dictionary) -> void:
 		if str(row.id) == winner_id:
 			winner_name = str(row.name)
 
-	badge_label.text = "GANADOR DEL RALLY"
-	badge_value.text = winner_name if not winner_name.is_empty() else "SIN GANADOR"
+	badge_label.text = _I18n.t("podium.winner_badge")
+	badge_value.text = winner_name if not winner_name.is_empty() else _I18n.t("podium.no_winner")
 	badge_value.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
 
-	notice.text = "Ganador: %s · %d especiales completadas · %s." % [winner_name, total_stages, event_name] if not winner_name.is_empty() else "Rally finalizado sin participantes clasificados."
+	notice.text = _I18n.t("results.podium_notice_winner", {"winner": winner_name, "total": total_stages, "event": event_name}) if not winner_name.is_empty() else _I18n.t("results.podium_notice_none")
 
-	restart_button.text = "FINALIZAR / NUEVO RALLY ▶"
+	restart_button.text = _I18n.t("podium.finish_cta").to_upper()
 	_Theme.apply_tone_button(restart_button, "gold", 16, 24, 8)
-	shortcuts_label.text = "[ ENTER / ESC ] FINALIZAR EVENTO"
-	table_title.text = "CLASIFICACIÓN FINAL Y PUNTOS DE CAMPEONATO"
+	shortcuts_label.text = "[ ENTER / ESC ] " + _I18n.t("podium.finish_hint").to_upper()
+	table_title.text = _I18n.t("podium.table_header")
 
-	hero_header_label.text = "PODIO FINAL DEL EVENTO"
+	hero_header_label.text = _I18n.t("podium.hero_header")
 	_final_podium_view.populate_podium_cards(hero_content_vbox, rows, points, clock)
 
 	table.clear()
 	table.columns = 7
-	var headers := ["Pos.", "Piloto", "Tiempo acumulado", "General", "Domingo", "Power Stage", "Puntos"]
+	var headers := [
+		_I18n.t("podium.col_pos"),
+		_I18n.t("podium.col_driver"),
+		_I18n.t("podium.col_time"),
+		_I18n.t("podium.col_general"),
+		_I18n.t("podium.col_sunday"),
+		_I18n.t("podium.col_power"),
+		_I18n.t("podium.col_points"),
+	]
 	for i in headers.size():
 		table.set_column_title(i, headers[i])
 		table.set_column_expand(i, true)
@@ -993,6 +1013,39 @@ func _rank_color(rank_val: int) -> Color:
 	if rank_val == 3:
 		return _Tokens.get_color("podium_bronze")
 	return _Tokens.get_color("text_muted")
+
+
+func _localize_driver_text(raw: String) -> String:
+	if _I18n.get_locale() == "en" and raw == "Jugador":
+		return "Player"
+	return raw
+
+
+func _localize_team_text(raw: String) -> String:
+	if _I18n.get_locale() == "en" and raw == "Privado":
+		return "Privateer"
+	return raw
+
+
+func _localize_status_text(raw: String) -> String:
+	if _I18n.get_locale() != "en":
+		return raw
+	var s := raw
+	s = s.replace("Completado", "Finished")
+	s = s.replace("Abandono", "Retired")
+	s = s.replace("Retirado", "Retired")
+	s = s.replace("Reenganche", "Rejoin")
+	s = s.replace("Pinchazo (rueda cambiada)", "Puncture (wheel changed)")
+	s = s.replace("Pinchazo", "Puncture")
+	s = s.replace("Daños", "Damage")
+	s = s.replace("neumáticos", "tires")
+	s = s.replace("frenos", "brakes")
+	s = s.replace("motor", "engine")
+	s = s.replace("radiador", "radiator")
+	s = s.replace("transmisión", "transmission")
+	s = s.replace("suspensión", "suspension")
+	s = s.replace("dirección", "steering")
+	return s
 
 
 func _draw() -> void:
@@ -1105,12 +1158,12 @@ func _event_title(state: Dictionary) -> String:
 
 func _next_label(state: Dictionary) -> String:
 	if not state.has("event_stage_id"):
-		return "REPETIR ESPECIAL (PRÁCTICA)"
+		return _I18n.t("results.next_repeat_practice")
 	if bool(state.get("event_is_last", false)) or _stage_number(state) >= int(state.get("event_total", 10)):
-		return "VER RESULTADO FINAL ▶"
+		return _I18n.t("results.next_view_final")
 	if bool(state.get("event_next_is_service", false)):
-		return "CONTINUAR AL SERVICIO ▶"
-	return "CONTINUAR A STAGE %d ▶" % (_stage_number(state) + 1)
+		return _I18n.t("results.continue_service")
+	return _I18n.t("results.continue_stage", {"num": _stage_number(state) + 1})
 
 
 func _next_disabled(state: Dictionary) -> bool:

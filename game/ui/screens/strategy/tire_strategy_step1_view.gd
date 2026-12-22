@@ -4,6 +4,7 @@ extends Control
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _Tire3DView := preload("res://scripts/rally/rally_tire_3d_view.gd")
 
 signal preset_selected(compound_id: String)
@@ -39,6 +40,7 @@ func _ensure_nodes() -> void:
 	var title := Label.new()
 	title.text = "INFORMACIÓN CLIMÁTICA DEL EVENTO"
 	_Theme.apply_label(title, "muted", 15, false, true)
+	title.hide()
 	weather.add_child(title)
 	_s1_value = Label.new()
 	_Theme.apply_label(_s1_value, "accent", 14, false, true)
@@ -48,6 +50,7 @@ func _ensure_nodes() -> void:
 	weather.add_child(_s2_value)
 	_prob_label = Label.new()
 	_Theme.apply_label(_prob_label, "muted", 12, false, false)
+	_prob_label.hide()
 	weather.add_child(_prob_label)
 
 	var selection_panel := Panel.new()
@@ -60,11 +63,12 @@ func _ensure_nodes() -> void:
 	_selector_title = Label.new()
 	_selector_title.position = Vector2(72, 108)
 	_Theme.apply_label(_selector_title, "muted", 15, false, true)
+	_selector_title.hide()
 	add_child(_selector_title)
 
 	var drag_hint := Label.new()
-	drag_hint.position = Vector2(625, 108)
-	drag_hint.text = "Arrastra para cambiar"
+	drag_hint.position = Vector2(72, 108)
+	drag_hint.text = _I18n.t("strategy.drag_hint")
 	_Theme.apply_label(drag_hint, "muted", 13, false, false)
 	add_child(drag_hint)
 
@@ -72,6 +76,7 @@ func _ensure_nodes() -> void:
 	_preset_row.position = Vector2(72, 187)
 	_preset_row.size = Vector2(757, 30)
 	_preset_row.add_theme_constant_override("separation", 10)
+	_preset_row.hide()
 	add_child(_preset_row)
 
 
@@ -79,9 +84,14 @@ func update_view(data: Dictionary) -> void:
 	_ensure_nodes()
 	var s1: Dictionary = data.get("forecast_stage1", {})
 	var s2: Dictionary = data.get("forecast_stage2", {})
-	_s1_value.text = "ACTUAL  %s %s · %0.0f °C" % [str(s1.get("icon", "")), str(s1.get("name", "Despejado")).to_upper(), float(s1.get("temp_c", 18.0))]
-	_s2_value.text = "PRONÓSTICO  %s %s · %0.0f °C" % [str(s2.get("icon", "")), str(s2.get("name", "Pronóstico")).to_upper(), float(s2.get("temp_c", 15.0))]
-	_prob_label.text = "Probabilidad  %d%%" % int(data.get("prob_pct", 80))
+	var s1_raw := str(s1.get("name", "Despejado"))
+	var s2_raw := str(s2.get("name", "Pronóstico"))
+	var s1_name := _I18n.t("weather.names." + s1_raw.to_lower(), {}, s1_raw)
+	var s2_name := _I18n.t("weather.names." + s2_raw.to_lower(), {}, s2_raw)
+	_s1_value.text = _I18n.t("strategy.current_weather", {"icon": str(s1.get("icon", "")), "name": s1_name.to_upper(), "temp": "%0.0f" % float(s1.get("temp_c", 18.0))})
+	_s2_value.text = _I18n.t("strategy.forecast_weather", {"icon": str(s2.get("icon", "")), "name": s2_name.to_upper(), "temp": "%0.0f" % float(s2.get("temp_c", 15.0))})
+	_prob_label.text = ""
+	_prob_label.hide()
 
 	var allowed: Array = data.get("allowed_compounds", [])
 	var labels: Dictionary = data.get("compound_labels", {})
@@ -93,7 +103,8 @@ func update_view(data: Dictionary) -> void:
 		if str(cid).ends_with("_wet"):
 			has_wet = true
 			break
-	_selector_title.text = "SELECTOR DE NEUMÁTICOS (SECO / LLUVIA)" if has_wet else "SELECTOR DE NEUMÁTICOS"
+	_selector_title.text = ""
+	_selector_title.hide()
 
 	var count := mini(allowed.size(), 4)
 	if _preset_buttons.size() != count:

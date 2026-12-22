@@ -4,6 +4,7 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _RoutePreviewScript := preload("res://ui/organisms/ui_route_preview.gd")
 const _STAGE_MAP_DIR := "res://ui/assets/stage_maps/"
 
@@ -33,10 +34,29 @@ var _cdi_mode: bool = false
 var _selected_country: String = "russia"
 var _focused_stage_id: String = ""
 var _initialized: bool = false
+var _last_config: Dictionary = {}
 
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+	if btn_start_rally != null:
+		btn_start_rally.text = _I18n.t("stage_select.start_rally").replace(" ▶", "")
+	if btn_stage_back != null:
+		btn_stage_back.text = _I18n.t("stage_select.back")
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale_id: String) -> void:
+	if btn_start_rally != null:
+		btn_start_rally.text = _I18n.t("stage_select.start_rally").replace(" ▶", "")
+	if btn_stage_back != null:
+		btn_stage_back.text = _I18n.t("stage_select.back")
+	if not _last_config.is_empty():
+		populate(_last_config)
 
 
 func _ensure_nodes() -> void:
@@ -67,7 +87,7 @@ func _ensure_nodes() -> void:
 		stage_sub = Label.new()
 		stage_sub.name = "SubtitleLabel"
 		_stage_header.add_child(stage_sub)
-	stage_sub.text = "   · Elige el tramo de entrada"
+	stage_sub.text = _I18n.t("stage_select.subtitle")
 	stage_sub.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	stage_sub.add_theme_font_size_override("font_size", 13)
 	stage_sub.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
@@ -149,7 +169,7 @@ func _ensure_nodes() -> void:
 		btn_start_rally = Button.new()
 		btn_start_rally.name = "StartRallyButton"
 		bottom_bar.add_child(btn_start_rally)
-	btn_start_rally.text = "Empezar Rally"
+	btn_start_rally.text = _I18n.t("stage_select.start_rally").replace(" ▶", "")
 	btn_start_rally.custom_minimum_size = Vector2(210, 42)
 	_Theme.apply_tone_button(btn_start_rally, "gold", 16, 22, 10)
 	btn_start_rally.pressed.connect(func() -> void:
@@ -165,7 +185,7 @@ func _ensure_nodes() -> void:
 		btn_stage_back = Button.new()
 		btn_stage_back.name = "BackButton"
 		bottom_bar.add_child(btn_stage_back)
-	btn_stage_back.text = "◀ Volver"
+	btn_stage_back.text = _I18n.t("stage_select.back")
 	btn_stage_back.custom_minimum_size = Vector2(150, 42)
 	_Theme.apply_tone_button(btn_stage_back, "chrome", 16, 18, 10)
 	btn_stage_back.pressed.connect(func() -> void: back_requested.emit())
@@ -190,6 +210,7 @@ func _ensure_nodes() -> void:
 
 func populate(config: Dictionary) -> void:
 	_ensure_nodes()
+	_last_config = config.duplicate(false)
 	_cdi_mode = bool(config.get("cdi_mode", false))
 	_selected_country = str(config.get("selected_country", "russia"))
 	var country_order: Array = config.get("country_order", [])
@@ -199,7 +220,7 @@ func populate(config: Dictionary) -> void:
 	var cdi_stages: Dictionary = config.get("cdi_stages", {})
 	var routes_cache: Dictionary = config.get("routes_cache", {})
 	var maps := _load_stage_map_manifest()
-	_map_credit.text = str(maps.get("attribution", ""))
+	_map_credit.text = ""
 	_map_credit.hide()
 	_stage_count = stage_ids.size()
 
@@ -217,7 +238,7 @@ func populate(config: Dictionary) -> void:
 	for i in country_order.size():
 		var country := str(country_order[i])
 		var cbtn := Button.new()
-		cbtn.text = str(country_labels.get(country, country.capitalize()))
+		cbtn.text = _I18n.t("countries." + country, {}, _I18n.resolve_text(country_labels.get(country, country.capitalize())))
 		cbtn.set_meta("country", country)
 		cbtn.custom_minimum_size = Vector2(0, 44)
 		cbtn.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -246,7 +267,7 @@ func populate(config: Dictionary) -> void:
 	if stage_scroll != null:
 		stage_scroll.scroll_horizontal = 0
 
-	var country_label := str(country_labels.get(_selected_country, _selected_country.capitalize()))
+	var country_label := _I18n.t("countries." + _selected_country, {}, _I18n.resolve_text(country_labels.get(_selected_country, _selected_country.capitalize())))
 	var c_accent := _Tokens.get_color("accent_rally")
 	var c_text := _Tokens.get_color("text_primary")
 	var c_muted := _Tokens.get_color("text_muted")
@@ -255,11 +276,13 @@ func populate(config: Dictionary) -> void:
 	for pos in stage_ids.size():
 		var i := pos + 1
 		var sid := str(stage_ids[pos])
-		var s_text := "%s Stage %d" % [country_label, i]
+		var s_text := _I18n.t("stage_select.stage_card_name", {"country": country_label, "num": i})
 		var meta_info: Dictionary = stage_metadata.get(sid, {"km": "5.0 KM", "surface": "Grava", "tag": "Tramo"})
 		if _cdi_mode and cdi_stages.has(sid):
 			meta_info = cdi_stages[sid]
 			s_text = str(meta_info.get("name", s_text))
+			if _I18n.get_locale() == "en":
+				s_text = s_text.replace("(reversa)", "(reverse)")
 
 		var btn := Button.new()
 		btn.text = s_text
@@ -291,7 +314,7 @@ func populate(config: Dictionary) -> void:
 		card_vbox.add_child(card_top_row)
 
 		var lbl_stage_num := Label.new()
-		lbl_stage_num.text = ("SS%02d" if _cdi_mode else "STAGE %02d") % i
+		lbl_stage_num.text = ("SS%02d" % i) if _cdi_mode else _I18n.t("stage_select.stage_card_kicker", {"num": "%02d" % i})
 		lbl_stage_num.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 		lbl_stage_num.add_theme_font_size_override("font_size", 12)
 		lbl_stage_num.add_theme_color_override("font_color", c_accent)
@@ -329,8 +352,7 @@ func populate(config: Dictionary) -> void:
 		route_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card_vbox.add_child(route_preview)
 		stage_previews.append(route_preview)
-		if _apply_stage_map(route_preview, sid, maps):
-			_map_credit.visible = not _map_credit.text.is_empty()
+		_apply_stage_map(route_preview, sid, maps)
 
 		var sep2 := ColorRect.new()
 		sep2.custom_minimum_size = Vector2(0, 1)
@@ -347,8 +369,9 @@ func populate(config: Dictionary) -> void:
 		var bottom_info_row := HBoxContainer.new()
 		card_vbox.add_child(bottom_info_row)
 
+		var raw_surface := str(meta_info.get("surface", "Grava"))
 		var lbl_surface := Label.new()
-		lbl_surface.text = str(meta_info.get("surface", "Grava"))
+		lbl_surface.text = _I18n.t("stage_select.surfaces." + raw_surface, {}, raw_surface)
 		lbl_surface.add_theme_font_override("font", _Tokens.get_font("regular"))
 		lbl_surface.add_theme_font_size_override("font_size", 10)
 		lbl_surface.add_theme_color_override("font_color", c_muted)
@@ -358,8 +381,9 @@ func populate(config: Dictionary) -> void:
 		spacer_bot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom_info_row.add_child(spacer_bot)
 
+		var raw_tag := str(meta_info.get("tag", "Rally"))
 		var lbl_tag := Label.new()
-		lbl_tag.text = "" if _cdi_mode else str(meta_info.get("tag", "Rally")).to_upper()
+		lbl_tag.text = "" if _cdi_mode else _I18n.t("stage_select.tags." + raw_tag, {}, raw_tag).to_upper()
 		lbl_tag.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 		lbl_tag.add_theme_font_size_override("font_size", 11)
 		lbl_tag.add_theme_color_override("font_color", c_gold_soft)

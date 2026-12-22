@@ -1,54 +1,66 @@
 {
-  "schema_version": 1,
-  "badge_top": "CONDICIÓN",
-  "badge_bottom": "CLIMA INICIAL",
+  "schema_version": 2,
+  "badge_top": "@weather.badge_top",
+  "badge_bottom": "@weather.badge_bottom",
   "options": [
     {
       "id": "sunny",
-      "title": "Soleado",
-      "tag": "DESPEJADO",
+      "title": {"es": "Soleado", "en": "Sunny"},
+      "tag": {"es": "DESPEJADO", "en": "CLEAR"},
       "icon": "☀",
       "svg": "res://assets/rally/weather/monocromos/soleado.svg",
-      "summary": "Cielo abierto con máxima irradiancia solar y calentamiento rápido del neumático. Trazado completamente seco y agarre óptimo.",
-      "surface": "Grava seca / Polvo",
+      "summary": {
+        "es": "Cielo abierto con máxima irradiancia solar y calentamiento rápido del neumático. Trazado completamente seco y agarre óptimo.",
+        "en": "Clear sky with maximum solar irradiance and rapid tire warm-up. Completely dry surface and optimal grip."
+      },
+      "surface": {"es": "Grava seca / Polvo", "en": "Dry gravel / Dust"},
       "temp": "19°C ~ 24°C",
       "grip": "100% Grip",
       "accent": "#f59e0b"
     },
     {
       "id": "cloudy",
-      "title": "Nublado",
-      "tag": "LUZ DIFUSA",
+      "title": {"es": "Nublado", "en": "Overcast"},
+      "tag": {"es": "LUZ DIFUSA", "en": "OVERCAST"},
       "icon": "☁",
       "svg": "res://assets/rally/weather/monocromos/nublado.svg",
-      "summary": "Cubierta nubosa uniforme con luz difusa y temperatura templada. Superficie firme y consistente sin presencia de lluvia.",
-      "surface": "Grava compacta",
+      "summary": {
+        "es": "Cubierta nubosa uniforme con luz difusa y temperatura templada. Superficie firme y consistente sin presencia de lluvia.",
+        "en": "Uniform cloud cover with diffuse light and mild temperature. Firm, consistent surface with no rain."
+      },
+      "surface": {"es": "Grava compacta", "en": "Compact gravel"},
       "temp": "14°C ~ 18°C",
       "grip": "98% Grip",
       "accent": "#94a3b8"
     },
     {
       "id": "medium_precipitation",
-      "title": "Lluvia",
-      "tag": "MOJADO",
+      "title": {"es": "Lluvia", "en": "Rain"},
+      "tag": {"es": "MOJADO", "en": "WET"},
       "icon": "🌧",
       "svg": "res://assets/rally/weather/monocromos/lluvia.svg",
-      "summary": "Precipitación constante que moja activamente el tramo. Formación progresiva de charcos, reducción de tracción y menor visibilidad.",
-      "surface": "Grava mojada / Barro",
+      "summary": {
+        "es": "Precipitación constante que moja activamente el tramo. Formación progresiva de charcos, reducción de tracción y menor visibilidad.",
+        "en": "Steady precipitation actively wetting the stage. Progressive puddles, reduced traction and lower visibility."
+      },
+      "surface": {"es": "Grava mojada / Barro", "en": "Wet gravel / Mud"},
       "temp": "10°C ~ 14°C",
       "grip": "85% Grip",
       "accent": "#38bdf8"
     },
     {
       "id": "random",
-      "title": "Aleatorio",
-      "tag": "DINÁMICO",
+      "title": {"es": "Aleatorio", "en": "Random"},
+      "tag": {"es": "DINÁMICO", "en": "DYNAMIC"},
       "icon": "🎲",
       "svg": "res://assets/rally/weather/monocromos/aleatorio.svg",
-      "summary": "Condición meteorológica determinada por el boletín meteorológico oficial del evento y el azar regional. Puede comenzar en cualquier estado.",
-      "surface": "Condición variable",
-      "temp": "Variable",
-      "grip": "Variable",
+      "summary": {
+        "es": "Condición meteorológica determinada por el boletín meteorológico oficial del evento y el azar regional. Puede comenzar en cualquier estado.",
+        "en": "Weather condition determined by the official event forecast and regional chance. May begin in any state."
+      },
+      "surface": {"es": "Condición variable", "en": "Variable condition"},
+      "temp": {"es": "Variable", "en": "Variable"},
+      "grip": {"es": "Variable", "en": "Variable"},
       "accent": "#e5a93c"
     }
   ]

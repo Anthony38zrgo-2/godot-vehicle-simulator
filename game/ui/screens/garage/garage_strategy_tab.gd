@@ -4,6 +4,7 @@ extends Control
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
 
 signal value_changed(path: String, new_value: float)
@@ -44,14 +45,14 @@ func _ensure_nodes() -> void:
 	var c_subtle := _Tokens.get_color("border_subtle")
 
 	# Top-left: Fuel & Pressures (36, 156, 596, 228) — leaves 394..674 completely clear for 3D board!
-	var fp_panel := _make_group(Rect2(36, 156, 596, 228), "COMBUSTIBLE Y PRESIONES", c_card, c_subtle, r)
+	var fp_panel := _make_group(Rect2(36, 156, 596, 228), _I18n.t("garage.section_fuel_press"), c_card, c_subtle, r)
 	add_child(fp_panel)
 	var fp_body := fp_panel.get_meta("body") as VBoxContainer
 	var fuel_h := HBoxContainer.new()
 	fuel_h.add_theme_constant_override("separation", 6)
 	fp_body.add_child(fuel_h)
 	var fuel_slider := _SliderRowScript.new()
-	fuel_slider.set_meta("label", "Combustible")
+	fuel_slider.set_meta("label", _I18n.t("garage.fuel"))
 	fuel_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fuel_slider.value_changed.connect(func(_p: String, v: float) -> void:
 		field_selected.emit("fuel.initial_kg")
@@ -61,14 +62,14 @@ func _ensure_nodes() -> void:
 	_sliders["fuel.initial_kg"] = fuel_slider
 
 	var fit_btn := Button.new()
-	fit_btn.text = "AJUSTAR TRAMO"
+	fit_btn.text = _I18n.t("garage.fit_stage_fuel")
 	fit_btn.custom_minimum_size = Vector2(106, 28)
 	fit_btn.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(fit_btn, "chrome", 11, 8, 4)
 	fit_btn.pressed.connect(func() -> void: fit_fuel_requested.emit())
 	fuel_h.add_child(fit_btn)
 
-	for pair in [["garage.front_pressure", "Presión del."], ["garage.rear_pressure", "Presión tras."]]:
+	for pair in [["garage.front_pressure", _I18n.t("garage.press_front")], ["garage.rear_pressure", _I18n.t("garage.press_rear")]]:
 		var p: String = pair[0]
 		var s := _SliderRowScript.new()
 		s.set_meta("label", pair[1])
@@ -98,7 +99,7 @@ func _ensure_nodes() -> void:
 	tp_h.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	trunk_pool.add_child(tp_h)
 	_pool_title = Label.new()
-	_pool_title.text = "MALETERO"
+	_pool_title.text = _I18n.t("garage.trunk")
 	_pool_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(_pool_title, "primary", 13, false, true)
 	tp_h.add_child(_pool_title)
@@ -115,7 +116,7 @@ func _ensure_nodes() -> void:
 	stock_pool.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_card, c_subtle, 1, r, 14, 6))
 	_pool_backdrop.add_child(stock_pool)
 	var sp_title := Label.new()
-	sp_title.text = "RESERVA"
+	sp_title.text = _I18n.t("garage.reserve")
 	sp_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_Theme.apply_label(sp_title, "primary", 13, false, true)
 	sp_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,11 +132,13 @@ func _ensure_nodes() -> void:
 	rp_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right_pool.add_child(rp_v)
 	var rp_t := Label.new()
-	rp_t.text = "MONTAJE 3D EN EL COCHE"
+	rp_t.text = ""
+	rp_t.hide()
 	_Theme.apply_label(rp_t, "primary", 13, false, true)
 	rp_v.add_child(rp_t)
 	var rp_h := Label.new()
-	rp_h.text = "ARRASTRA RUEDAS 3D ENTRE COCHE, MALETERO Y PARQUE  ·  CLIC O D-PAD SELECCIONA"
+	rp_h.text = ""
+	rp_h.hide()
 	_Theme.apply_label(rp_h, "muted", 9, false, true)
 	rp_v.add_child(rp_h)
 	var rp_sp := Control.new()
@@ -161,7 +164,7 @@ func _ensure_nodes() -> void:
 	_classic_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_classic_root)
 
-	var cl_left := _make_group(Rect2(36, 394, 596, 280), "COMPUESTO Y SERVICIO", c_card, c_subtle, r)
+	var cl_left := _make_group(Rect2(36, 394, 596, 280), _I18n.t("garage.section_compound_service"), c_card, c_subtle, r)
 	_classic_root.add_child(cl_left)
 	var cl_body := cl_left.get_meta("body") as VBoxContainer
 	_classic_compounds_grid = GridContainer.new()
@@ -173,7 +176,7 @@ func _ensure_nodes() -> void:
 	var srv_row := HBoxContainer.new()
 	cl_body.add_child(srv_row)
 	var srv_lbl := Label.new()
-	srv_lbl.text = "MONTAR NEUMÁTICOS NUEVOS"
+	srv_lbl.text = _I18n.t("garage.tire_new_service")
 	srv_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(srv_lbl, "primary", 11, false, false)
 	srv_row.add_child(srv_lbl)

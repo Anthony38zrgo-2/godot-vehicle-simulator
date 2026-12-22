@@ -4,6 +4,7 @@ extends PanelContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
 
 var telemetry_vbox: VBoxContainer
@@ -73,18 +74,19 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 	dmg_card.add_child(d_vbox)
 
 	var d_title := Label.new()
-	d_title.text = "DAÑOS"
+	d_title.text = _I18n.t("pause.damage_header")
 	d_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	d_title.add_theme_font_size_override("font_size", 14)
 	d_title.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 	d_vbox.add_child(d_title)
 
-	var rad_hint := "FUGA" if rad_dmg >= 0.05 and rad_dmg < 0.70 else ("CRÍTICO" if rad_dmg >= 0.70 else "")
-	var eng_hint := "CRÍTICO" if eng_dmg >= 0.70 else ""
-	var trans_hint := "CRÍTICO" if trans_dmg >= 0.70 else ""
-	d_vbox.add_child(_create_damage_bar_row("RADIADOR", rad_dmg, rad_hint))
-	d_vbox.add_child(_create_damage_bar_row("MOTOR", eng_dmg, eng_hint))
-	d_vbox.add_child(_create_damage_bar_row("TRANS.", trans_dmg, trans_hint))
+	var crit := _I18n.t("pause.critical")
+	var rad_hint := ("LEAK" if _I18n.get_locale() == "en" else "FUGA") if rad_dmg >= 0.05 and rad_dmg < 0.70 else (crit if rad_dmg >= 0.70 else "")
+	var eng_hint := crit if eng_dmg >= 0.70 else ""
+	var trans_hint := crit if trans_dmg >= 0.70 else ""
+	d_vbox.add_child(_create_damage_bar_row(_I18n.t("pause.radiator"), rad_dmg, rad_hint))
+	d_vbox.add_child(_create_damage_bar_row(_I18n.t("pause.engine"), eng_dmg, eng_hint))
+	d_vbox.add_child(_create_damage_bar_row(_I18n.t("pause.transmission"), trans_dmg, trans_hint))
 	telemetry_vbox.add_child(dmg_card)
 
 	if v != null and v.get("tire_inventory") != null and v.tire_inventory.get("mounted") != null:
@@ -100,7 +102,7 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 		tire_card.add_child(t_vbox)
 
 		var t_title := Label.new()
-		t_title.text = "NEUMÁTICOS Y TREN DE RODAJE"
+		t_title.text = _I18n.t("pause.tires_header")
 		t_title.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 		t_title.add_theme_font_size_override("font_size", 13)
 		t_title.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
@@ -127,7 +129,7 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 			var brake_loss := clampf(float(brake_losses[i]), 0.0, 1.0) if i < brake_losses.size() else 0.0
 			var align_dmg := clampf(float(align_dmgs[i]), 0.0, 1.0) if i < align_dmgs.size() else 0.0
 
-			var c_stat := "VIDA %.0f%%" % life
+			var c_stat := _I18n.t("pause.life_tag", {"pct": "%.0f" % life})
 			var col := c_green if wear < 30.0 else (c_gold if wear < 65.0 else c_danger)
 			if is_dest:
 				c_stat = "DESTALONADO · %.0f%%" % life
@@ -157,9 +159,9 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 
 		var spares_info := Label.new()
 		if inv.has_method("is_pool_mode") and inv.is_pool_mode():
-			spares_info.text = "Repuestos: %d de %d · Quedan %d / 10 en el rally" % [inv.spares.size(), inv.capacity, inv.total_count()]
+			spares_info.text = _I18n.t("pause.spares_pool", {"free": inv.spares.size(), "cap": inv.capacity, "total": inv.total_count()})
 		else:
-			spares_info.text = "Repuestos disponibles: %d de %d" % [inv.spares.size(), inv.capacity]
+			spares_info.text = _I18n.t("pause.spares_simple", {"free": inv.spares.size(), "cap": inv.capacity})
 		spares_info.add_theme_font_override("font", _Tokens.get_font("regular"))
 		spares_info.add_theme_font_size_override("font_size", 10)
 		spares_info.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))

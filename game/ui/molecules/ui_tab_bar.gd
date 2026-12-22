@@ -5,6 +5,7 @@ extends PanelContainer
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 signal tab_selected(index: int, tab_id: String)
 
@@ -40,7 +41,7 @@ func set_tabs(tab_specs: Array, initial_index: int = 0) -> void:
 	for i in tab_specs.size():
 		var item: Variant = tab_specs[i]
 		var tab_id := str(item.get("id", str(i))) if item is Dictionary else str(item)
-		var label_text := str(item.get("label", tab_id)) if item is Dictionary else str(item)
+		var label_text := _I18n.resolve_text(item.get("label", tab_id) if item is Dictionary else item)
 		_tabs.append({"id": tab_id, "label": label_text})
 		var btn := Button.new()
 		btn.text = label_text

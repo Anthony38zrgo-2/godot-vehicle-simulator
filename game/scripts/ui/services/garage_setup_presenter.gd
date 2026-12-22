@@ -5,6 +5,7 @@ extends RefCounted
 ## formats setup fields, and computes gear speeds & differential summaries.
 
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const REGISTRY_PATH := "res://data/vehicles/registry.json"
 
 static var _vehicle_registry_cache: Array = []
@@ -213,17 +214,17 @@ static func sector_weather_badge(sector: Dictionary, gold_color: Color) -> Dicti
 	var ground_c := float(sector.get("ground_c", 5.0))
 
 	if (has_cov and ice_cov >= 0.08) or (not has_cov and ice >= 0.25 and ground_c <= 0.0):
-		return {"label": "HIELO", "color": Color("#22d3ee"), "detail": "%.1f mm hielo" % maxf(ice, snow)}
+		return {"kind": "ice", "label": _I18n.t("garage.weather_ice"), "color": Color("#22d3ee"), "detail": "%.1f mm" % maxf(ice, snow)}
 	if snow_cov >= 0.08 or snow_rate >= 0.35 or (snow >= 0.45 and ground_c <= 2.0):
-		return {"label": "NIEVE", "color": Color("#e0f2fe"), "detail": "%.1f mm nieve" % snow}
+		return {"kind": "snow", "label": _I18n.t("garage.weather_snow"), "color": Color("#e0f2fe"), "detail": "%.1f mm" % snow}
 	if rain_rate >= 0.35:
-		return {"label": "LLUVIA", "color": Color("#38bdf8"), "detail": "%.1f mm/h · %.1f mm" % [rain_rate, water]}
+		return {"kind": "rain", "label": _I18n.t("garage.weather_rain"), "color": Color("#38bdf8"), "detail": "%.1f mm/h · %.1f mm" % [rain_rate, water]}
 	var basin_water := float(sector.get("basin_water_mm", 0.0))
 	if water >= 0.15 or basin_water >= 0.25 or water_cov >= 0.15:
-		return {"label": "HÚMEDO", "color": Color("#60a5fa"), "detail": "%.1f mm agua" % maxf(water, basin_water)}
+		return {"kind": "wet", "label": _I18n.t("garage.weather_wet"), "color": Color("#60a5fa"), "detail": "%.1f mm" % maxf(water, basin_water)}
 	if cloud >= 0.50:
-		return {"label": "NUBLADO", "color": Color("#94a3b8"), "detail": "Piso seco"}
-	return {"label": "SECO", "color": gold_color, "detail": "Piso seco"}
+		return {"kind": "cloudy", "label": _I18n.t("garage.weather_cloudy"), "color": Color("#94a3b8"), "detail": ""}
+	return {"kind": "dry", "label": _I18n.t("garage.weather_dry"), "color": gold_color, "detail": ""}
 
 
 static func build_terrain_bars(terrain: Dictionary, sectors: Array, gold_color: Color) -> Array[Dictionary]:
@@ -238,10 +239,10 @@ static func build_terrain_bars(terrain: Dictionary, sectors: Array, gold_color: 
 		var sec_wet := 0.0
 		var sec_snow := 0.0
 		for sd in sectors:
-			var lbl := str(sector_weather_badge(sd as Dictionary, gold_color).get("label", "SECO"))
-			if lbl in ["LLUVIA", "HÚMEDO"]:
+			var kind := str(sector_weather_badge(sd as Dictionary, gold_color).get("kind", "dry"))
+			if kind in ["rain", "wet"]:
 				sec_wet += 1.0
-			elif lbl in ["NIEVE", "HIELO"]:
+			elif kind in ["snow", "ice"]:
 				sec_snow += 1.0
 		var n_s := float(sectors.size())
 		water = maxf(water, (sec_wet / n_s) * (0.65 if is_asphalt else 0.35))
@@ -253,17 +254,17 @@ static func build_terrain_bars(terrain: Dictionary, sectors: Array, gold_color: 
 	if is_asphalt:
 		var wet_frac := clampf(water, 0.0, rem)
 		var dry_frac := maxf(rem - wet_frac, 0.0)
-		bars.append({"label": "ASFALTO SECO", "pct": roundi(dry_frac * 100.0), "color": Color("#94a3b8")})
-		bars.append({"label": "ASFALTO MOJADO", "pct": roundi(wet_frac * 100.0), "color": Color("#38bdf8")})
-		bars.append({"label": "NIEVE / HIELO", "pct": roundi(winter_frac * 100.0), "color": Color("#bae6fd")})
+		bars.append({"label": _I18n.t("garage.terrain_dry_asphalt"), "pct": roundi(dry_frac * 100.0), "color": Color("#94a3b8")})
+		bars.append({"label": _I18n.t("garage.terrain_wet_asphalt"), "pct": roundi(wet_frac * 100.0), "color": Color("#38bdf8")})
+		bars.append({"label": _I18n.t("garage.terrain_snow_ice").to_upper(), "pct": roundi(winter_frac * 100.0), "color": Color("#bae6fd")})
 	else:
 		var loose_frac := clampf(loose * (1.0 - mud) * rem, 0.0, rem)
 		var mud_frac := clampf(maxf(mud, water * 0.65) * rem, 0.0, maxf(rem - loose_frac, 0.0))
 		var compact_frac := maxf(rem - loose_frac - mud_frac, 0.0)
-		bars.append({"label": "GRAVA COMPACTA", "pct": roundi(compact_frac * 100.0), "color": Color("#c89b54")})
-		bars.append({"label": "GRAVILLA SUELTA", "pct": roundi(loose_frac * 100.0), "color": gold_color})
-		bars.append({"label": "BARRO / MOJADO", "pct": roundi(mud_frac * 100.0), "color": Color("#38bdf8")})
-		bars.append({"label": "NIEVE / HIELO", "pct": roundi(winter_frac * 100.0), "color": Color("#bae6fd")})
+		bars.append({"label": _I18n.t("garage.terrain_hard_gravel").to_upper(), "pct": roundi(compact_frac * 100.0), "color": Color("#c89b54")})
+		bars.append({"label": _I18n.t("garage.terrain_loose_gravel").to_upper(), "pct": roundi(loose_frac * 100.0), "color": gold_color})
+		bars.append({"label": _I18n.t("garage.terrain_mud_wet").to_upper(), "pct": roundi(mud_frac * 100.0), "color": Color("#38bdf8")})
+		bars.append({"label": _I18n.t("garage.terrain_snow_ice").to_upper(), "pct": roundi(winter_frac * 100.0), "color": Color("#bae6fd")})
 
 	var total := 0
 	var max_idx := 0

@@ -3,6 +3,7 @@ extends Control
 ## Tablero interactivo para neumáticos montados, maletero y reserva.
 
 const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 const CAR_RECT := Rect2(365, 222, 172, 193)
 const MOUNTED_RECTS: Array[Rect2] = [
@@ -348,7 +349,7 @@ class BulkDropZone extends Control:
 			var fill_alpha := 0.14 if _hovered_drag else 0.06
 			draw_rect(r, Color(border_col, fill_alpha))
 			draw_rect(r, Color(border_col, 0.9 if _hovered_drag else 0.65), false, 2.0)
-			var msg := "MOVER A RESERVA (-18 KG)" if spare_drag else ("APLICAR %s A TODA LA RESERVA" % board._compound_short_label(board._drag_compound_id))
+			var msg := _I18n.t("strategy.move_to_reserve") if spare_drag else _I18n.t("strategy.apply_all_reserve", {"comp": board._compound_short_label(board._drag_compound_id)})
 			var text_col := Color("#86efac") if spare_drag else Color("#f0f4f8")
 			draw_string(FONT_TITLE, Vector2(10.0, size.y - 10.0), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x - 20.0, 12, text_col)
 
@@ -571,12 +572,12 @@ class StrategySlot3D extends Control:
 				wheel_view.visible = false
 			if badge_dot != null:
 				badge_dot.visible = false
-			title_lbl.text = "MALETERO #%d" % (slot_index + 1)
+			title_lbl.text = _I18n.t("strategy.trunk_slot", {"n": slot_index + 1})
 			title_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
-			compound_lbl.text = "SIN RUEDA CARGADA"
+			compound_lbl.text = _I18n.t("strategy.no_wheel")
 			compound_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
 			if action_btn != null:
-				action_btn.text = "CARGAR +18 KG"
+				action_btn.text = _I18n.t("strategy.load_18kg")
 				action_btn.visible = true
 			_rendered_signature = "inactive"
 			refresh_visual_style()
@@ -600,12 +601,12 @@ class StrategySlot3D extends Control:
 		if slot_kind == "mounted":
 			title_lbl.text = corner_names[clampi(slot_index, 0, 3)]
 		elif slot_kind == "spare":
-			title_lbl.text = "MALETERO #%d" % (slot_index + 1)
+			title_lbl.text = _I18n.t("strategy.trunk_slot", {"n": slot_index + 1})
 			if action_btn != null:
-				action_btn.text = "A RESERVA"
+				action_btn.text = _I18n.t("strategy.to_reserve")
 				action_btn.visible = true
 		else:
-			title_lbl.text = "RESERVA #%d" % (slot_index + 1)
+			title_lbl.text = _I18n.t("strategy.reserve_slot", {"n": slot_index + 1})
 
 		title_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 		compound_lbl.text = board._compound_short_label(compound_id)

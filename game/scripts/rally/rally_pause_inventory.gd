@@ -6,6 +6,7 @@ var opened_from_results := false
 const HudPanelsScript := preload("res://scripts/rally/formula_hud_panels.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _TelemetrySidebarScene := preload("res://ui/screens/pause/pause_telemetry_sidebar.tscn")
 const _WorkshopScript := preload("res://scripts/rally/rally_service_workshop.gd")
 
@@ -164,13 +165,13 @@ func _build_modal_skeleton() -> void:
 	temp_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_hbox.add_child(temp_hbox)
 
-	ambient_temp_label = _add_header_temp_item(temp_hbox, "AMB")
+	ambient_temp_label = _add_header_temp_item(temp_hbox, _I18n.t("pause.ambient"))
 	var temp_sep := ColorRect.new()
 	temp_sep.custom_minimum_size = Vector2(1, 18)
 	temp_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	temp_sep.color = c_border
 	temp_hbox.add_child(temp_sep)
-	track_temp_label = _add_header_temp_item(temp_hbox, "PISTA")
+	track_temp_label = _add_header_temp_item(temp_hbox, _I18n.t("pause.track"))
 
 	close_button = Button.new()
 	close_button.text = "X"
@@ -228,8 +229,8 @@ func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
 		header_tabs_hbox.remove_child(child)
 		child.queue_free()
 	var specs := [
-		{"id": "wheels", "label": "RUEDAS"},
-		{"id": "repairs", "label": "REPARAR"},
+		{"id": "wheels", "label": _I18n.t("pause.tab_wheels")},
+		{"id": "repairs", "label": _I18n.t("pause.tab_repairs")},
 	]
 	var normalized_cat := "repairs" if active_category == "radiator" else active_category
 	for spec in specs:
@@ -451,11 +452,11 @@ func button(text: String, callback: Callable, parent: Node = null, custom_sound:
 	node.pressed.connect(callback)
 	node.custom_minimum_size = Vector2(0, 46)
 
-	if text == "Reanudar" or text.begins_with("Cambiar rueda") or text.begins_with("Reparación de radiador"):
+	if text == "Reanudar" or text == _I18n.t("pause.resume") or text.begins_with("Cambiar rueda") or text.begins_with("Reparación de radiador"):
 		_Theme.apply_tone_button(node, "gold", 20, 24, 10)
-	elif text.begins_with("Abandonar etapa") or text.begins_with("Descartar"):
+	elif text.begins_with("Abandonar etapa") or text.begins_with("Abandon stage") or text.begins_with("Descartar"):
 		_Theme.apply_tone_button(node, "danger", 18, 20, 10)
-	elif text.begins_with("Pedir rescate"):
+	elif text.begins_with("Pedir rescate") or text.begins_with("Request rescue"):
 		_Theme.apply_tone_button(node, "caution", 18, 20, 10)
 	else:
 		_Theme.apply_tone_button(node, "chrome", 18, 20, 10)
@@ -523,18 +524,18 @@ func show_menu() -> void:
 	if telemetry_panel != null:
 		telemetry_panel.visible = true
 	clear()
-	_update_header("Pausa", "")
+	_update_header(_I18n.t("pause.title"), "")
 	_update_telemetry_panel()
 
-	label("OPCIONES DISPONIBLES")
-	button("Reanudar", toggle)
-	button("Reparaciones · Taller 3D e inventario", show_inventory)
+	label(_I18n.t("pause.actions_header"))
+	button(_I18n.t("pause.resume"), toggle)
+	button(_I18n.t("pause.repairs_workshop"), show_inventory)
 	if has_quick_repairs():
-		_add_hint_label("Daño reparable en ruta: disponible en el taller 3D.")
-	button("Pedir rescate", request_rescue)
-	_add_hint_label("Reubica el vehículo sobre el trazado oficial (+30 s penalización fija).")
-	button("Abandonar etapa", abandon_stage)
-	_add_hint_label("Retirada oficial de la especial (DNF). Aplica reenganche (+300 s) para continuar el rally.")
+		_add_hint_label("Daño reparable en ruta: disponible en el taller 3D." if _I18n.get_locale() == "es" else "Repairable road damage available in the 3D workshop.")
+	button(_I18n.t("pause.rescue"), request_rescue)
+	_add_hint_label(_I18n.t("pause.rescue_hint"))
+	button(_I18n.t("pause.abandon"), abandon_stage)
+	_add_hint_label(_I18n.t("pause.abandon_hint"))
 
 
 func show_quick_repairs() -> void:

@@ -11,9 +11,11 @@ const _ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_f
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _ThemeBuilder := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _CatalogService := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _NoticeBannerScript := preload("res://ui/atoms/ui_notice_banner.gd")
 const _MainMenuViewScene := preload("res://ui/screens/main_menu/main_menu_view.tscn")
 const _CDIMainMenuViewScene := preload("res://ui/screens/main_menu/cdi_main_menu_view.tscn")
+const _OptionsViewScene := preload("res://ui/screens/main_menu/options_view.tscn")
 const _StageSelectViewScene := preload("res://ui/screens/main_menu/stage_select_view.tscn")
 const _CDIDayIntro := preload("res://ui/screens/main_menu/cdi_day_intro.gd")
 const _CarSelectViewScene := preload("res://ui/screens/main_menu/car_select_view.tscn")
@@ -139,11 +141,13 @@ var btn_livery_prev: Button
 var btn_livery_next: Button
 
 var selected_weather: String = "random"
+var screen_options: VBoxContainer
 var screen_weather_select: VBoxContainer
 var weather_buttons: Array[Button] = []
 var btn_weather_back: Button
 var btn_weather_confirm: Button
 var _main_menu_view: MainMenuView = null
+var _options_view: Control = null
 var _stage_select_view: Control = null
 var _car_select_view: Control = null
 var _weather_view: Control = null
@@ -192,11 +196,32 @@ func _ready() -> void:
 	_load_all_vehicle_specs()
 	_load_all_stage_routes()
 	_build_ui()
+	_I18n.subscribe(_on_locale_changed)
 	if _cdi_launch:
 		_start_cdi_menu_video.call_deferred()
 	else:
 		_ensure_menu_music()
 	show_main_menu()
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale_id: String) -> void:
+	_refresh_footer_labels()
+	if current_screen == "options":
+		badge_top.text = _I18n.t("options.badge_top")
+		badge_bottom.text = _I18n.t("options.badge_bottom")
+	elif current_screen == "weather_select":
+		badge_top.text = _I18n.t("weather.badge_top")
+		badge_bottom.text = _I18n.t("weather.badge_bottom")
+	elif current_screen == "stage_select":
+		badge_top.text = _I18n.t("stage_select.badge_top", {"mode": selected_mode.to_upper()})
+		badge_bottom.text = _I18n.t("stage_select.badge_bottom")
+	elif current_screen == "car_select":
+		badge_top.text = _I18n.t("car_select.badge_top")
+		badge_bottom.text = _I18n.t("car_select.badge_bottom")
 
 
 func _ensure_menu_music(video_active: bool = false) -> void:
@@ -230,7 +255,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif current_screen == "car_select":
 			show_stage_select()
 			get_viewport().set_input_as_handled()
-		elif current_screen == "stage_select":
+		elif current_screen == "stage_select" or current_screen == "options":
 			show_main_menu()
 			get_viewport().set_input_as_handled()
 	elif current_screen == "car_select" and not is_loading and not event.is_echo():
@@ -378,6 +403,7 @@ func _build_ui() -> void:
 	root_vbox.add_child(content_container)
 
 	_build_main_menu_screen()
+	_build_options_screen()
 	_build_stage_select_screen()
 	_build_car_select_screen()
 	_build_weather_select_screen()
@@ -438,13 +464,13 @@ func _refresh_footer_labels() -> void:
 		var cname := creator_name.strip_edges()
 		if cname.is_empty():
 			cname = DEFAULT_CREATOR_NAME
-		footer_hint.text = "Creador: %s" % cname
+		footer_hint.text = _I18n.t("common.creator", {"name": cname})
 	if footer_version != null:
 		var ver := _resolve_game_version()
 		if ver.to_lower().begins_with("v"):
 			footer_version.text = ver
 		else:
-			footer_version.text = "Versión %s" % ver
+			footer_version.text = _I18n.t("common.version", {"version": ver})
 
 
 # =============================================================================
@@ -462,12 +488,20 @@ func _build_main_menu_screen() -> void:
 	btn_championship = _main_menu_view.btn_championship
 	btn_exit = _main_menu_view.btn_exit
 	_main_menu_view.mode_selected.connect(_on_mode_selected)
+	_main_menu_view.options_requested.connect(show_options)
 	_main_menu_view.exit_requested.connect(func() -> void: get_tree().quit())
 	_main_menu_view.wire_focus()
 	if _cdi_launch:
 		_main_menu_view.mount_cdi_room(modal_panel)
 		_main_menu_view.video_player.bus = &"Music"
 		_main_menu_view.visibility_changed.connect(_on_cdi_menu_visibility_changed)
+
+
+func _build_options_screen() -> void:
+	_options_view = _OptionsViewScene.instantiate()
+	content_container.add_child(_options_view)
+	screen_options = _options_view as VBoxContainer
+	_options_view.back_requested.connect(show_main_menu)
 
 
 func _start_cdi_menu_video() -> void:
@@ -682,6 +716,8 @@ func _build_weather_select_screen() -> void:
 
 func show_main_menu() -> void:
 	current_screen = "menu"
+	if screen_options != null:
+		screen_options.hide()
 	screen_stage_select.hide()
 	screen_car_select.hide()
 	if screen_weather_select != null:
@@ -694,7 +730,7 @@ func show_main_menu() -> void:
 		header_hbox_ref.hide()
 	if header_line_ref != null:
 		header_line_ref.hide()
-	badge_top.text = "PANTALLA"
+	badge_top.text = _I18n.t("common.screen")
 	badge_bottom.text = "RALLY INCA"
 
 	if _cdi_launch:
@@ -702,6 +738,42 @@ func show_main_menu() -> void:
 	else:
 		_start_photo_slideshow()
 	call_deferred("_focus_mode_button")
+
+
+func show_options() -> void:
+	current_screen = "options"
+	screen_main_menu.hide()
+	screen_stage_select.hide()
+	screen_car_select.hide()
+	if screen_weather_select != null:
+		screen_weather_select.hide()
+	if _options_view != null:
+		_options_view.clear_status()
+		_options_view.refresh_translations()
+		_options_view.show()
+		RallyUITheme.transition_control(_options_view, true)
+	_hide_status()
+
+	if header_hbox_ref != null:
+		header_hbox_ref.show()
+	if header_line_ref != null:
+		header_line_ref.show()
+	if header_subtitle != null:
+		header_subtitle.hide()
+	if header_badge_vbox != null:
+		header_badge_vbox.show()
+	badge_top.text = _I18n.t("options.badge_top")
+	badge_bottom.text = _I18n.t("options.badge_bottom")
+
+	_stop_photo_slideshow(false)
+	call_deferred("_focus_options_control")
+
+
+func _focus_options_control() -> void:
+	if _options_view != null and _options_view.has_method("get_default_focus_control"):
+		var ctrl := _options_view.call("get_default_focus_control") as Control
+		if ctrl != null:
+			ctrl.grab_focus()
 
 
 func _focus_mode_button() -> void:
@@ -714,6 +786,8 @@ func _focus_mode_button() -> void:
 func show_stage_select() -> void:
 	current_screen = "stage_select"
 	screen_main_menu.hide()
+	if screen_options != null:
+		screen_options.hide()
 	screen_car_select.hide()
 	if screen_weather_select != null:
 		screen_weather_select.hide()
@@ -729,8 +803,8 @@ func show_stage_select() -> void:
 		header_subtitle.hide()
 	if header_badge_vbox != null:
 		header_badge_vbox.hide()
-	badge_top.text = "MODO: " + selected_mode.to_upper()
-	badge_bottom.text = "SELECCIONAR TRAMO"
+	badge_top.text = _I18n.t("stage_select.badge_top", {"mode": selected_mode.to_upper()})
+	badge_bottom.text = _I18n.t("stage_select.badge_bottom")
 
 	_stop_photo_slideshow(false)
 	_update_stage_card_widths()
@@ -757,6 +831,8 @@ func show_car_select() -> void:
 		]
 	current_screen = "car_select"
 	screen_main_menu.hide()
+	if screen_options != null:
+		screen_options.hide()
 	screen_stage_select.hide()
 	if screen_weather_select != null:
 		screen_weather_select.hide()
@@ -772,8 +848,8 @@ func show_car_select() -> void:
 		header_subtitle.hide()
 	if header_badge_vbox != null:
 		header_badge_vbox.hide()
-	badge_top.text = "TRAMO: " + selected_stage_id.to_upper()
-	badge_bottom.text = "SELECCIONAR COCHE"
+	badge_top.text = _I18n.t("car_select.badge_top")
+	badge_bottom.text = _I18n.t("car_select.badge_bottom")
 
 	_stop_photo_slideshow()
 	_preview_car(selected_car_key)
@@ -799,6 +875,8 @@ func _focus_car_button() -> void:
 func show_weather_select() -> void:
 	current_screen = "weather_select"
 	screen_main_menu.hide()
+	if screen_options != null:
+		screen_options.hide()
 	screen_stage_select.hide()
 	screen_car_select.hide()
 	if screen_weather_select != null:
@@ -814,8 +892,8 @@ func show_weather_select() -> void:
 		header_subtitle.hide()
 	if header_badge_vbox != null:
 		header_badge_vbox.show()
-	badge_top.text = "CONDICIÓN"
-	badge_bottom.text = "CLIMA INICIAL"
+	badge_top.text = _I18n.t("weather.badge_top")
+	badge_bottom.text = _I18n.t("weather.badge_bottom")
 
 	_stop_photo_slideshow(false)
 	_update_weather_cards_visuals()
@@ -1208,7 +1286,8 @@ func _load_all_vehicle_specs() -> void:
 			"engine_type": str(v_data.get("EngineType", "I4")),
 			"power_str": "%d CV (%d kW)" % [cv, kw],
 			"power_sub": "@ %d RPM" % int(round(peak_rpm_val if peak_rpm_val > 0 else max_rpm)),
-			"gears_str": "%d marchas" % gears,
+			"gears_count": gears,
+			"gears_str": _I18n.t("car_select.spec_gears_val", {"n": gears}),
 			"gears_sub": "Manual sincronizada",
 			"wb_str": "%.2f m" % wb,
 			"wb_sub": "Distancia entre ejes",

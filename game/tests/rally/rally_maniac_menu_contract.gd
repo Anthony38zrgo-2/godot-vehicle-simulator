@@ -37,9 +37,9 @@ func test_menu_structure_and_order() -> void:
 	check(menu_scene.main_menu_title != null and menu_scene.main_menu_title.text == "Rally Inca", "El título principal centrado debe ser 'Rally Inca'")
 	var title_font = menu_scene.header_title.get_theme_font("font")
 	check(title_font != null and (title_font.resource_path.ends_with("bungee_regular.tres") or (title_font is FontVariation and title_font.base_font != null and title_font.base_font.resource_path.ends_with("Bungee-Regular.ttf"))), "El título principal debe usar Bungee Regular")
-	check(menu_scene.btn_race != null and menu_scene.btn_race.text == "Race", "Primer botón debe ser Race")
-	check(menu_scene.btn_options != null and menu_scene.btn_options.text == "Options" and menu_scene.btn_options.disabled, "Segundo botón debe ser Options (inhabilitado)")
-	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Exit", "Tercer botón debe ser Exit")
+	check(menu_scene.btn_race != null and menu_scene.btn_race.text == "Correr", "Primer botón debe ser Correr (ESP por defecto)")
+	check(menu_scene.btn_options != null and menu_scene.btn_options.text == "Opciones" and not menu_scene.btn_options.disabled, "Segundo botón debe ser Opciones (habilitado)")
+	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Salir", "Tercer botón debe ser Salir")
 
 	# Verificar orden en el contenedor horizontal de botones (dock inferior)
 	var btn_parent = menu_scene.btn_race.get_parent()
@@ -49,12 +49,12 @@ func test_menu_structure_and_order() -> void:
 		if child is Button:
 			btn_children.append(child)
 	check(btn_children.size() == 3, "Debe haber exactamente 3 botones en el contenedor principal")
-	check(btn_children[0] == menu_scene.btn_race, "Orden 1: Race")
-	check(btn_children[1] == menu_scene.btn_options, "Orden 2: Options")
-	check(btn_children[2] == menu_scene.btn_exit, "Orden 3: Exit")
-	check(menu_scene.btn_race.focus_neighbor_right == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal derecho: Race -> Exit")
-	check(menu_scene.btn_race.focus_neighbor_left == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal izquierdo cíclico: Race -> Exit")
-	check(menu_scene.btn_exit.focus_neighbor_right == menu_scene.btn_exit.get_path_to(menu_scene.btn_race), "Foco horizontal derecho cíclico: Exit -> Race")
+	check(btn_children[0] == menu_scene.btn_race, "Orden 1: Race/Correr")
+	check(btn_children[1] == menu_scene.btn_options, "Orden 2: Options/Opciones")
+	check(btn_children[2] == menu_scene.btn_exit, "Orden 3: Exit/Salir")
+	check(menu_scene.btn_race.focus_neighbor_right == menu_scene.btn_race.get_path_to(menu_scene.btn_options), "Foco horizontal derecho: Correr -> Opciones")
+	check(menu_scene.btn_race.focus_neighbor_left == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal izquierdo cíclico: Correr -> Salir")
+	check(menu_scene.btn_exit.focus_neighbor_right == menu_scene.btn_exit.get_path_to(menu_scene.btn_race), "Foco horizontal derecho cíclico: Salir -> Correr")
 	await process_frame
 	check(menu_scene.size.y > 0.0 and btn_parent.global_position.y > menu_scene.size.y * 0.6, "El dock horizontal debe situarse en la zona inferior")
 	check(menu_scene.btn_options.global_position.x > menu_scene.btn_race.global_position.x and menu_scene.btn_exit.global_position.x > menu_scene.btn_options.global_position.x, "Los botones deben distribuirse horizontalmente de izquierda a derecha")
@@ -86,7 +86,7 @@ func test_navigation_and_focus() -> void:
 
 	for i in range(10):
 		var expected_id := "russia_stage%d" % (i + 1)
-		var expected_label := "Russia Stage %d" % (i + 1)
+		var expected_label := "Rusia Tramo %d" % (i + 1)
 		var btn: Button = menu_scene.stage_buttons[i]
 		check(btn.text == expected_label, "Texto tramo %d: %s" % [i + 1, expected_label])
 		check(str(btn.get_meta("stage_id", "")) == expected_id, "ID interno tramo %d: %s" % [i + 1, expected_id])

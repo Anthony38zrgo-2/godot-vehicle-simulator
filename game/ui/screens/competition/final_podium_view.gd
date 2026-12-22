@@ -5,6 +5,7 @@ extends VBoxContainer
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _PodiumCardScript := preload("res://ui/molecules/ui_podium_card.gd")
 const _StatCardScript := preload("res://ui/molecules/ui_stat_card.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 
 func populate_podium_cards(target_vbox: VBoxContainer, rows: Array, points: Dictionary, clock_cb: Callable) -> void:
@@ -21,7 +22,7 @@ func populate_podium_cards(target_vbox: VBoxContainer, rows: Array, points: Dict
 		if is_player:
 			player_in_top3 = true
 		var rank := i + 1
-		var pts_str := "%d PTS" % int(total_points_dict.get(pid, 0))
+		var pts_str := _I18n.t("podium.pts_suffix", {"pts": int(total_points_dict.get(pid, 0))})
 		var car_team := str(r.get("car", "")) + " · " + str(r.get("team", ""))
 		var card := _PodiumCardScript.new()
 		card.configure(rank, str(r.get("name", "")), car_team, str(clock_cb.call(r.get("grand_total_ms"))), pts_str, is_player)
@@ -39,11 +40,11 @@ func populate_podium_cards(target_vbox: VBoxContainer, rows: Array, points: Dict
 			var p_gen := int((points.get("general", {}) as Dictionary).get("player", 0))
 			var p_sun := int((points.get("sunday", {}) as Dictionary).get("player", 0))
 			var p_pwr := int((points.get("power", {}) as Dictionary).get("player", 0))
-			var p_sub := "General: %d pts · Domingo: %d pts · Power Stage: %d pts" % [p_gen, p_sun, p_pwr]
+			var p_sub := _I18n.t("podium.player_breakdown", {"gen": p_gen, "sun": p_sun, "pwr": p_pwr})
 			var card := _StatCardScript.new()
 			card.set_stat(
-				("Tu posición final: P%d" % p_rank).to_upper(),
-				"%d PUNTOS TOTALES" % p_total,
+				_I18n.t("podium.player_final_pos", {"rank": p_rank}),
+				_I18n.t("podium.player_total_pts", {"pts": p_total}),
 				p_sub,
 				_Tokens.get_color("text_gold_soft"),
 				_Tokens.get_color("text_muted")

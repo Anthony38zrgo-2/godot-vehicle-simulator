@@ -5,6 +5,7 @@ extends Control
 ## neumáticos 3D entre el coche (FL/FR/RL/RR), maletero y parque de asistencia.
 
 const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 const RECT_CAR := Rect2(848.0, 198.0, 196.0, 444.0)
 const MOUNTED_RECTS: Array[Rect2] = [
@@ -373,7 +374,7 @@ class GarageTireSlot3D extends Control:
 			life_bar.size = Vector2(size.x - 144.0, 5.0)
 
 			unload_btn = Button.new()
-			unload_btn.text = "SACAR"
+			unload_btn.text = _I18n.t("garage.unload")
 			unload_btn.position = Vector2(size.x - 62.0, size.y - 30.0)
 			unload_btn.size = Vector2(54.0, 24.0)
 			unload_btn.focus_mode = Control.FOCUS_NONE
@@ -419,7 +420,7 @@ class GarageTireSlot3D extends Control:
 			wheel_view.visible = false
 			life_bar.visible = false
 			title_lbl.text = "LIBRE #%d" % (slot_index + 1)
-			compound_lbl.text = "MALETERO VACÍO"
+			compound_lbl.text = _I18n.t("garage.trunk_empty")
 			compound_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
 			sub_lbl.text = "Arrastra rueda del parque"
 			sub_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
@@ -449,11 +450,11 @@ class GarageTireSlot3D extends Control:
 		if slot_kind == "mounted":
 			title_lbl.visible = true
 			title_lbl.text = codes[clampi(slot_index, 0, 3)]
-			sub_lbl.text = "VIDA %.0f%%" % life_pct
+			sub_lbl.text = _I18n.t("garage.life_pct", {"pct": "%.0f" % life_pct})
 		else:
 			title_lbl.text = ""
 			title_lbl.visible = false
-			sub_lbl.text = "VIDA %.0f%%" % life_pct
+			sub_lbl.text = _I18n.t("garage.life_pct", {"pct": "%.0f" % life_pct})
 
 		var short_lbl := str(g.call("_compound_label", cid, true)) if is_instance_valid(g) else cid.to_upper()
 		compound_lbl.text = short_lbl

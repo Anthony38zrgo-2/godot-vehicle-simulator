@@ -12,6 +12,7 @@ const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Presenter := preload("res://scripts/ui/services/garage_setup_presenter.gd")
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _TabBarScene := preload("res://ui/molecules/ui_tab_bar.tscn")
 const _StageTabScene := preload("res://ui/screens/garage/garage_stage_tab.tscn")
 const _ChassisTabScene := preload("res://ui/screens/garage/garage_chassis_tab.tscn")
@@ -309,13 +310,14 @@ func _build_ui_tree() -> void:
 	if not layout_tabs.is_empty():
 		for t in layout_tabs:
 			if t is Dictionary:
-				tab_specs.append({"id": str(t.get("id", "")), "label": str(t.get("label", ""))})
+				var tid := str(t.get("id", ""))
+				tab_specs.append({"id": tid, "label": _I18n.t("garage.tabs." + tid, {}, str(t.get("label", "")))})
 	else:
 		tab_specs = [
-			{"id": "stage", "label": "1 · TRAMO"},
-			{"id": "chassis", "label": "2 · CHASIS Y FRENOS"},
-			{"id": "powertrain", "label": "3 · MOTOR Y CAJA"},
-			{"id": "strategy", "label": "4 · RUEDAS Y CARGA"},
+			{"id": "stage", "label": _I18n.t("garage.tabs.stage")},
+			{"id": "chassis", "label": _I18n.t("garage.tabs.chassis")},
+			{"id": "powertrain", "label": _I18n.t("garage.tabs.powertrain")},
+			{"id": "strategy", "label": _I18n.t("garage.tabs.strategy")},
 		]
 	_tab_bar.set_tabs(tab_specs, 0)
 	_tab_bar.tab_selected.connect(func(idx: int, _tid: String) -> void:
@@ -405,7 +407,7 @@ func _build_ui_tree() -> void:
 
 	cancel_button = Button.new()
 	cancel_button.name = "CancelButton"
-	cancel_button.text = "VOLVER A SELECCIÓN DE NEUMÁTICOS"
+	cancel_button.text = _I18n.t("garage.back_to_tires")
 	cancel_button.custom_minimum_size = Vector2(276, 46)
 	cancel_button.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(cancel_button, "chrome", 14, 16, 8)
@@ -422,7 +424,7 @@ func _build_ui_tree() -> void:
 
 	reset_button = Button.new()
 	reset_button.name = "ResetButton"
-	reset_button.text = "VOLVER A SERIE"
+	reset_button.text = _I18n.t("garage.back_to_stock")
 	reset_button.custom_minimum_size = Vector2(168, 46)
 	reset_button.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(reset_button, "chrome", 14, 14, 8)
@@ -431,7 +433,7 @@ func _build_ui_tree() -> void:
 
 	apply_button = Button.new()
 	apply_button.name = "ApplyButton"
-	apply_button.text = "CORRER"
+	apply_button.text = _I18n.t("garage.run_stage").replace(" ▶", "")
 	apply_button.custom_minimum_size = Vector2(156, 46)
 	apply_button.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(apply_button, "gold", 15, 16, 8)
@@ -463,7 +465,7 @@ func _build_overlays() -> void:
 	_profile_dropdown_panel.add_child(pd_v)
 
 	var p_hdr := Label.new()
-	p_hdr.text = "BASES RÁPIDAS (1 CLIC)"
+	p_hdr.text = _I18n.t("garage.profiles_quick")
 	_Theme.apply_label(p_hdr, "accent", 12, false, true)
 	pd_v.add_child(p_hdr)
 
@@ -474,12 +476,12 @@ func _build_overlays() -> void:
 	pd_v.add_child(preset_grid)
 	for preset in _Presenter.get_surface_presets():
 		var pb := Button.new()
-		pb.text = str(preset.get("title", "BASE"))
+		var pid := str(preset.get("id", ""))
+		pb.text = _I18n.t("garage.preset_" + pid, {}, str(preset.get("title", "BASE")))
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.custom_minimum_size = Vector2(0, 38)
 		pb.focus_mode = Control.FOCUS_NONE
 		_Theme.apply_tone_button(pb, "chrome", 11, 8, 4)
-		var pid := str(preset.get("id", ""))
 		pb.pressed.connect(func() -> void:
 			_apply_surface_preset(pid)
 			profile_dropdown_open = false
@@ -487,7 +489,7 @@ func _build_overlays() -> void:
 		)
 		preset_grid.add_child(pb)
 	var factory_btn := Button.new()
-	factory_btn.text = "DE SERIE (BASE)"
+	factory_btn.text = _I18n.t("garage.profiles_stock")
 	factory_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	factory_btn.custom_minimum_size = Vector2(0, 38)
 	factory_btn.focus_mode = Control.FOCUS_NONE
@@ -501,12 +503,12 @@ func _build_overlays() -> void:
 	var my_row := HBoxContainer.new()
 	pd_v.add_child(my_row)
 	var my_lbl := Label.new()
-	my_lbl.text = "MIS PERFILES"
+	my_lbl.text = _I18n.t("garage.profiles_mine")
 	my_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(my_lbl, "primary", 12, false, true)
 	my_row.add_child(my_lbl)
 	var new_p_btn := Button.new()
-	new_p_btn.text = "+ NUEVO PERFIL"
+	new_p_btn.text = _I18n.t("garage.profiles_new")
 	new_p_btn.focus_mode = Control.FOCUS_NONE
 	_Theme.apply_tone_button(new_p_btn, "gold", 11, 10, 4)
 	new_p_btn.pressed.connect(func() -> void:
@@ -837,13 +839,16 @@ func _sync_ui() -> void:
 	var clean_stage_title := circuit_name.to_upper()
 	if clean_stage_title.begins_with("INICIO · "):
 		clean_stage_title = clean_stage_title.substr("INICIO · ".length())
+	if _I18n.get_locale() == "es":
+		clean_stage_title = clean_stage_title.replace("STAGE ", "TRAMO ")
 	_stage_title_lbl.text = clean_stage_title
-	_profile_btn.text = "PERFIL: %s  %s" % [active_setup_name.to_upper(), "▲" if profile_dropdown_open else "▼"]
-	_save_btn.text = "GUARDAR" if (selected_setup_id >= 0 or active_setup_id >= 0) else "GUARDAR COMO"
+	var profile_display := _I18n.t("garage.current_setup") if active_setup_name == "REGLAJE ACTUAL" else active_setup_name.to_upper()
+	_profile_btn.text = "%s  %s" % [_I18n.t("garage.profile_prefix", {"name": profile_display}), "▲" if profile_dropdown_open else "▼"]
+	_save_btn.text = _I18n.t("garage.save") if (selected_setup_id >= 0 or active_setup_id >= 0) else _I18n.t("garage.save_as")
 	_tab_bar.select_tab(page, false)
 
 	var changed := _dirty_field_count()
-	_dirty_badge_lbl.text = ("%d CAMBIO%s SIN APLICAR" % [changed, "" if changed == 1 else "S"]) if changed > 0 else ""
+	_dirty_badge_lbl.text = (_I18n.t("garage.unsaved_one") if changed == 1 else _I18n.t("garage.unsaved_many", {"n": changed})) if changed > 0 else ""
 
 	_stage_tab.visible = (page == 0)
 	_chassis_tab.visible = (page == 1)
@@ -875,16 +880,16 @@ func _sync_ui() -> void:
 			p_sum += wp
 			corner_p.append(wp)
 			corner_t.append(_wheel_temperature(i))
-		var status_txt := "MALETERO %d/%d (+%d KG) · PARQUE %d" % [draft_spare_ids.size(), _tire_capacity(), draft_spare_ids.size() * 18, draft_stock_ids.size()]
+		var status_txt := _I18n.t("garage.status_trunk_park", {"cur": draft_spare_ids.size(), "max": _tire_capacity(), "kg": draft_spare_ids.size() * 18, "stock": draft_stock_ids.size()})
 		var status_col := _Tokens.get_color("text_muted")
 		if selected_pool_tire_id >= 0:
-			status_txt += " · ELIGE DESTINO PARA #%d" % selected_pool_tire_id
+			status_txt += _I18n.t("garage.status_pick_dest", {"id": selected_pool_tire_id})
 			status_col = _Tokens.get_color("accent_rally")
 		elif not _may_service_tires():
-			status_txt += " · BLOQUEADO EN TRAMO"
+			status_txt += _I18n.t("garage.status_locked_stage")
 			status_col = _Tokens.get_color("status_danger")
 		elif not compound_change_allowed:
-			status_txt += " · BLOQUEADO EN ESTA PARADA"
+			status_txt += _I18n.t("garage.status_locked_stop")
 			status_col = _Tokens.get_color("status_danger")
 		var comp_labels := {}
 		for cid in _available_compound_ids():
@@ -917,10 +922,10 @@ func _sync_ui() -> void:
 	if _modal_overlay != null:
 		_modal_overlay.visible = not modal_mode.is_empty()
 		if _modal_overlay.visible:
-			_modal_title_lbl.text = "PERFIL" if modal_mode == "name" else "CONFIRMACIÓN"
+			_modal_title_lbl.text = _I18n.t("garage.modal_profile") if modal_mode == "name" else _I18n.t("garage.modal_confirm")
 			_modal_input.visible = (modal_mode == "name")
 			if modal_mode == "name":
-				_modal_msg_lbl.text = "NOMBRE DEL REGLAJE (ENTER GUARDA · ESC CANCELA)"
+				_modal_msg_lbl.text = _I18n.t("garage.modal_name_prompt")
 				if _modal_input.text != modal_text:
 					_modal_input.text = modal_text
 				if not _modal_input.has_focus():
@@ -931,9 +936,9 @@ func _sync_ui() -> void:
 				for row in setup_rows:
 					if int(row.get("id", -1)) == selected_setup_id:
 						sname = str(row.get("name", sname))
-				_modal_msg_lbl.text = "¿ELIMINAR «%s»?\nESTA ACCIÓN NO SE PUEDE DESHACER." % sname.to_upper()
+				_modal_msg_lbl.text = _I18n.t("garage.modal_delete_prompt", {"name": sname.to_upper()})
 			else:
-				_modal_msg_lbl.text = "¿DESCARTAR CAMBIOS SIN APLICAR?\nSE PERDERÁN LOS AJUSTES DE ESTA SESIÓN."
+				_modal_msg_lbl.text = _I18n.t("garage.modal_discard_prompt")
 
 	_refresh_footer_notice()
 	_sync_strategy_board()
@@ -954,7 +959,7 @@ func _rebuild_profile_list() -> void:
 		child.queue_free()
 	if setup_rows.is_empty():
 		var empty_l := Label.new()
-		empty_l.text = "SIN PERFILES GUARDADOS PARA ESTE TRAMO"
+		empty_l.text = _I18n.t("garage.profiles_empty")
 		empty_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_Theme.apply_label(empty_l, "muted", 10, false, false)
 		_profile_list_vbox.add_child(empty_l)
@@ -981,7 +986,7 @@ func _rebuild_profile_list() -> void:
 		)
 		h.add_child(load_b)
 		var upd_b := Button.new()
-		upd_b.text = "ACT."
+		upd_b.text = _I18n.t("garage.btn_update")
 		upd_b.focus_mode = Control.FOCUS_NONE
 		_Theme.apply_tone_button(upd_b, "chrome", 10, 6, 4)
 		upd_b.pressed.connect(func() -> void:

@@ -5,6 +5,7 @@ extends Control
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Presenter := preload("res://scripts/ui/services/garage_setup_presenter.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _RoutePreviewScript := preload("res://ui/organisms/ui_route_preview.gd")
 const _ChartScript := preload("res://ui/organisms/ui_telemetry_chart.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
@@ -36,7 +37,7 @@ func _ensure_nodes() -> void:
 	var c_subtle := _Tokens.get_color("border_subtle")
 
 	# Left group: Route & Weather (36, 156, 636, 518)
-	var left_panel := _make_group(Rect2(36, 156, 636, 518), "TRAZADO Y METEOROLOGÍA", c_card, c_subtle, r)
+	var left_panel := _make_group(Rect2(36, 156, 636, 518), _I18n.t("garage.section_route_weather"), c_card, c_subtle, r)
 	add_child(left_panel)
 	var l_vbox := left_panel.get_meta("body") as VBoxContainer
 
@@ -44,9 +45,9 @@ func _ensure_nodes() -> void:
 	chips_row.add_theme_constant_override("separation", 8)
 	chips_row.custom_minimum_size = Vector2(0, 44)
 	l_vbox.add_child(chips_row)
-	_chip_dist_val = _add_chip(chips_row, "DISTANCIA", c_well, c_subtle, r)
-	_chip_weather_val = _add_chip(chips_row, "CLIMA", c_well, c_subtle, r)
-	_chip_temp_val = _add_chip(chips_row, "AIRE / PISTA", c_well, c_subtle, r)
+	_chip_dist_val = _add_chip(chips_row, _I18n.t("garage.distance"), c_well, c_subtle, r)
+	_chip_weather_val = _add_chip(chips_row, _I18n.t("garage.weather"), c_well, c_subtle, r)
+	_chip_temp_val = _add_chip(chips_row, _I18n.t("garage.air_track"), c_well, c_subtle, r)
 
 	var map_wrap := PanelContainer.new()
 	map_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -63,12 +64,12 @@ func _ensure_nodes() -> void:
 	l_vbox.add_child(_sectors_hbox)
 
 	# Right top: Terrain Composition (684, 156, 560, 256)
-	var terrain_panel := _make_group(Rect2(684, 156, 560, 256), "COMPOSICIÓN DEL TERRENO", c_card, c_subtle, r)
+	var terrain_panel := _make_group(Rect2(684, 156, 560, 256), _I18n.t("garage.section_terrain"), c_card, c_subtle, r)
 	add_child(terrain_panel)
 	_terrain_vbox = terrain_panel.get_meta("body") as VBoxContainer
 
 	# Right bottom: Altitude Profile (684, 424, 560, 250)
-	var alt_panel := _make_group(Rect2(684, 424, 560, 250), "PERFIL DE ALTITUD", c_card, c_subtle, r)
+	var alt_panel := _make_group(Rect2(684, 424, 560, 250), _I18n.t("garage.section_altitude"), c_card, c_subtle, r)
 	add_child(alt_panel)
 	var alt_body := alt_panel.get_meta("body") as VBoxContainer
 	_altitude_chart = _ChartScript.new()
@@ -176,9 +177,10 @@ func populate(data: Dictionary) -> void:
 		var sec_n := clampi(sectors.size(), 4, 5) if not sectors.is_empty() else 4
 		for si in sec_n:
 			sec_labels.append("S%d" % (si + 1))
-		_altitude_chart.set_altitude_profile(pts, min_h, max_h, sec_labels, "ALTITUD: %d m — %d m" % [roundi(min_h), roundi(max_h)], gold)
+		_altitude_chart.set_altitude_profile(pts, min_h, max_h, sec_labels, _I18n.t("garage.altitude_range", {"min": roundi(min_h), "max": roundi(max_h)}), gold)
 	else:
-		_altitude_chart.set_altitude_profile(PackedVector2Array(), 0.0, 100.0, ["S1", "S2", "S3", "S4"], "SIN PERFIL DE ALTITUD", gold)
+		var empty_sec: Array[String] = ["S1", "S2", "S3", "S4"]
+		_altitude_chart.set_altitude_profile(PackedVector2Array(), 0.0, 100.0, empty_sec, _I18n.t("garage.altitude_none"), gold)
 
 
 func _make_group(rect: Rect2, caption: String, bg: Color, border: Color, radius: int) -> PanelContainer:

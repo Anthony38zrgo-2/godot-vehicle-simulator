@@ -4,9 +4,11 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _CDI_REFERENCE_FRAME := Rect2(1700, 140, 1040, 900)
 
 signal mode_selected(mode_id: String)
+signal options_requested
 signal exit_requested
 
 var title_label: Label
@@ -23,6 +25,12 @@ var _bar_margin: MarginContainer
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+	refresh_translations()
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
 
 
 func _ensure_nodes() -> void:
@@ -168,28 +176,43 @@ func mount_cdi_room(overlay: Control) -> void:
 
 
 func _build_actions() -> void:
-	btn_race = _make_action_btn("Race", func() -> void: mode_selected.emit("championship"))
+	btn_race = _make_action_btn(_I18n.t("main_menu.race"), func() -> void: mode_selected.emit("championship"))
 	btn_championship = btn_race
 	buttons_box.add_child(btn_race)
 	if video_player == null:
 		buttons_box.add_child(_make_sep())
-	btn_options = _make_action_btn("Options", func() -> void: pass)
-	btn_options.disabled = true
-	btn_options.focus_mode = Control.FOCUS_NONE
-	btn_options.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	btn_options = _make_action_btn(_I18n.t("main_menu.options"), func() -> void: options_requested.emit())
+	btn_options.disabled = false
+	btn_options.focus_mode = Control.FOCUS_ALL
+	btn_options.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	buttons_box.add_child(btn_options)
 	if video_player == null:
 		buttons_box.add_child(_make_sep())
-	btn_exit = _make_action_btn("Exit", func() -> void: exit_requested.emit())
+	btn_exit = _make_action_btn(_I18n.t("main_menu.exit"), func() -> void: exit_requested.emit())
 	buttons_box.add_child(btn_exit)
+
+
+func _on_locale_changed(_locale_id: String) -> void:
+	refresh_translations()
+
+
+func refresh_translations() -> void:
+	if title_label != null:
+		title_label.text = _I18n.t("main_menu.title")
+	if btn_race != null:
+		btn_race.text = _I18n.t("main_menu.race")
+	if btn_options != null:
+		btn_options.text = _I18n.t("main_menu.options")
+	if btn_exit != null:
+		btn_exit.text = _I18n.t("main_menu.exit")
 
 
 func wire_focus() -> void:
 	_ensure_nodes()
 	if video_player != null:
-		_Focus.wire_vertical_cycle([btn_race, btn_exit])
+		_Focus.wire_vertical_cycle([btn_race, btn_options, btn_exit])
 	else:
-		_Focus.wire_horizontal_cycle([btn_race, btn_exit])
+		_Focus.wire_horizontal_cycle([btn_race, btn_options, btn_exit])
 
 
 func get_default_focus_control() -> Control:

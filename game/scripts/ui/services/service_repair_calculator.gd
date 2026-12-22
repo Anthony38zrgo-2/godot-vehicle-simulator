@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure service calculating rally service park repair minutes, tire costs, and overtime penalties.
 
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 
 static func resolve_service_costs(window: Dictionary, event_doc: Dictionary = {}) -> Dictionary:
@@ -23,7 +24,7 @@ static func get_parts_dict() -> Dictionary:
 	var doc := _Catalog.get_service_parts()
 	for entry in doc.get("parts", []):
 		if entry is Dictionary:
-			out[str(entry.get("id", ""))] = [str(entry.get("label", "")), float(entry.get("max_minutes", 10.0))]
+			out[str(entry.get("id", ""))] = [_I18n.resolve_text(entry.get("label", "")), float(entry.get("max_minutes", 10.0))]
 	return out
 
 

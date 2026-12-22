@@ -4,6 +4,7 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 signal car_pressed(car_key: String)
 signal confirm_pressed
@@ -55,11 +56,53 @@ var _car_header: HBoxContainer
 var _car_sub: Label
 var _cars_vbox: VBoxContainer
 var _swatch_row: HBoxContainer
+var _livery_hint_lbl: Label
+var _spec_title_labels: Dictionary = {}
+var _tier_header_labels: Dictionary = {}
+var _last_specs: Dictionary = {}
 var _initialized: bool = false
 
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+	refresh_translations()
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale_id: String) -> void:
+	refresh_translations()
+
+
+func refresh_translations() -> void:
+	if not _initialized:
+		return
+	if _livery_hint_lbl != null:
+		_livery_hint_lbl.text = "◀ / ▶  " + _I18n.t("car_select.livery_change")
+	if btn_back != null:
+		btn_back.text = _I18n.t("car_select.back")
+	if btn_confirm != null:
+		btn_confirm.text = _I18n.t("car_select.confirm")
+	for key in _spec_title_labels:
+		var lbl: Label = _spec_title_labels[key] as Label
+		if lbl != null and is_instance_valid(lbl):
+			lbl.text = _I18n.t("car_select." + str(key)).to_upper()
+	for tid in _tier_header_labels:
+		var lbl: Label = _tier_header_labels[tid] as Label
+		if lbl != null and is_instance_valid(lbl):
+			lbl.text = _tier_label_for(str(tid))
+	if not _last_specs.is_empty():
+		var gc := int(_last_specs.get("gears_count", 0))
+		if gc > 0 and spec_gears_val != null:
+			spec_gears_val.text = _I18n.t("car_select.spec_gears_val", {"n": gc})
+
+
+func _tier_label_for(tid: String, fallback: String = "") -> String:
+	var key := "car_select.tier_" + tid.to_lower()
+	return _I18n.t(key, {}, fallback if not fallback.is_empty() else tid.to_upper())
 
 
 func _ensure_nodes() -> void:
@@ -233,6 +276,7 @@ func _ensure_nodes() -> void:
 	diff_row.alignment = BoxContainer.ALIGNMENT_END
 	diff_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	diff_row.add_theme_constant_override("separation", 10)
+	diff_row.hide()
 
 	preview_handling_note = diff_row.get_node_or_null("HandlingNote") as Label
 	if preview_handling_note == null:
@@ -356,7 +400,8 @@ func _ensure_nodes() -> void:
 	livery_header.add_child(liv_sp)
 
 	var livery_hint := Label.new()
-	livery_hint.text = "◀ / ▶  CAMBIAR COLOR"
+	_livery_hint_lbl = livery_hint
+	livery_hint.text = "◀ / ▶  " + _I18n.t("car_select.livery_change")
 	livery_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	livery_hint.add_theme_font_override("font", _Tokens.get_font("medium"))
 	livery_hint.add_theme_font_size_override("font_size", 9)
@@ -407,12 +452,12 @@ func _ensure_nodes() -> void:
 
 	spec_power_val = Label.new()
 	spec_power_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Potencia", spec_power_val, spec_power_sub, 1.0))
+	specs_strip.add_child(_make_spec_item(_I18n.t("car_select.spec_power"), spec_power_val, spec_power_sub, 1.0, "spec_power"))
 	specs_strip.add_child(_make_spec_divider())
 
 	spec_gears_val = Label.new()
 	spec_gears_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Marchas", spec_gears_val, spec_gears_sub, 1.0))
+	specs_strip.add_child(_make_spec_item(_I18n.t("car_select.spec_gears"), spec_gears_val, spec_gears_sub, 1.0, "spec_gears"))
 	specs_strip.add_child(_make_spec_divider())
 
 	# Nodos ocultos de Batalla y Trochas (mantenidos por compatibilidad de API)
@@ -430,12 +475,12 @@ func _ensure_nodes() -> void:
 
 	spec_mass_val = Label.new()
 	spec_mass_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Peso Mínimo", spec_mass_val, spec_mass_sub, 1.0))
+	specs_strip.add_child(_make_spec_item(_I18n.t("car_select.spec_mass"), spec_mass_val, spec_mass_sub, 1.0, "spec_mass"))
 	specs_strip.add_child(_make_spec_divider())
 
 	spec_layout_val = Label.new()
 	spec_layout_sub = Label.new()
-	specs_strip.add_child(_make_spec_item("Configuración", spec_layout_val, spec_layout_sub, 1.0))
+	specs_strip.add_child(_make_spec_item(_I18n.t("car_select.spec_layout"), spec_layout_val, spec_layout_sub, 1.0, "spec_layout"))
 
 	# Bottom bar
 	var bottom_bar := get_node_or_null("BottomBar") as HBoxContainer
@@ -450,7 +495,7 @@ func _ensure_nodes() -> void:
 		btn_back = Button.new()
 		btn_back.name = "BackButton"
 		bottom_bar.add_child(btn_back)
-	btn_back.text = "◀ Volver"
+	btn_back.text = _I18n.t("car_select.back")
 	btn_back.custom_minimum_size = Vector2(140, 42)
 	_Theme.apply_tone_button(btn_back, "chrome", 16, 18, 10)
 	btn_back.pressed.connect(func() -> void: back_requested.emit())
@@ -467,7 +512,7 @@ func _ensure_nodes() -> void:
 		btn_confirm = Button.new()
 		btn_confirm.name = "ConfirmButton"
 		bottom_bar.add_child(btn_confirm)
-	btn_confirm.text = "Seleccionar y Conducir ▶"
+	btn_confirm.text = _I18n.t("car_select.confirm")
 	btn_confirm.custom_minimum_size = Vector2(264, 44)
 	_Theme.apply_tone_button(btn_confirm, "gold", 17, 24, 11)
 	btn_confirm.pressed.connect(func() -> void: confirm_pressed.emit())
@@ -506,6 +551,7 @@ func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array, di
 			"data": v_data,
 		})
 
+	_tier_header_labels.clear()
 	var first_group := true
 	for t in sorted_tiers:
 		var tid := str(t.get("id", ""))
@@ -515,9 +561,13 @@ func populate_vehicles(vehicles: Dictionary, cdi_mode: bool, cdi_cars: Array, di
 		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return int(a.get("rank", 999)) < int(b.get("rank", 999))
 		)
-		var tier_label := str(t.get("label", tid.to_upper()))
+		var tier_label := _tier_label_for(tid, str(t.get("label", tid.to_upper())))
 		var tier_color := _Tokens.get_color(str(t.get("color_token", "accent_rally")))
-		_cars_vbox.add_child(_make_tier_header(tier_label, tier_color, first_group))
+		var th := _make_tier_header(tier_label, tier_color, first_group)
+		var th_lbl := th.find_children("*", "Label", true, false)
+		if not th_lbl.is_empty():
+			_tier_header_labels[tid] = th_lbl[0]
+		_cars_vbox.add_child(th)
 		first_group = false
 
 		for entry in entries:
@@ -662,6 +712,7 @@ func update_livery_visuals(selected_livery_id: String, livery_entry: Dictionary)
 
 
 func update_specs(display_name: String, specs: Dictionary) -> void:
+	_last_specs = specs
 	if preview_car_title != null:
 		preview_car_title.text = display_name
 	if preview_engine_label != null:
@@ -683,7 +734,8 @@ func update_specs(display_name: String, specs: Dictionary) -> void:
 		spec_power_val.text = raw_power.substr(0, paren_idx).strip_edges() if paren_idx != -1 else raw_power
 		spec_power_sub.text = ""
 	if spec_gears_val != null:
-		spec_gears_val.text = str(specs.get("gears_str", "---"))
+		var gc := int(specs.get("gears_count", 0))
+		spec_gears_val.text = _I18n.t("car_select.spec_gears_val", {"n": gc}) if gc > 0 else str(specs.get("gears_str", "---"))
 		spec_gears_sub.text = ""
 	if spec_wb_val != null:
 		spec_wb_val.text = str(specs.get("wb_str", "---"))
@@ -699,7 +751,7 @@ func update_specs(display_name: String, specs: Dictionary) -> void:
 		spec_layout_sub.text = ""
 
 
-func _make_spec_item(title: String, val_label: Label, sub_label: Label, stretch: float) -> VBoxContainer:
+func _make_spec_item(title: String, val_label: Label, sub_label: Label, stretch: float, i18n_key: String = "") -> VBoxContainer:
 	var item_vbox := VBoxContainer.new()
 	item_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_vbox.size_flags_stretch_ratio = stretch
@@ -709,6 +761,8 @@ func _make_spec_item(title: String, val_label: Label, sub_label: Label, stretch:
 	var c_muted := _Tokens.get_color("text_muted")
 	var lbl_title := Label.new()
 	lbl_title.text = title.to_upper()
+	if not i18n_key.is_empty():
+		_spec_title_labels[i18n_key] = lbl_title
 	lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_title.add_theme_font_override("font", _Tokens.get_font("medium"))
 	lbl_title.add_theme_font_size_override("font_size", 10)

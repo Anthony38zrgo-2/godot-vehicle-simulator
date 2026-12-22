@@ -6,6 +6,7 @@ extends RefCounted
 
 const CATALOG_PATH := "res://data/tires/rally_compounds.json"
 const DEFAULT_ID := "gravel_normal"
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 static var _cached_catalog: Dictionary = {}
 
@@ -78,10 +79,19 @@ static func compound_label(
 		var key := "short_label" if short else "label"
 		var text := str((ov as Dictionary).get(key, (ov as Dictionary).get("label", ""))).strip_edges()
 		if not text.is_empty():
+			var loc_ov := _I18n.t("tires.overrides." + text.to_lower(), {}, "")
+			if not loc_ov.is_empty():
+				return loc_ov.to_upper() if short else loc_ov
 			return text
 	elif ov is String and not str(ov).strip_edges().is_empty():
 		var text := str(ov).strip_edges()
+		var loc_ov := _I18n.t("tires.overrides." + text.to_lower(), {}, "")
+		if not loc_ov.is_empty():
+			return loc_ov.to_upper() if short else loc_ov
 		return text.to_upper() if short else text
+	var loc_comp := _I18n.t("tires.compounds." + compound_id + ("_short" if short else ""), {}, "")
+	if not loc_comp.is_empty():
+		return loc_comp
 	var cat := catalog if not catalog.is_empty() else load_catalog()
 	var info := get_compound(cat, compound_id)
 	return str(info.get("short_label" if short else "label", compound_id))

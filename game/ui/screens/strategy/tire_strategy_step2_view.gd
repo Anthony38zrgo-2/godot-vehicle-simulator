@@ -4,6 +4,7 @@ extends Control
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 signal spare_count_selected(count: int)
 
@@ -40,7 +41,7 @@ func _ensure_nodes() -> void:
 	trunk_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trunk_vbox.add_child(trunk_head)
 	var trunk_title := Label.new()
-	trunk_title.text = "MALETERO DEL COCHE"
+	trunk_title.text = _I18n.t("strategy.trunk_title")
 	trunk_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_Theme.apply_label(trunk_title, "muted", 14, false, true)
 	trunk_head.add_child(trunk_title)
@@ -56,7 +57,7 @@ func _ensure_nodes() -> void:
 	_count_buttons.clear()
 	for c in [0, 1, 2]:
 		var btn := Button.new()
-		btn.text = "%d REP." % c
+		btn.text = _I18n.t("strategy.spare_btn", {"n": c})
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_NONE
@@ -70,7 +71,7 @@ func _ensure_nodes() -> void:
 	stock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stock_panel)
 	var s_title := Label.new()
-	s_title.text = "INVENTARIO DE RESERVA"
+	s_title.text = _I18n.t("strategy.reserve_title")
 	s_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_Theme.apply_label(s_title, "muted", 15, false, true)
 	s_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,7 +79,8 @@ func _ensure_nodes() -> void:
 
 	var rules := Label.new()
 	rules.position = Vector2(72, 630)
-	rules.text = "+18 kg por rueda en el eje trasero.\nPinchazos y rines se reparan en servicio."
+	rules.text = ""
+	rules.hide()
 	_Theme.apply_label(rules, "muted", 10, false, false)
 	add_child(rules)
 
@@ -86,7 +88,7 @@ func _ensure_nodes() -> void:
 func update_view(carried_spares_count: int, focus_id: String) -> void:
 	_ensure_nodes()
 	var mass_kg := carried_spares_count * 18.0
-	_mass_label.text = "PESO EXTRA: +%0.0f KG" % mass_kg
+	_mass_label.text = _I18n.t("strategy.extra_weight", {"kg": "%0.0f" % mass_kg})
 	_mass_label.add_theme_color_override("font_color", _Tokens.get_color("accent_rally") if carried_spares_count > 0 else _Tokens.get_color("status_info"))
 
 	var r := _Tokens.get_radius("default")

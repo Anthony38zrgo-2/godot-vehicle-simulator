@@ -4,6 +4,7 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _StatCardScript := preload("res://ui/molecules/ui_stat_card.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 
 func populate_stage_cards(target_vbox: VBoxContainer, state: Dictionary, clock_cb: Callable) -> void:
@@ -44,11 +45,11 @@ func populate_stage_cards(target_vbox: VBoxContainer, state: Dictionary, clock_c
 	if not retired and player_stage_ms != null:
 		var p_ms := int(player_stage_ms)
 		var diff := (p_ms - best_stage_ms) / 1000.0
-		var sub := "★ SCRATCH DE ESPECIAL (MEJOR TIEMPO)" if diff <= 0.001 else "+%.3f s respecto al líder de tramo" % diff
+		var sub := _I18n.t("results.scratch") if diff <= 0.001 else _I18n.t("results.gap_to_leader", {"sec": "%.3f" % diff})
 		var sub_col := c_gold if diff <= 0.001 else c_info
-		target_vbox.add_child(_make_card("Tiempo en la especial", str(clock_cb.call(p_ms)), sub, c_gold_hi, sub_col))
+		target_vbox.add_child(_make_card(_I18n.t("results.stage_time_card"), str(clock_cb.call(p_ms)), sub, c_gold_hi, sub_col))
 	else:
-		target_vbox.add_child(_make_card("Tiempo en la especial", "ABANDONO", "No completó el recorrido oficial", c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.stage_time_card"), _I18n.t("results.dnf"), _I18n.t("results.dnf_sub"), c_danger, c_dim))
 
 	# 2. Posición en Especial
 	if not retired and player_stage_ms != null:
@@ -59,24 +60,24 @@ func populate_stage_cards(target_vbox: VBoxContainer, state: Dictionary, clock_c
 				if other_ms != null and int(other_ms) < int(player_stage_ms):
 					stage_rank += 1
 		var rank_color := c_gold if stage_rank == 1 else (c_silver if stage_rank == 2 else (c_bronze if stage_rank == 3 else c_text))
-		target_vbox.add_child(_make_card("Posición de tramo", "P%d" % stage_rank, "de %d pilotos clasificados" % total_classified, rank_color, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.stage_pos_card"), "P%d" % stage_rank, _I18n.t("results.of_classified", {"n": total_classified}), rank_color, c_dim))
 	else:
-		target_vbox.add_child(_make_card("Posición de tramo", "DNF", "Sin posición válida en este tramo", c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.stage_pos_card"), "DNF", _I18n.t("results.no_stage_pos"), c_danger, c_dim))
 
 	# 3. Clasificación General
 	if not retired and player_total_ms != null:
-		var pos_str := "P%d EN LA GENERAL" % player_pos if player_pos > 0 else "SIN CLASIFICAR"
-		target_vbox.add_child(_make_card("Clasificación general", pos_str, "Tiempo acumulado: %s" % str(clock_cb.call(player_total_ms)), c_text, c_dim))
+		var pos_str := _I18n.t("results.pos_in_general", {"pos": player_pos}) if player_pos > 0 else _I18n.t("results.unclassified")
+		target_vbox.add_child(_make_card(_I18n.t("results.general_card"), pos_str, _I18n.t("results.accumulated_time", {"time": str(clock_cb.call(player_total_ms))}), c_text, c_dim))
 	else:
-		target_vbox.add_child(_make_card("Clasificación general", "REENGANCHE", "Tiempo acumulado con +300 s de penalización", c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.general_card"), _I18n.t("results.rejoin"), _I18n.t("results.rejoin_sub"), c_danger, c_dim))
 
 	# 4. Estado y Sanciones
 	if penalty_ms > 0:
-		target_vbox.add_child(_make_card("Incidencias / Estado", "+%.0f s PENALIZACIÓN" % (float(penalty_ms) / 1000.0), str(player_row.get("status", "Sanción aplicada")), c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.penalty_applied", {"sec": "%.0f" % (float(penalty_ms) / 1000.0)}), str(player_row.get("status", "")), c_danger, c_dim))
 	elif retired:
-		target_vbox.add_child(_make_card("Incidencias / Estado", "ABANDONO REGISTRADO", "Reenganche aplicado para continuar el evento", c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.dnf_registered"), _I18n.t("results.rejoin_note"), c_danger, c_dim))
 	else:
-		target_vbox.add_child(_make_card("Incidencias / Estado", "ESPECIAL LIMPIA", "Sin sanciones ni incidencias de carrera", c_success, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.clean_stage"), _I18n.t("results.clean_stage_sub"), c_success, c_dim))
 
 
 func _make_card(title_text: String, primary_text: String, sub_text: String, primary_color: Color, sub_color: Color) -> PanelContainer:

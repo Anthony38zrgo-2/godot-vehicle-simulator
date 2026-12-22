@@ -1,11 +1,11 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "estimated_fuel_burn_l_per_km": 0.42,
   "tabs": [
-    {"id": "stage", "label": "TRAMO Y RÁPIDO"},
-    {"id": "chassis", "label": "CHASIS"},
-    {"id": "powertrain", "label": "TRANSMISIÓN"},
-    {"id": "strategy", "label": "RUEDAS Y CARGA"}
+    {"id": "stage", "label": "@garage.tabs.stage"},
+    {"id": "chassis", "label": "@garage.tabs.chassis"},
+    {"id": "powertrain", "label": "@garage.tabs.powertrain"},
+    {"id": "strategy", "label": "@garage.tabs.strategy"}
   ],
   "chassis_paths": [
     "garage.suspension",

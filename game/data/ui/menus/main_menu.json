@@ -1,12 +1,12 @@
 {
-  "schema_version": 1,
-  "title": "Rally Inca",
-  "subtitle": "HISTORIC RALLY SIMULATION",
+  "schema_version": 2,
+  "title": "@main_menu.title",
+  "subtitle": "@main_menu.subtitle",
   "creator_name": "DoomerDoge38",
   "game_version": "1.0",
   "actions": [
-    {"id": "race", "label": "Race", "mode": "championship", "tone": "gold"},
-    {"id": "options", "label": "Options", "mode": "options", "tone": "chrome", "disabled": true},
-    {"id": "exit", "label": "Exit", "mode": "exit", "tone": "danger"}
+    {"id": "race", "label": "@main_menu.race", "mode": "championship", "tone": "gold"},
+    {"id": "options", "label": "@main_menu.options", "mode": "options", "tone": "chrome", "disabled": false},
+    {"id": "exit", "label": "@main_menu.exit", "mode": "exit", "tone": "danger"}
   ]
 }

@@ -4,6 +4,7 @@ extends Control
 signal finished
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MAP_DIR := "res://ui/assets/stage_maps/"
 const _PERU := preload("res://ui/assets/stage_maps/cdi_peru.webp")
 const _REGION := preload("res://ui/assets/stage_maps/cdi_itinerary.webp")
@@ -15,6 +16,7 @@ const _RETURN_START := 5.75
 const _STAGE_TIME := 0.42
 const _FADE_OUT := 8.75
 const _END := 9.5
+const _PLAYBACK_SPEED := 0.5
 const _INK := Color("#0d141e")
 const _GOLD := Color("#f4cb79")
 const _GRAVEL := Color("#ffcb78")
@@ -27,8 +29,6 @@ const _TITLE_FONT := "logo_inline"
 
 var _day: String
 var _lima: Vector2
-var _peru_credit: String
-var _regional_credit: String
 var _stages: Array[Dictionary] = []
 var _surface_km: Dictionary = {}
 var _total_km := 0.0
@@ -44,10 +44,12 @@ func prepare() -> bool:
 	if days.is_empty() or intro.is_empty() or map_data.is_empty():
 		return false
 
-	_day = str(days[0]["label"]).to_upper()
+	var raw_day := str(days[0]["label"]).to_upper()
+	if _I18n.get_locale() == "en" and raw_day.begins_with("DÍA "):
+		_day = "DAY " + raw_day.substr(4)
+	else:
+		_day = raw_day
 	_lima = Vector2(float(intro["lima_uv"][0]), float(intro["lima_uv"][1]))
-	_peru_credit = str(intro["peru_attribution"])
-	_regional_credit = str(map_data["attribution"])
 	var region: Array = intro["regional_bounds"]
 	for stage_id in days[0]["stage_ids"]:
 		var config := _read_json("res://data/competition/stages/%s.json" % stage_id)
@@ -108,7 +110,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	_elapsed += delta
+	_elapsed += delta * _PLAYBACK_SPEED
 	if _elapsed >= _END:
 		_finish()
 	else:
@@ -161,8 +163,7 @@ func _draw_peru() -> void:
 	draw_arc(pin, 13.0, 0.0, TAU, 32, Color(_GOLD, pin_opacity), 2.0, true)
 	draw_circle(pin, 4.0, Color(_GOLD, pin_opacity), true, -1.0, true)
 	_text("LIMA", pin + Vector2(20, -11), 24, Color(_WHITE, pin_opacity), "subtitle")
-	_text(_peru_credit + "  ·  " + _regional_credit, Vector2(65, 742), 14, _MUTED)
-	_text("Pulsa una tecla o botón para saltar", Vector2(65, 774), 17, _WHITE)
+	_text(_I18n.t("cdi_intro.skip_hint"), Vector2(65, 774), 17, _WHITE)
 
 
 func _draw_itinerary() -> void:
@@ -172,10 +173,10 @@ func _draw_itinerary() -> void:
 	if stages.is_empty():
 		return
 	_text("RALLY INCA - " + _day, Vector2(58, 62), 27, _WHITE, _TITLE_FONT)
-	var pass_name := "REGRESO" if is_return else "IDA"
+	var pass_name := _I18n.t("cdi_intro.pass_return") if is_return else _I18n.t("cdi_intro.pass_outbound")
 	_text("%s  ·  %s–%s" % [pass_name, stages.front()["number"], stages.back()["number"]],
 		Vector2(366, 65), 23, _GOLD, "subtitle")
-	_right_text("Pulsa una tecla o botón para saltar", Vector2(1380, 65), 17, _MUTED)
+	_right_text(_I18n.t("cdi_intro.skip_hint"), Vector2(1380, 65), 17, _MUTED)
 
 	draw_texture_rect(_REGION, _MAP_RECT, false, Color(0.64, 0.66, 0.69))
 	draw_rect(_MAP_RECT, Color("#758397"), false, 1.0)
@@ -194,8 +195,8 @@ func _draw_itinerary() -> void:
 	draw_rect(Rect2(58 + 264 * gravel, 229, 264 * asphalt, 9), _ASPHALT)
 	var gravel_pct := roundi(gravel * 100)
 	var asphalt_pct := roundi((gravel + asphalt) * 100) - gravel_pct
-	_text("%d%% Grava" % gravel_pct, Vector2(58, 269), 20, _GRAVEL)
-	_right_text("%d%% Asfalto" % asphalt_pct, Vector2(322, 269), 20, _ASPHALT)
+	_text(_I18n.t("cdi_intro.gravel_pct", {"pct": gravel_pct}), Vector2(58, 269), 20, _GRAVEL)
+	_right_text(_I18n.t("cdi_intro.asphalt_pct", {"pct": asphalt_pct}), Vector2(322, 269), 20, _ASPHALT)
 	for i in stages.size():
 		var stage: Dictionary = stages[i]
 		var y := 333.0 + i * 42.0
@@ -204,8 +205,8 @@ func _draw_itinerary() -> void:
 			draw_rect(Rect2(50, y - 23, 288, 34), Color("#26394c"))
 		_text(stage["number"], Vector2(58, y), 17, _surface_color(stage["surface"]), "subtitle")
 		_text(stage["label"], Vector2(114, y), 19, _WHITE if active else _MUTED, "subtitle")
-	_text("● Salida", Vector2(58, 762), 16, _START_COLOR)
-	_text("● Meta", Vector2(178, 762), 16, _FINISH_COLOR)
+	_text(_I18n.t("cdi_intro.start"), Vector2(58, 762), 16, _START_COLOR)
+	_text(_I18n.t("cdi_intro.finish"), Vector2(178, 762), 16, _FINISH_COLOR)
 
 
 func _draw_stage(stage: Dictionary, progress: float) -> void:

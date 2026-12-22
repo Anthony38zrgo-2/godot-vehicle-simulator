@@ -2,6 +2,7 @@ extends Control
 ## Desglose por superficie y bloques de servicio del Día 1 de CDI.
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _GRAVEL := Color("#ffcb78")
 const _ASPHALT := Color("#a9e2ff")
 
@@ -61,7 +62,7 @@ func _draw() -> void:
 	var border := _Tokens.get_color("border_card")
 	draw_style_box(_Tokens.get_flat_stylebox(_Tokens.get_color("bg_surface"), border, 1,
 		_Tokens.get_radius("default")), Rect2(Vector2.ZERO, size))
-	_text("DÍA 1", Vector2(18, 29), 20, ink)
+	_text(_I18n.t("strategy.day_title"), Vector2(18, 29), 20, ink)
 
 	var gravel := _gravel_km / _total_km
 	var asphalt := _asphalt_km / _total_km
@@ -71,26 +72,26 @@ func _draw() -> void:
 	_draw_slice(center, 55.0, -PI * 0.5 + gravel * TAU, asphalt, _ASPHALT)
 	var gravel_pct := roundi(gravel * 100.0)
 	var asphalt_pct := roundi((gravel + asphalt) * 100.0) - gravel_pct
-	_text("%d%% Grava" % gravel_pct, Vector2(164, 101), 22, _GRAVEL)
-	_text("%d%% Asfalto" % asphalt_pct, Vector2(164, 134), 22, _ASPHALT)
+	_text(_I18n.t("cdi_intro.gravel_pct", {"pct": gravel_pct}), Vector2(164, 101), 22, _GRAVEL)
+	_text(_I18n.t("cdi_intro.asphalt_pct", {"pct": asphalt_pct}), Vector2(164, 134), 22, _ASPHALT)
 
 	var columns := [18.0, 133.0, 259.0]
-	_text("BLOQUE", Vector2(columns[0], 205), 13, muted)
-	_text("SUPERFICIE", Vector2(columns[1], 205), 13, muted)
-	_text("DISTANCIA", Vector2(columns[2], 205), 13, muted)
+	_text(_I18n.t("strategy.col_block"), Vector2(columns[0], 205), 13, muted)
+	_text(_I18n.t("strategy.col_surface"), Vector2(columns[1], 205), 13, muted)
+	_text(_I18n.t("strategy.col_distance"), Vector2(columns[2], 205), 13, muted)
 	for i in _blocks.size():
 		var block := _blocks[i]
 		var y := 238.0 + 37.0 * i
 		draw_line(Vector2(18, y - 20), Vector2(size.x - 18, y - 20), border)
 		var stages := str(block.first) if block.first == block.last else "%s–%s" % [block.first, block.last]
 		var surfaces: Array = block.surfaces
-		var surface_label := "Mixta"
+		var surface_label := _I18n.t("strategy.surface_mixed")
 		var surface_color := ink
 		if surfaces == ["gravel"]:
-			surface_label = "Grava"
+			surface_label = _I18n.t("strategy.surface_gravel")
 			surface_color = _GRAVEL
 		elif surfaces == ["asphalt"]:
-			surface_label = "Asfalto"
+			surface_label = _I18n.t("strategy.surface_asphalt")
 			surface_color = _ASPHALT
 		_text(stages, Vector2(columns[0], y), 17, ink)
 		_text(surface_label, Vector2(columns[1], y), 17, surface_color)

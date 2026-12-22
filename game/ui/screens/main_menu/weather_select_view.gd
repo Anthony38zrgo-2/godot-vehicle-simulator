@@ -5,6 +5,7 @@ extends VBoxContainer
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 signal weather_selected(weather_id: String)
 signal weather_confirmed(weather_id: String)
@@ -15,10 +16,33 @@ var btn_back: Button
 var btn_confirm: Button
 var selected_weather: String = "random"
 var _cards_hbox: HBoxContainer
+var _title_lbl: Label
 
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+	refresh_translations()
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale_id: String) -> void:
+	refresh_translations()
+
+
+func refresh_translations() -> void:
+	if _title_lbl != null:
+		_title_lbl.text = _I18n.t("weather.title")
+	if btn_back != null:
+		btn_back.text = _I18n.t("weather.back")
+	if btn_confirm != null:
+		btn_confirm.text = _I18n.t("weather.confirm")
+	if _cards_hbox != null:
+		_populate_cards()
+		update_cards_visuals()
 
 
 func _ensure_nodes() -> void:
@@ -39,7 +63,8 @@ func _ensure_nodes() -> void:
 		title_lbl = Label.new()
 		title_lbl.name = "TitleLabel"
 		header.add_child(title_lbl)
-	title_lbl.text = "CLIMA INICIAL"
+	title_lbl.text = _I18n.t("weather.title")
+	_title_lbl = title_lbl
 	title_lbl.add_theme_font_override("font", _Tokens.get_font("title"))
 	title_lbl.add_theme_font_size_override("font_size", 19)
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
@@ -83,7 +108,7 @@ func _ensure_nodes() -> void:
 		btn_back = Button.new()
 		btn_back.name = "BackButton"
 		bottom_bar.add_child(btn_back)
-	btn_back.text = "◀ Volver"
+	btn_back.text = _I18n.t("weather.back")
 	btn_back.custom_minimum_size = Vector2(140, 40)
 	_Theme.apply_tone_button(btn_back, "chrome", 16, 18, 10)
 	if not btn_back.pressed.is_connected(func() -> void: back_requested.emit()):
@@ -101,7 +126,7 @@ func _ensure_nodes() -> void:
 		btn_confirm = Button.new()
 		btn_confirm.name = "ConfirmButton"
 		bottom_bar.add_child(btn_confirm)
-	btn_confirm.text = "Comenzar Rally ▶"
+	btn_confirm.text = _I18n.t("weather.confirm")
 	btn_confirm.custom_minimum_size = Vector2(240, 40)
 	_Theme.apply_tone_button(btn_confirm, "gold", 16, 22, 10)
 	if not btn_confirm.pressed.is_connected(func() -> void: weather_confirmed.emit(selected_weather)):
@@ -122,10 +147,10 @@ func _populate_cards() -> void:
 			continue
 		var opt := opt_var as Dictionary
 		var wid := str(opt.get("id", "random"))
-		var wtitle := str(opt.get("title", ""))
+		var wtitle := _I18n.resolve_text(opt.get("title", ""))
 		var wicon := str(opt.get("icon", ""))
 		var wsvg := str(opt.get("svg", ""))
-		var wsummary := str(opt.get("summary", ""))
+		var wsummary := _I18n.resolve_text(opt.get("summary", ""))
 
 		var btn := Button.new()
 		btn.text = wtitle

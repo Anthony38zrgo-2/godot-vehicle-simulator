@@ -2,6 +2,7 @@ class_name MenuCatalogService
 extends RefCounted
 ## Pure Data-Driven loader for declarative menu JSON catalogs under res://data/ui/menus/.
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const BASE_DIR := "res://data/ui/menus/"
 
 static var _cache: Dictionary = {}
@@ -59,3 +60,7 @@ static func get_stage_metadata(stage_id: String) -> Dictionary:
 	if cdi is Dictionary and (cdi as Dictionary).has(stage_id):
 		return (cdi as Dictionary)[stage_id] as Dictionary
 	return {}
+
+
+static func resolve_text(value: Variant, fallback: String = "") -> String:
+	return _I18n.resolve_text(value, fallback)

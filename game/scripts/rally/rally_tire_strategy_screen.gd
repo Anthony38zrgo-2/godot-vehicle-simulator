@@ -7,6 +7,7 @@ signal strategy_confirmed(initial_inventory_data: Dictionary)
 const StrategyBoard3DScript := preload("res://scripts/rally/rally_strategy_screen_3d_board.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _Step1ViewScene := preload("res://ui/screens/strategy/tire_strategy_step1_view.tscn")
 const _Step2ViewScene := preload("res://ui/screens/strategy/tire_strategy_step2_view.tscn")
 
@@ -106,7 +107,7 @@ func _build_ui_tree() -> void:
 	# Header
 	var title_lbl := Label.new()
 	title_lbl.position = Vector2(56, 38)
-	title_lbl.text = "ESTRATEGIA DE NEUMÁTICOS"
+	title_lbl.text = _I18n.t("strategy.title")
 	title_lbl.add_theme_font_override("font", _Tokens.get_font("title"))
 	title_lbl.add_theme_font_size_override("font_size", 28)
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
@@ -144,7 +145,7 @@ func _build_ui_tree() -> void:
 	_btn_reset = Button.new()
 	_btn_reset.position = Vector2(786.0, 690.0)
 	_btn_reset.size = Vector2(170.0, 48.0)
-	_btn_reset.text = "RESTAURAR"
+	_btn_reset.text = _I18n.t("strategy.reset")
 	_btn_reset.focus_mode = Control.FOCUS_NONE
 	_btn_reset.pressed.connect(func() -> void:
 		_init_data()
@@ -155,7 +156,7 @@ func _build_ui_tree() -> void:
 	_btn_primary = Button.new()
 	_btn_primary.position = Vector2(970.0, 690.0)
 	_btn_primary.size = Vector2(254.0, 48.0)
-	_btn_primary.text = "CONFIRMAR"
+	_btn_primary.text = _I18n.t("strategy.confirm")
 	_btn_primary.focus_mode = Control.FOCUS_NONE
 	_btn_primary.pressed.connect(_on_confirm)
 	_logical_root.add_child(_btn_primary)
@@ -196,8 +197,8 @@ func _init_data() -> void:
 			forecast_stage2 = RallyWeatherScheduler.get_stage_dominant_weather(manager.weather_schedule[1])
 	else:
 		allowed_compounds = ["gravel_normal", "gravel_wet"]
-		compound_labels["gravel_normal"] = "Grava Normal"
-		compound_labels["gravel_wet"] = "Grava Lluvia"
+		compound_labels["gravel_normal"] = RallyTireCompound.compound_label("gravel_normal", false)
+		compound_labels["gravel_wet"] = RallyTireCompound.compound_label("gravel_wet", false)
 		forecast_stage1 = {"name": "Soleado", "icon": "☀️", "temp_c": 19.0, "precip_mm": 0.0}
 		forecast_stage2 = {"name": "Lluvia estimada", "icon": "🌧️", "temp_c": 14.0, "precip_mm": 2.5}
 	var def_cid: String = str(allowed_compounds[0]) if not allowed_compounds.is_empty() else "gravel_normal"
@@ -244,7 +245,8 @@ func _refresh_control_views() -> void:
 		"focus_id": _focus_id,
 	})
 	_step2_view.update_view(carried_spares_count, _focus_id)
-	_footer_hint_lbl.text = "FLECHAS / D-PAD MOVER · ENTER / A CAMBIAR · R / X RESTAURAR · F5 / Y CONFIRMAR"
+	_footer_hint_lbl.text = ""
+	_footer_hint_lbl.hide()
 	_style_footer_btn(_btn_reset, _focus_id == "reset", false, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
 	_style_footer_btn(_btn_primary, _focus_id == "confirm", true, c_card, c_hover, c_border, c_focus, c_gold, c_bg, c_text, r)
 

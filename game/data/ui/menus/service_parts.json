@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "wash_minutes": 5,
   "default_limit_minutes": 30.0,
   "default_penalty_per_minute": 10,
@@ -13,14 +13,14 @@
     "res://assets/rally/garage/service_repairs_bg_2.jpg"
   ],
   "parts": [
-    {"id": "engine", "label": "Motor", "max_minutes": 45.0},
-    {"id": "radiator", "label": "Radiador", "max_minutes": 20.0},
-    {"id": "air_cooling", "label": "Ventilación", "max_minutes": 20.0},
-    {"id": "transmission", "label": "Transmisión", "max_minutes": 35.0},
-    {"id": "body", "label": "Carrocería", "max_minutes": 15.0},
-    {"id": "hood", "label": "Capó", "max_minutes": 8.0},
-    {"id": "trunk", "label": "Maletero", "max_minutes": 8.0},
-    {"id": "windshield", "label": "Parabrisas", "max_minutes": 10.0},
-    {"id": "headlights", "label": "Faros delanteros", "max_minutes": 5.0}
+    {"id": "engine", "label": {"es": "Motor", "en": "Engine"}, "max_minutes": 45.0},
+    {"id": "radiator", "label": {"es": "Radiador", "en": "Radiator"}, "max_minutes": 20.0},
+    {"id": "air_cooling", "label": {"es": "Ventilación", "en": "Air cooling"}, "max_minutes": 20.0},
+    {"id": "transmission", "label": {"es": "Transmisión", "en": "Transmission"}, "max_minutes": 35.0},
+    {"id": "body", "label": {"es": "Carrocería", "en": "Bodywork"}, "max_minutes": 15.0},
+    {"id": "hood", "label": {"es": "Capó", "en": "Hood"}, "max_minutes": 8.0},
+    {"id": "trunk", "label": {"es": "Maletero", "en": "Trunk"}, "max_minutes": 8.0},
+    {"id": "windshield", "label": {"es": "Parabrisas", "en": "Windshield"}, "max_minutes": 10.0},
+    {"id": "headlights", "label": {"es": "Faros delanteros", "en": "Headlights"}, "max_minutes": 5.0}
   ]
 }

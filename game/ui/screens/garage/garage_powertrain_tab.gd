@@ -5,6 +5,7 @@ extends Control
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Presenter := preload("res://scripts/ui/services/garage_setup_presenter.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
 
 signal value_changed(path: String, new_value: float)
@@ -38,16 +39,16 @@ func _ensure_nodes() -> void:
 	var c_subtle := _Tokens.get_color("border_subtle")
 
 	# Top-left: Engine & Final Drive (36, 156, 600, 272)
-	var eng_panel := _make_group(Rect2(36, 156, 600, 272), "MOTOR Y DESARROLLO", c_card, c_subtle, r)
+	var eng_panel := _make_group(Rect2(36, 156, 600, 272), _I18n.t("garage.section_engine"), c_card, c_subtle, r)
 	add_child(eng_panel)
 	var e_body := eng_panel.get_meta("body") as VBoxContainer
 	e_body.add_theme_constant_override("separation", 12)
-	_add_slider(e_body, "powertrain.final_drive", "Relación final", true)
-	_add_slider(e_body, "powertrain.max_rpm", "Limitador de RPM", true)
-	_add_segmented_row(e_body, "garage.cooling", "Refrigeración", ["Mín.", "Serie", "25%", "50%", "75%", "100%"], [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0], true)
+	_add_slider(e_body, "powertrain.final_drive", _I18n.t("garage.final_drive"), true)
+	_add_slider(e_body, "powertrain.max_rpm", _I18n.t("garage.rpm_limit"), true)
+	_add_segmented_row(e_body, "garage.cooling", _I18n.t("garage.cooling"), [_I18n.t("garage.cooling_min"), _I18n.t("garage.cooling_stock"), "25%", "50%", "75%", "100%"], [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0], true)
 
 	# Bottom-left: Gear Speeds (36, 440, 600, 234)
-	var gear_panel := _make_group(Rect2(36, 440, 600, 234), "VELOCIDAD POR MARCHA", c_card, c_subtle, r)
+	var gear_panel := _make_group(Rect2(36, 440, 600, 234), _I18n.t("garage.section_gears"), c_card, c_subtle, r)
 	add_child(gear_panel)
 	var g_body := gear_panel.get_meta("body") as VBoxContainer
 	_gear_top_lbl = Label.new()
@@ -60,21 +61,22 @@ func _ensure_nodes() -> void:
 	g_body.add_child(_gears_hbox)
 
 	# Right: Differential (652, 156, 592, 518)
-	var diff_panel := _make_group(Rect2(652, 156, 592, 518), "DIFERENCIAL", c_card, c_subtle, r)
+	var diff_panel := _make_group(Rect2(652, 156, 592, 518), _I18n.t("garage.section_diff"), c_card, c_subtle, r)
 	add_child(diff_panel)
 	var d_body := diff_panel.get_meta("body") as VBoxContainer
 	d_body.add_theme_constant_override("separation", 16)
-	_add_segmented_row(d_body, "garage.lsd", "Tipo de diferencial", ["Abierto", "Autoblocante (LSD)"], [0.0, 1.0])
+	_add_segmented_row(d_body, "garage.lsd", _I18n.t("garage.diff_type"), [_I18n.t("garage.diff_open"), _I18n.t("garage.diff_lsd")], [0.0, 1.0])
 	_lsd_controls = VBoxContainer.new()
 	_lsd_controls.add_theme_constant_override("separation", 12)
 	_lsd_controls.hide()
 	d_body.add_child(_lsd_controls)
-	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos"], [2.0, 4.0, 6.0])
-	_add_slider(_lsd_controls, RallySetupCatalog.PRELOAD_PATH, "Precarga")
-	_add_slider(_lsd_controls, RallySetupCatalog.POWER_RAMP_PATH, "Aceleración")
-	_add_slider(_lsd_controls, RallySetupCatalog.COAST_RAMP_PATH, "Retención")
+	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", _I18n.t("garage.diff_clutches"), [_I18n.t("garage.diff_discs", {"n": 2}), _I18n.t("garage.diff_discs", {"n": 4}), _I18n.t("garage.diff_discs", {"n": 6})], [2.0, 4.0, 6.0])
+	_add_slider(_lsd_controls, RallySetupCatalog.PRELOAD_PATH, _I18n.t("garage.diff_preload"))
+	_add_slider(_lsd_controls, RallySetupCatalog.POWER_RAMP_PATH, _I18n.t("garage.diff_power_ramp"))
+	_add_slider(_lsd_controls, RallySetupCatalog.COAST_RAMP_PATH, _I18n.t("garage.diff_coast_ramp"))
 	var ramp_hint := Label.new()
-	ramp_hint.text = "← 90° sin bloqueo de rampa     ·     30° más bloqueo →     ·     La precarga se mantiene."
+	ramp_hint.text = ""
+	ramp_hint.hide()
 	ramp_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_Theme.apply_label(ramp_hint, "muted", 11, false, false)
 	_lsd_controls.add_child(ramp_hint)
@@ -100,7 +102,7 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 	var preset_id := int(draft_values.get(RallySetupCatalog.LSD_PRESET_PATH, 0))
 	_lsd_presets.select(preset_id - 1)
 	if preset_id == 0:
-		_lsd_presets.text = "Personalizado"
+		_lsd_presets.text = _I18n.t("garage.diff_custom")
 	_lsd_presets.remove_theme_color_override("font_color")
 	if selected_path == RallySetupCatalog.LSD_PRESET_PATH:
 		_lsd_presets.add_theme_color_override("font_color", _Tokens.get_color("text_gold_soft"))
@@ -173,7 +175,7 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 	for g in gears:
 		if str(g["label"]) != "R":
 			top_fwd = maxf(top_fwd, float(g["kmh"]))
-	_gear_top_lbl.text = "V. MÁX AL CORTE: %0.0f KM/H" % top_fwd
+	_gear_top_lbl.text = _I18n.t("garage.max_speed_cut", {"kmh": "%0.0f" % top_fwd})
 	for g in gears:
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL

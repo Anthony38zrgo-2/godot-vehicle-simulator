@@ -11,6 +11,7 @@ const UIFocusNavigator := preload("res://scripts/ui/core/ui_focus_navigator.gd")
 const UINavigationStack := preload("res://scripts/ui/core/ui_navigation_stack.gd")
 const UIScreenView := preload("res://scripts/ui/core/ui_screen_view.gd")
 const MenuCatalogService := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const UILocalizationService := preload("res://scripts/ui/services/ui_localization_service.gd")
 const ServiceRepairCalculator := preload("res://scripts/ui/services/service_repair_calculator.gd")
 const TireTunerCatalogService := preload("res://scripts/ui/services/tire_tuner_catalog_service.gd")
 const GarageSetupPresenter := preload("res://scripts/ui/services/garage_setup_presenter.gd")
@@ -31,6 +32,7 @@ const COMPONENT_SCENES: Array[String] = [
 	"res://ui/organisms/ui_vehicle_showroom.tscn",
 	# Screens: Main Menu
 	"res://ui/screens/main_menu/main_menu_view.tscn",
+	"res://ui/screens/main_menu/options_view.tscn",
 	"res://ui/screens/main_menu/stage_select_view.tscn",
 	"res://ui/screens/main_menu/car_select_view.tscn",
 	"res://ui/screens/main_menu/weather_select_view.tscn",
@@ -82,6 +84,8 @@ const NO_IMMEDIATE_DRAW_SCRIPTS: Array[String] = [
 const JSON_DATA_FILES: Array[String] = [
 	"res://data/ui/tokens.json",
 	"res://data/ui/component_presets.json",
+	"res://data/ui/i18n/es.json",
+	"res://data/ui/i18n/en.json",
 	"res://data/ui/menus/countries_stages.json",
 	"res://data/ui/menus/main_menu.json",
 	"res://data/ui/menus/weather_options.json",
@@ -139,6 +143,14 @@ func _run() -> void:
 		errors.append("TireTunerCatalogService failed to read official tire catalog")
 	if GarageSetupPresenter.get_vehicle_registry_entries().is_empty():
 		errors.append("GarageSetupPresenter failed to load vehicle registry entries")
+
+	# 4b. Data-driven i18n service contract (ESP default / ENG live switch)
+	var prev_locale := UILocalizationService.get_locale()
+	if not UILocalizationService.set_locale("es", false) or UILocalizationService.t("main_menu.race") != "Correr":
+		errors.append("UILocalizationService failed ESP translation lookup")
+	if not UILocalizationService.set_locale("en", false) or UILocalizationService.t("main_menu.race") != "Race":
+		errors.append("UILocalizationService failed ENG translation lookup")
+	UILocalizationService.set_locale(prev_locale, false)
 
 	# 5. StyleBoxFlat & Theme caching
 	var sb_a := UITokenRegistry.get_flat_stylebox(UITokenRegistry.get_color("bg_card"), UITokenRegistry.get_color("border_card"), 1, 2, 12, 8)
