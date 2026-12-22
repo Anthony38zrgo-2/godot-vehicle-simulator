@@ -2,6 +2,94 @@
   "format_version": 1,
   "entries": [
     {
+      "id": "2026-12-22_14-12-23_627",
+      "timestamp": "2026-12-22 14:12:23",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_14-12-23_627.json",
+      "changes_summary": "Del peak_load_sensitivity: -0.045→-0.043; Tras peak_load_sensitivity: -0.045→-0.043"
+    },
+    {
+      "id": "2026-12-22_14-04-56_166",
+      "timestamp": "2026-12-22 14:04:56",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_14-04-56_166.json",
+      "changes_summary": "Del peak_load_sensitivity: -0.04→-0.045; Tras peak_load_sensitivity: -0.04→-0.045"
+    },
+    {
+      "id": "2026-12-22_13-54-36_614",
+      "timestamp": "2026-12-22 13:54:36",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-54-36_614.json",
+      "changes_summary": "Del contact_patch_load_gain: 0.39→0.395; Tras contact_patch_load_gain: 0.39→0.395"
+    },
+    {
+      "id": "2026-12-22_13-26-31_647",
+      "timestamp": "2026-12-22 13:26:31",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-26-31_647.json",
+      "changes_summary": "Del peak_load_sensitivity: -0.06→-0.04; Tras peak_load_sensitivity: -0.06→-0.04"
+    },
+    {
+      "id": "2026-12-22_13-24-49_181",
+      "timestamp": "2026-12-22 13:24:49",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-24-49_181.json",
+      "changes_summary": "Del peak_load_sensitivity: -0.05→-0.06; Del contact_patch_load_gain: 0.38→0.39; Tras peak_load_sensitivity: -0.05→-0.06; Tras contact_patch_load_gain: 0.38→0.39"
+    },
+    {
+      "id": "2026-12-22_13-19-00_004",
+      "timestamp": "2026-12-22 13:19:00",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "asphalt_dry",
+      "backup_file": "rally_compounds_2026-12-22_13-19-00_004.json",
+      "changes_summary": "Del peak_load_sensitivity: 0→-0.05; Tras peak_load_sensitivity: 0→-0.05"
+    },
+    {
+      "id": "2026-12-22_13-16-53_043",
+      "timestamp": "2026-12-22 13:16:53",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-16-53_043.json",
+      "changes_summary": "Del contact_patch_load_gain: 0.375→0.38; Tras contact_patch_load_gain: 0.375→0.38"
+    },
+    {
+      "id": "2026-12-22_13-14-13_977",
+      "timestamp": "2026-12-22 13:14:13",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-14-13_977.json",
+      "changes_summary": "Del contact_patch_load_gain: 0.37→0.375; Tras contact_patch_load_gain: 0.37→0.375"
+    },
+    {
+      "id": "2026-12-22_13-11-28_497",
+      "timestamp": "2026-12-22 13:11:28",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-11-28_497.json",
+      "changes_summary": "Del contact_patch_load_gain: 0.38→0.37; Tras contact_patch_load_gain: 0.38→0.37"
+    },
+    {
+      "id": "2026-12-22_13-09-25_116",
+      "timestamp": "2026-12-22 13:09:25",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-09-25_116.json",
+      "changes_summary": "Del peak_load_sensitivity: -0.1→0; Del contact_patch_load_gain: 0.35→0.38; Tras peak_load_sensitivity: -0.1→0; Tras contact_patch_load_gain: 0.35→0.38"
+    },
+    {
+      "id": "2026-12-22_13-06-58_124",
+      "timestamp": "2026-12-22 13:06:58",
+      "label": "Pre-aplicación (auto)",
+      "compound_id": "gravel_normal",
+      "backup_file": "rally_compounds_2026-12-22_13-06-58_124.json",
+      "changes_summary": "Del peak_load_sensitivity: 0→-0.1; Tras peak_load_sensitivity: 0→-0.1"
+    },
+    {
       "id": "2026-12-20_12-50-30_036",
       "timestamp": "2026-12-20 12:50:30",
       "label": "Pre-aplicación (auto)",
@@ -712,94 +800,6 @@
       "compound_id": "asphalt_dry",
       "backup_file": "rally_compounds_2026-12-01_12-09-14_335.json",
       "changes_summary": "Del Agarre residual lateral: 0.75→0.79; Del Agarre residual longitudinal: 0.9→1"
-    },
-    {
-      "id": "2026-12-01_12-08-22_125",
-      "timestamp": "2026-12-01 12:08:22",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "asphalt_dry",
-      "backup_file": "rally_compounds_2026-12-01_12-08-22_125.json",
-      "changes_summary": "Del Agarre residual lateral: 0.7→0.75; Del Agarre residual longitudinal: 0.95→0.9"
-    },
-    {
-      "id": "2026-12-01_12-07-29_209",
-      "timestamp": "2026-12-01 12:07:29",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "asphalt_dry",
-      "backup_file": "rally_compounds_2026-12-01_12-07-29_209.json",
-      "changes_summary": "Del Agarre residual lateral: 0.8→0.7; Del Agarre residual longitudinal: 1→0.95"
-    },
-    {
-      "id": "2026-12-01_12-00-26_079",
-      "timestamp": "2026-12-01 12:00:26",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_12-00-26_079.json",
-      "changes_summary": "Del Agarre residual lateral: 0.9→0.8"
-    },
-    {
-      "id": "2026-12-01_11-59-38_196",
-      "timestamp": "2026-12-01 11:59:38",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-59-38_196.json",
-      "changes_summary": "Del Agarre residual lateral: 0.95→0.9; Del Agarre residual longitudinal: 0.95→1"
-    },
-    {
-      "id": "2026-12-01_11-57-54_578",
-      "timestamp": "2026-12-01 11:57:54",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-57-54_578.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.02→0.08; Del Agarre residual lateral: 1→0.95; Del Referencia longitudinal: 0.02→0.08; Del Agarre residual longitudinal: 1→0.95"
-    },
-    {
-      "id": "2026-12-01_11-56-46_386",
-      "timestamp": "2026-12-01 11:56:46",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-56-46_386.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.08→0.02; Del Referencia longitudinal: 0.08→0.02"
-    },
-    {
-      "id": "2026-12-01_11-53-22_770",
-      "timestamp": "2026-12-01 11:53:22",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-53-22_770.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.06→0.08; Del Referencia longitudinal: 0.06→0.08; Tras Referencia lateral (rad): 0.06→0.08; Tras Referencia longitudinal: 0.06→0.08"
-    },
-    {
-      "id": "2026-12-01_11-52-11_588",
-      "timestamp": "2026-12-01 11:52:11",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-52-11_588.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.08→0.06; Del Referencia longitudinal: 0.08→0.06; Tras Referencia lateral (rad): 0.08→0.06; Tras Referencia longitudinal: 0.08→0.06"
-    },
-    {
-      "id": "2026-12-01_11-50-38_722",
-      "timestamp": "2026-12-01 11:50:38",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-50-38_722.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.09→0.08; Del Referencia longitudinal: 0.09→0.08; Tras Referencia lateral (rad): 0.1→0.08; Tras Referencia longitudinal: 0.09→0.08"
-    },
-    {
-      "id": "2026-12-01_11-30-59_130",
-      "timestamp": "2026-12-01 11:30:59",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-12-01_11-30-59_130.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.1→0.09; Del Referencia longitudinal: 0.11→0.09; Tras Referencia longitudinal: 0.11→0.09"
-    },
-    {
-      "id": "2026-11-30_23-57-21_003",
-      "timestamp": "2026-11-30 23:57:21",
-      "label": "Pre-aplicación (auto)",
-      "compound_id": "gravel_normal",
-      "backup_file": "rally_compounds_2026-11-30_23-57-21_003.json",
-      "changes_summary": "Del Referencia lateral (rad): 0.11→0.1; Tras Referencia lateral (rad): 0.11→0.1"
     }
   ]
 }

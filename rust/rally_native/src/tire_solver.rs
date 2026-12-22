@@ -807,9 +807,12 @@ impl RustTireSolver {
         }
 
         let length_m = relaxation_length.max(0.001);
+        // At fixed slip angle, patch length scales both the number of bristles
+        // and their mean deflection. Leave the friction limit unchanged.
+        let lateral_patch_scale = patch_ratio * patch_ratio;
         let mut stiffness_x = fx_capacity * 3.0 * carcass_stiff_scale / (base_peak_lon * length_m);
         let mut stiffness_y =
-            fy_capacity * rise_gamma * carcass_stiff_scale / (base_peak_lat * length_m);
+            fy_capacity * rise_gamma * lateral_patch_scale * carcass_stiff_scale / (base_peak_lat * length_m);
         let mut trial_x = stiffness_x * px;
         let mut trial_y = stiffness_y * py;
 
@@ -821,7 +824,7 @@ impl RustTireSolver {
             let peak_lat_eff = base_peak_lat * (1.0 + m_lat * ux);
             let peak_lon_eff = base_peak_lon * (1.0 + m_lon * uy);
             stiffness_x = fx_capacity * 3.0 * carcass_stiff_scale / (peak_lon_eff * length_m);
-            stiffness_y = fy_capacity * rise_gamma * carcass_stiff_scale / (peak_lat_eff * length_m);
+            stiffness_y = fy_capacity * rise_gamma * lateral_patch_scale * carcass_stiff_scale / (peak_lat_eff * length_m);
             trial_x = stiffness_x * px;
             trial_y = stiffness_y * py;
         }

@@ -1585,10 +1585,13 @@ func evaluate(
 	var length_m := maxf(relaxation_length, 0.001)
 
 	# Original brush stiffness and trial demand (con escala térmica carcasa).
+	# A igual deriva, la longitud de huella escala tanto el número de cerdas
+	# como su desplazamiento medio. Conservar el límite de fricción.
+	var lateral_patch_scale := patch_ratio * patch_ratio
 	var stiffness_x := fx_capacity * 3.0 * carcass_stiff_scale / (
 		base_peak_lon * length_m
 	)
-	var stiffness_y := fy_capacity * rise_gamma * carcass_stiff_scale / (
+	var stiffness_y := fy_capacity * rise_gamma * lateral_patch_scale * carcass_stiff_scale / (
 		base_peak_lat * length_m
 	)
 
@@ -1640,7 +1643,7 @@ func evaluate(
 		stiffness_x = fx_capacity * 3.0 * carcass_stiff_scale / (
 			peak_lon_eff * length_m
 		)
-		stiffness_y = fy_capacity * rise_gamma * carcass_stiff_scale / (
+		stiffness_y = fy_capacity * rise_gamma * lateral_patch_scale * carcass_stiff_scale / (
 			peak_lat_eff * length_m
 		)
 

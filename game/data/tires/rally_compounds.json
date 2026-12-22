@@ -896,7 +896,7 @@
         "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
-        "contact_patch_load_gain": 0.2,
+        "contact_patch_load_gain": 0.395,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
@@ -919,7 +919,7 @@
         "lateral_slide_mu_ratio": 0.87,
         "longitudinal_slide_mu_ratio": 0.91,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": 0.04,
+        "peak_load_sensitivity": -0.043,
         "budget_blend_width": 0.18
       },
       "rear": {
@@ -935,7 +935,7 @@
         "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
-        "contact_patch_load_gain": 0.2,
+        "contact_patch_load_gain": 0.395,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
@@ -958,7 +958,7 @@
         "lateral_slide_mu_ratio": 0.91,
         "longitudinal_slide_mu_ratio": 0.87,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": 0.04,
+        "peak_load_sensitivity": -0.043,
         "budget_blend_width": 0.18
       },
       "surface_transition_tau_s": 0.085
