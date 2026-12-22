@@ -69,7 +69,7 @@ func _ensure_nodes() -> void:
 	_lsd_controls.add_theme_constant_override("separation", 12)
 	_lsd_controls.hide()
 	d_body.add_child(_lsd_controls)
-	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos", "8 discos"], [2.0, 4.0, 6.0, 8.0])
+	_add_segmented_row(_lsd_controls, "powertrain.differential.clutches", "Superficies fricción", ["2 discos", "4 discos", "6 discos"], [2.0, 4.0, 6.0])
 	_add_slider(_lsd_controls, RallySetupCatalog.PRELOAD_PATH, "Precarga")
 	_add_slider(_lsd_controls, RallySetupCatalog.POWER_RAMP_PATH, "Aceleración")
 	_add_slider(_lsd_controls, RallySetupCatalog.COAST_RAMP_PATH, "Retención")

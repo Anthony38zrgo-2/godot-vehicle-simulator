@@ -41,7 +41,7 @@ const FIELDS: Array[Dictionary] = [
 	{"path": "garage.rear_brake_duct", "min": 0, "max": 3, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.lsd", "min": 0, "max": 1, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": LSD_PRESET_PATH, "min": 0, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
-	{"path": "powertrain.differential.clutches", "min": 2, "max": 8, "step": 2, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "powertrain.differential.clutches", "min": 2, "max": 6, "step": 2, "suffix": "", "scale": 1, "digits": 0},
 	{"path": PRELOAD_PATH, "min": 0, "max": 100, "step": 5, "suffix": " Nm", "scale": 1, "digits": 0},
 	{"path": POWER_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"path": COAST_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},

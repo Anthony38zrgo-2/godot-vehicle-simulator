@@ -297,7 +297,7 @@ static func differential_behavior_lines(draft_values: Dictionary, lsd_enabled: b
 	return [
 		"Autoblocante %d superficies · Bloqueo en gas: %s." % [clutches, accel_desc],
 		"Comportamiento en retención: %s (%0.0f°)." % [coast_desc, coast_deg],
-		"Menor ángulo (45°) = mayor bloqueo · Mayor ángulo (90°) = menos bloqueo.",
+		"Menor ángulo (30°) = mayor bloqueo · Mayor ángulo (90°) = menos bloqueo.",
 	]
 
 
@@ -334,9 +334,9 @@ static func field_description(path: String) -> String:
 		"powertrain.differential.clutches":
 			return "Discos de fricción: más superficies aumentan la fuerza máxima de bloqueo del autoblocante."
 		"powertrain.differential.power_ramp_angle_deg":
-			return "Rampa aceleración: 45° bloquea FUERTE al dar gas (+tracción); 90° deja girar más libre."
+			return "Rampa aceleración: 30° bloquea FUERTE al dar gas (+tracción); 90° deja girar más libre."
 		"powertrain.differential.coast_ramp_angle_deg":
-			return "Rampa retención: 45° estabiliza al soltar gas/frenar; 90° permite girar con más agilidad."
+			return "Rampa retención: 30° estabiliza al soltar gas/frenar; 90° permite girar con más agilidad."
 		"fuel.initial_kg":
 			return "Combustible: cada litro extra añade peso (~0.74 kg/L). Ajusta lo necesario para el tramo."
 		"garage.front_pressure":

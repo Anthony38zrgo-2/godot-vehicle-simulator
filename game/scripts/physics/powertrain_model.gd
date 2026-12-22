@@ -104,7 +104,7 @@ var differential_clutches: float = 4.0
 # differential_clutches = active_friction_surfaces (simulation_estimate_v1).
 # physical_disc_count es solo informativo y no entra en la ecuación.
 var differential_type: String = "clutch_lsd"
-var differential_ramp_gain: float = 0.16
+var differential_ramp_gain: float = 0.36
 var differential_preset_id: String = ""
 var differential_lock_stiffness_nm_per_rad: float = 0.0
 var differential_lock_damping_ratio: float = 0.7
@@ -146,8 +146,8 @@ var rear_differential_power_ramp_angle_deg: float = 45.0
 var rear_differential_coast_ramp_angle_deg: float = 60.0
 var front_differential_clutches: float = 4.0
 var rear_differential_clutches: float = 4.0
-var front_differential_ramp_gain: float = 0.16
-var rear_differential_ramp_gain: float = 0.16
+var front_differential_ramp_gain: float = 0.36
+var rear_differential_ramp_gain: float = 0.36
 var front_differential_preset_id: String = ""
 var rear_differential_preset_id: String = ""
 var front_differential_lock_stiffness_nm_per_rad: float = 0.0
@@ -325,7 +325,31 @@ func _sync_rust_config() -> void:
 		flags |= (1 << 5)
 	if freewheel_enabled:
 		flags |= (1 << 6)
-	var sig := float(flags) * 1.0e6 + final_drive_ratio * 131.0 + front_torque_split * 97.0 + front_differential_preload_nm * 0.13 + rear_differential_preload_nm * 0.17 + torsional_stiffness_nm_per_rad * 0.001 + driveline_backlash_rad * 1000.0
+	var front_fric := 1.0 if (front_differential_type in DIFFERENTIAL_FRICTION_TYPES) else 0.0
+	var rear_fric := 1.0 if (rear_differential_type in DIFFERENTIAL_FRICTION_TYPES) else 0.0
+	var sig := (
+		float(flags) * 1.0e6
+		+ final_drive_ratio * 131.0
+		+ front_torque_split * 97.0
+		+ front_fric * 19.0
+		+ rear_fric * 23.0
+		+ front_differential_preload_nm * 0.13
+		+ rear_differential_preload_nm * 0.17
+		+ front_differential_power_ramp_angle_deg * 0.29
+		+ front_differential_coast_ramp_angle_deg * 0.31
+		+ rear_differential_power_ramp_angle_deg * 0.37
+		+ rear_differential_coast_ramp_angle_deg * 0.41
+		+ front_differential_clutches * 0.43
+		+ rear_differential_clutches * 0.47
+		+ front_differential_power_ratio * 5.3
+		+ front_differential_coast_ratio * 5.9
+		+ rear_differential_power_ratio * 6.1
+		+ rear_differential_coast_ratio * 6.7
+		+ front_differential_ramp_gain * 7.1
+		+ rear_differential_ramp_gain * 7.3
+		+ torsional_stiffness_nm_per_rad * 0.001
+		+ driveline_backlash_rad * 1000.0
+	)
 	if not _rust_cfg_dirty and absf(sig - _rust_cfg_sig) <= 1.0e-9:
 		return
 	_rust_cfg50[0] = engine_inertia_kg_m2
@@ -380,7 +404,7 @@ func _sync_rust_config() -> void:
 	_rust_cfg50[48] = maxf(float(mech_cfg.get("maximum_damage_backlash_rad", 0.05)), 0.0)
 	_rust_cfg50[49] = MAX_CHASSIS_REACTION_NM
 
-	_rust_axle32[0] = 1.0 if (front_differential_type in DIFFERENTIAL_FRICTION_TYPES) else 0.0
+	_rust_axle32[0] = front_fric
 	_rust_axle32[1] = front_differential_preload_nm
 	_rust_axle32[2] = front_differential_power_ratio
 	_rust_axle32[3] = front_differential_coast_ratio
@@ -397,7 +421,7 @@ func _sync_rust_config() -> void:
 	_rust_axle32[14] = front_differential_static_friction_factor
 	_rust_axle32[15] = front_differential_slip_reference_rad_s
 
-	_rust_axle32[16] = 1.0 if (rear_differential_type in DIFFERENTIAL_FRICTION_TYPES) else 0.0
+	_rust_axle32[16] = rear_fric
 	_rust_axle32[17] = rear_differential_preload_nm
 	_rust_axle32[18] = rear_differential_power_ratio
 	_rust_axle32[19] = rear_differential_coast_ratio
@@ -1360,7 +1384,7 @@ static func _validate_differential_block(
 	default_preload: float, default_power_ramp: float,
 	default_coast_ramp: float, default_clutches: float,
 	default_power_ratio: float = 0.0, default_coast_ratio: float = -1.0,
-	default_gain: float = 0.16,
+	default_gain: float = 0.36,
 	default_lock_stiffness: float = 0.0,
 	default_lock_damping_ratio: float = 0.7,
 	default_pressure_tau: float = 0.0,
@@ -1648,6 +1672,7 @@ func sync_setup_differentials(legacy_doc: Variant, front_doc: Variant, rear_doc:
 		)
 		if bool(slip_check.get("ok", false)):
 			differential_slip_transition_threshold_rad_s = maxf(float(slip_check["value"]), 0.01)
+			_rust_cfg_dirty = true
 		else:
 			push_warning(str(slip_check.get("error", "invalid slip threshold")))
 
@@ -1709,6 +1734,7 @@ func _apply_staged_differential(staged: Dictionary, axle: String) -> void:
 		differential_blend_band_nm = float(staged.get("blend_band_nm", 0.0))
 		differential_static_friction_factor = float(staged.get("static_friction_factor", 1.0))
 		differential_slip_reference_rad_s = float(staged.get("slip_reference", 2.0))
+	_rust_cfg_dirty = true
 
 
 func set_final_drive_preset(preset: String) -> bool:

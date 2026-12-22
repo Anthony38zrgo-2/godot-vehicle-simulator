@@ -27,14 +27,16 @@
     "differential": {
       "pressure_tau_s": 0.015,
       "release_tau_s": 0.015,
+      "lock_stiffness_nm_per_rad": 2500.0,
+      "lock_damping_ratio": 0.8,
       "type": "clutch_lsd",
       "preload_nm": 15.0,
       "clutches": 4.0,
       "clutch_friction_coefficient": 0.10,
       "coast_friction_coefficient": 0.10,
-      "ramp_gain": 0.16,
+      "ramp_gain": 0.36,
       "power_ramp_angle_deg": 50.0,
-      "coast_ramp_angle_deg": 50.0,
+      "coast_ramp_angle_deg": 80.0,
       "preset_id": ""
     },
     "downshift_blip_torque_fraction": 0.8,

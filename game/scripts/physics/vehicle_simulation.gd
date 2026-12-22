@@ -834,7 +834,11 @@ func _setup_differential(block: String, values: Dictionary) -> Variant:
 		differential["type"] = "clutch_lsd"
 		differential["clutch_friction_coefficient"] = 0.10
 		differential["coast_friction_coefficient"] = 0.10
-		differential["ramp_gain"] = 0.16
+		differential["ramp_gain"] = 0.36
+		if not differential.has("lock_stiffness_nm_per_rad"):
+			differential["lock_stiffness_nm_per_rad"] = 2600.0
+		if not differential.has("lock_damping_ratio"):
+			differential["lock_damping_ratio"] = 0.80
 	for key in ["preload_nm", "clutches", "power_ramp_angle_deg", "coast_ramp_angle_deg"]:
 		var path: String = prefix + key
 		if stock_open or not bool(setup_design_values["garage.lsd"]) or not is_equal_approx(float(values[path]), float(setup_design_values[path])):
