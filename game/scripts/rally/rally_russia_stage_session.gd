@@ -1,6 +1,8 @@
 class_name RallyRussiaStageSession
 extends Node3D
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 const STAGE_MANIFEST_PATH := "res://assets/rally/russia_stage1/manifest.json"
 const FALLBACK_START_POSITION := Vector3(-2.18, -1.7963, -38.388)
 const FALLBACK_START_HEADING := -0.0008558533301677789
@@ -96,6 +98,7 @@ var terrain_wetness: Node = null
 var river_channels = null
 var weather_is_raining: bool = false
 var garage_panel: Control = null
+var _initial_tire_choice: Dictionary = {}
 var event_weather = preload("res://scripts/rally/rally_weather_controller.gd").new()
 var awaiting_setup: bool = false
 var setup_open_count: int = 0
@@ -1370,10 +1373,10 @@ func _update_freewheel_display() -> void:
 		_saab_status.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		_saab_status.position += Vector2(-140, -84)
 	_saab_status.visible = not awaiting_setup
-	var mode := "LIBRE" if drive.freewheel_active else "TRACCIÓN"
+	var mode := _I18n.t("hud.free") if drive.freewheel_active else _I18n.t("hud.drive")
 	if drive.freewheel_lock_requested:
-		mode = "BLOQUEADA" if drive.freewheel_locked else "ESPERANDO RPM"
-	_saab_status.text = "[L] RUEDA LIBRE · " + mode
+		mode = _I18n.t("hud.locked") if drive.freewheel_locked else _I18n.t("hud.waiting")
+	_saab_status.text = _I18n.t("hud.freewheel", {"mode": mode})
 
 
 func _physics_process(delta: float) -> void:
@@ -1490,17 +1493,17 @@ func get_session_state() -> Dictionary:
 
 
 func stage_label() -> String:
-	var number := _get_stage_number(session_track_id)
+	var stage := _I18n.t("stage_select.stage_card_kicker", {"num": _get_stage_number(session_track_id)})
 	if not stage_place.is_empty():
-		return "STAGE %d · %s" % [number, stage_place.to_upper()]
+		return stage + " · " + stage_place.to_upper()
 	var place := str(session_track_id)
 	var cut := place.rfind("_stage")
 	if cut > 0:
 		place = place.substr(0, cut)
 	place = place.replace("_", " ").strip_edges().to_upper()
 	if place.is_empty():
-		return "STAGE %d" % number
-	return "STAGE %d · %s" % [number, place]
+		return stage
+	return stage + " · " + place
 
 
 func _get_stage_number(id_str: String) -> int:
@@ -2559,12 +2562,14 @@ func _open_setup_window() -> void:
 			var strat_screen := preload("res://scripts/rally/rally_tire_strategy_screen.gd").new()
 			strat_screen.name = "RallyTireStrategyScreen"
 			strat_screen.manager = event_manager
+			strat_screen.initial_choice = _initial_tire_choice
 			strat_screen.vehicle = vehicle
 			if vehicle != null and vehicle.rally_profile.has("display_name"):
 				strat_screen.vehicle_name = str(vehicle.rally_profile.get("display_name", vehicle.name))
 			strat_layer.add_child(strat_screen)
 			add_child(strat_layer)
 			strat_screen.strategy_confirmed.connect(func(initial_data: Dictionary) -> void:
+				_initial_tire_choice = initial_data.duplicate(true)
 				_apply_initial_tire_strategy(initial_data)
 				event_manager.windows_attended["strategy:initial"] = true
 				event_manager.tire_inventory_state = vehicle.tire_inventory.snapshot()
@@ -2616,6 +2621,7 @@ func _open_setup_window() -> void:
 			"spare_wheels": vehicle.tire_inventory.spares.size(),
 			"wheel_compounds": mounted_wheel_compounds(),
 			"initial_tab": open_tab,
+			"can_return_to_strategy": str(window.get("window_key", "initial")) == "initial",
 			"compound_id": event_manager.draft_compound_id,
 			"compound_change_allowed": true,
 			"confirmation_required": bool(window.get("confirmation_required", true)),

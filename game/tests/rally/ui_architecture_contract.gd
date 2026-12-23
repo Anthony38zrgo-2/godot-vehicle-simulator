@@ -101,6 +101,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var errors: Array[String] = []
+	_check_menu_corners(errors)
 
 	# 1. Validate all Data-Driven JSON files under res://data/ui/
 	for jpath in JSON_DATA_FILES:
@@ -280,3 +281,33 @@ func _assert_no_white_or_duplicate_nodes(node: Node, label: String, errors: Arra
 				if sb is StyleBoxFlat and (sb as StyleBoxFlat).bg_color.is_equal_approx(Color.WHITE):
 					errors.append("Solid WHITE Panel StyleBoxFlat in %s (%s)" % [label, ctrl.name])
 		_assert_no_white_or_duplicate_nodes(ch, label, errors)
+
+
+func _check_menu_corners(errors: Array[String]) -> void:
+	var host := Control.new()
+	root.add_child(host)
+	preload("res://ui/atoms/ui_checkered_backdrop.gd").mount(host)
+	var spec := UITokenRegistry.get_checkered_backdrop()
+	var layer := host.get_node_or_null("CheckeredBackdrop") as Control
+	if float(spec.get("opacity", 0.0)) <= 0.0:
+		if layer != null:
+			errors.append("Disabled menu corners should not create controls")
+	elif layer == null or layer.get_child_count() != 2:
+		errors.append("Expected two menu corners")
+	else:
+		for node: Control in [layer, layer.get_child(0), layer.get_child(1)]:
+			if node.mouse_filter != Control.MOUSE_FILTER_IGNORE or node.focus_mode != Control.FOCUS_NONE:
+				errors.append("Decorative menu controls must ignore input")
+		for resolution: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+			host.size = resolution
+			for corner: ColorRect in layer.get_children():
+				var right := corner.get_index() == 1
+				var factor := float(spec.get("right_scale", 1.0)) if right else 1.0
+				var expected := resolution * Vector2(spec.width_fraction, spec.height_fraction) * factor
+				var origin := resolution - expected if right else Vector2.ZERO
+				if not corner.get_rect().is_equal_approx(Rect2(origin, expected)):
+					errors.append("Incorrect menu corner bounds at %s" % resolution)
+				var mat := corner.material as ShaderMaterial
+				if mat == null or mat.shader == null or mat.get_shader_parameter("right_corner") != right:
+					errors.append("Missing or incorrectly mirrored menu corner shader")
+	host.free()

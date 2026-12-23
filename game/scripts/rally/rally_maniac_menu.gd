@@ -8,6 +8,7 @@ const StageLoaderScript := preload("res://scripts/rally/rally_stage_loader.gd")
 const EventManagerScript := preload("res://scripts/rally/rally_event_manager.gd")
 const VehicleLiveryScript := preload("res://scripts/rally/rally_vehicle_livery.gd")
 const _ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_factory.gd")
+const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _ThemeBuilder := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _CatalogService := preload("res://scripts/ui/services/menu_catalog_service.gd")
@@ -320,6 +321,7 @@ func _build_ui() -> void:
 	var empty_style := StyleBoxEmpty.new()
 	modal_panel.add_theme_stylebox_override("panel", empty_style)
 	add_child(modal_panel)
+	_Checkers.mount(modal_panel)
 
 	var root_margin := MarginContainer.new()
 	root_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE

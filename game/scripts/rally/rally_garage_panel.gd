@@ -8,6 +8,7 @@ signal garage_closed(applied: bool)
 
 const LOGICAL_SIZE := Vector2(1280.0, 800.0)
 const StrategyBoardScript := preload("res://scripts/rally/rally_garage_strategy_board.gd")
+const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Presenter := preload("res://scripts/ui/services/garage_setup_presenter.gd")
@@ -81,6 +82,7 @@ var _stage_terrain: Dictionary = {}
 var _briefing_cache_key: String = ""
 
 var mandatory_confirmation := false
+var _can_return_to_strategy := false
 var compound_change_allowed := true
 var allowed_compound_ids: Array = []
 var compound_label_overrides: Dictionary = {}
@@ -228,6 +230,7 @@ func _build_ui_tree() -> void:
 	bg.color = c_shell
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
+	_Checkers.mount(bg)
 
 	_logical_root = Control.new()
 	_logical_root.name = "LogicalRoot"
@@ -615,6 +618,7 @@ func set_stage_metadata(options: Dictionary) -> void:
 
 
 func open_garage_for_event(options: Dictionary = {}) -> void:
+	_can_return_to_strategy = bool(options.get("can_return_to_strategy", false))
 	mandatory_confirmation = bool(options.get("confirmation_required", false))
 	set_stage_metadata(options)
 	compound_change_allowed = bool(options.get("compound_change_allowed", true))
@@ -651,6 +655,7 @@ func open_garage() -> void:
 	if visible or vehicle == null:
 		return
 	if not _opening_for_event:
+		_can_return_to_strategy = false
 		mandatory_confirmation = false
 		compound_change_allowed = true
 		allowed_compound_ids.clear()
@@ -694,7 +699,7 @@ func open_garage() -> void:
 func close_garage(apply_changes: bool, confirmed_discard: bool = false) -> void:
 	if not visible:
 		return
-	if mandatory_confirmation and not apply_changes:
+	if mandatory_confirmation and not apply_changes and not _can_return_to_strategy:
 		_show_notice("Confirma reglajes para continuar.", true)
 		return
 	if not apply_changes and _has_unapplied_changes() and not confirmed_discard:
@@ -1481,7 +1486,10 @@ func _run_button(action: String) -> void:
 			else:
 				_show_notice(str(restored.get("error", "Error al restaurar.")), true)
 		"cancel":
-			close_garage(false)
+			if mandatory_confirmation and not _can_return_to_strategy:
+				_set_page(3)
+			else:
+				close_garage(false)
 			return
 		"apply":
 			close_garage(true)

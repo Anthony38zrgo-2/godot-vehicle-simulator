@@ -1,6 +1,8 @@
 class_name RetroHudDisplay
 extends Control
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 const STATE_SCRIPT := preload("res://features/retro_hud/scripts/retro_hud_state.gd")
 const CONFIG_SCRIPT := preload("res://features/retro_hud/scripts/retro_hud_config.gd")
 const Cmr2Style := preload("res://scripts/rally/cmr2_hud_style.gd")
@@ -98,7 +100,7 @@ func set_controls(steering: float, throttle: float, brake: float) -> void:
 	state.set_controls(steering, throttle, brake)
 
 
-var _engine_temperature_label := "WATER"
+var _engine_temperature_label := _I18n.t("hud.water")
 
 
 func set_engine_temperature_label(label: String) -> void:
@@ -825,10 +827,11 @@ func _draw_fuel(rect: Rect2) -> void:
 			Rect2(bar.position.x + 2, bar.end.y - 2 - filled, bar.size.x - 4, 3),
 			Color(C_ROSE if low else C_BLUE, 0.9)
 		)
-	for l in 4:
+	var fuel_label := _I18n.t("hud.fuel").trim_suffix(".")
+	for l in mini(4, fuel_label.length()):
 		_text(
 			Box(bar.position.x, bar.position.y + 18 + float(l) * 28, bar.size.x, 16),
-			["F", "U", "E", "L"][l],
+			fuel_label[l],
 			9,
 			C_TEXT,
 			true,
@@ -860,7 +863,7 @@ func _draw_fuel(rect: Rect2) -> void:
 		C_TEXT,
 		true
 	)
-	_text(Box(body.position.x + 6, body.position.y + 64, body.size.x - 42, 11), "OIL BAR", 8, C_DIM)
+	_text(Box(body.position.x + 6, body.position.y + 64, body.size.x - 42, 11), _I18n.t("hud.oil_bar"), 8, C_DIM)
 	_field_box(
 		Rect2(body.position.x + 6, body.position.y + 76, body.size.x - 42, 24),
 		_pressure(state.oil_temperature_celsius),
@@ -1185,13 +1188,13 @@ func _draw_numeric_revolutions_per_minute() -> void:
 
 
 func _draw_temperature_panel() -> void:
-	_draw_competition_text("OIL BAR", Vector2(1257.0, 123.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.oil_bar"), Vector2(1257.0, 123.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 	_draw_pressure_value(state.oil_temperature_celsius, state.oil_temperature_color, Vector2(1268.0, 203.0))
 	_draw_competition_text("°C", Vector2(1370.0, 204.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 
 	_draw_horizontal_divider(Vector2(1164.0, 264.0), 224.0)
 
-	_draw_competition_text(_engine_temperature_label + " TEMP", Vector2(1257.0, 304.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.temperature", {"part": _engine_temperature_label}), Vector2(1257.0, 304.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 	_draw_temperature_value(state.water_temperature_celsius, state.water_temperature_color, Vector2(1268.0, 385.0))
 	_draw_competition_text("°C", Vector2(1370.0, 386.0), TEMPERATURE_LABEL_FONT_SIZE, config.dial_color)
 
@@ -1265,8 +1268,8 @@ func _draw_fuel_segment(center: Vector2, dimensions: Vector2, fill_fraction: flo
 
 
 func _draw_fuel_summary() -> void:
-	_draw_competition_text("FUEL", Vector2(290.0, 887.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
-	_draw_competition_text("AVG", Vector2(728.0, 887.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.fuel"), Vector2(290.0, 887.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.average"), Vector2(728.0, 887.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
 	_draw_competition_text("DELTA", Vector2(1154.0, 887.0), DELTA_LABEL_FONT_SIZE, config.dial_color)
 
 	_draw_vertical_divider(Vector2(509.0, 879.0), 123.0)
@@ -1297,7 +1300,7 @@ func _draw_fuel_summary() -> void:
 			LIBRON_BOLD_FONT)
 	else:
 		_draw_competition_text("--.--", Vector2(724.0, 963.0), FUEL_VALUE_FONT_SIZE, config.inactive_color, LIBRON_BOLD_FONT)
-	_draw_competition_text("L/LAP", Vector2(866.0, 968.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.per_lap"), Vector2(866.0, 968.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
 
 	if state.has_fuel_delta:
 		var fuel_delta_color := (
@@ -1316,7 +1319,7 @@ func _draw_fuel_summary() -> void:
 			LIBRON_BOLD_FONT)
 	else:
 		_draw_competition_text("--.--", Vector2(1078.0, 963.0), DELTA_VALUE_FONT_SIZE, config.inactive_color, LIBRON_BOLD_FONT)
-	_draw_competition_text("LAPS", Vector2(1305.0, 968.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
+	_draw_competition_text(_I18n.t("hud.laps"), Vector2(1305.0, 968.0), FUEL_LABEL_FONT_SIZE, config.dial_color)
 
 
 func _draw_rotated_texture(

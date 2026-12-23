@@ -108,6 +108,11 @@ static func get_color(key_or_value: Variant, fallback: Color = Color.WHITE) -> C
 	return _parse_color_value(key_or_value, fallback)
 
 
+static func get_checkered_backdrop() -> Dictionary:
+	_ensure_loaded()
+	return _tokens.get("checkered_backdrop", {}).duplicate()
+
+
 static func has_color(key: String) -> bool:
 	_ensure_loaded()
 	return _colors.has(key)

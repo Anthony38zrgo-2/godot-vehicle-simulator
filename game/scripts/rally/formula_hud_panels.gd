@@ -1,5 +1,7 @@
 extends Control
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 ## Contextual CMR2-styled HUD panels:
 ## - Top-left: live 3-row split standings
 ## - Mid-left: minimalist vehicle damage readout
@@ -136,7 +138,7 @@ func _draw_split_standings() -> void:
 		Cmr2Style.draw_panel(self, row_rect, bg, border)
 
 		var pos_text := str(int(entry.get("position", i + 1)))
-		var code_text := Cmr2Style.driver_code(str(entry.get("name", "")))
+		var code_text := Cmr2Style.driver_code(_I18n.t("hud.player") if is_player else str(entry.get("name", "")))
 		var time_text := Cmr2Style.format_stage_time_ms(entry.get("time_ms"))
 
 		Cmr2Style.draw_box_text(self, Rect2(row_rect.position.x + 12.0, y, 36.0, row_rect.size.y), pos_text, 22, fg, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_DATA_BOLD)
@@ -153,16 +155,16 @@ func _draw_damage(rect: Rect2) -> void:
 	Cmr2Style.draw_panel(self, rect, Cmr2Style.PANEL_GAUGE_BG, Cmr2Style.PANEL_BORDER)
 
 	var header_rect := Rect2(rect.position.x + 10.0, rect.position.y + 4.0, rect.size.x - 20.0, 16.0)
-	Cmr2Style.draw_box_text(self, header_rect, "DAÑOS", 12, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
+	Cmr2Style.draw_box_text(self, header_rect, _I18n.t("hud.damage"), 12, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 	draw_rect(Rect2(rect.position.x + 8.0, rect.position.y + 22.0, rect.size.x - 16.0, 1.0), Cmr2Style.PANEL_DIVIDER)
 
 	var dmg: Dictionary = snapshot.get("damage", {})
 	var eng_snap: Dictionary = snapshot.get("engine", {})
 	var cooling_label := str(eng_snap.get("cooling_damage_label", "RADIADOR"))
 	var rows := [
-		{"label": cooling_label, "ratio": cooling_damage_ratio(dmg, eng_snap)},
-		{"label": "MOTOR", "ratio": clampf(float(dmg.get("engine", eng_snap.get("engine_damage", 0.0))), 0.0, 1.0)},
-		{"label": "TRANS.", "ratio": clampf(float(dmg.get("transmission", 0.0)), 0.0, 1.0)},
+		{"label": _cooling_text(cooling_label), "ratio": cooling_damage_ratio(dmg, eng_snap)},
+		{"label": _I18n.t("hud.engine"), "ratio": clampf(float(dmg.get("engine", eng_snap.get("engine_damage", 0.0))), 0.0, 1.0)},
+		{"label": _I18n.t("hud.transmission"), "ratio": clampf(float(dmg.get("transmission", 0.0)), 0.0, 1.0)},
 	]
 
 	var row_start_y := rect.position.y + 27.0
@@ -237,6 +239,13 @@ static func damage_icon_color(ratio: float) -> Color:
 	if t <= 0.65:
 		return DAMAGE_COLOR_YELLOW.lerp(DAMAGE_COLOR_ORANGE, (t - 0.30) / 0.35)
 	return DAMAGE_COLOR_ORANGE.lerp(DAMAGE_COLOR_RED, clampf((t - 0.65) / 0.25, 0.0, 1.0))
+
+
+static func _cooling_text(label: String) -> String:
+	match label:
+		"RADIADOR": return _I18n.t("hud.radiator")
+		"VENTILACIÓN": return _I18n.t("hud.ventilation")
+	return label
 
 
 static func cooling_damage_ratio(damage: Dictionary, engine: Dictionary) -> float:
@@ -421,7 +430,7 @@ func _draw_tires(rect: Rect2) -> void:
 		var has_align := float(wheel.get("alignment_collision_damage", 0.0)) > 0.005
 		var has_rim := float(wheel.get("rim_deformation", 0.0)) > 0.005
 		if has_align:
-			Cmr2Style.draw_box_text(self, Rect2(x + 26.0, y + 3.0, 32.0, 13.0), "ALIN.", 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
+			Cmr2Style.draw_box_text(self, Rect2(x + 26.0, y + 3.0, 32.0, 13.0), _I18n.t("hud.alignment"), 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 		Cmr2Style.draw_box_text(
 			self,
 			Rect2(x + 54.0, y + 3.0, cell_w - 60.0, 13.0),
@@ -442,13 +451,13 @@ func _draw_tires(rect: Rect2) -> void:
 		Cmr2Style.draw_box_text(self, Rect2(x + 4.0, y + 59.0, 40.0, 14.0), number(brake_value) + "°", 11, disc_color, true, HORIZONTAL_ALIGNMENT_CENTER, FONT_DATA_BOLD)
 
 		if float(wheel.get("brake_collision_loss", 0.0)) > 0.005:
-			Cmr2Style.draw_box_text(self, Rect2(x + 5.0, y + 17.0, 42.0, 11.0), "FRENO", 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
+			Cmr2Style.draw_box_text(self, Rect2(x + 5.0, y + 17.0, 42.0, 11.0), _I18n.t("hud.brake"), 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 		else:
 			var brake_remaining := 1.0 - clampf(float(wheel.get("brake_wear_fraction", 0.0)), 0.0, 1.0)
 			Cmr2Style.draw_box_text(
 				self,
 				Rect2(x + 5.0, y + 17.0, 42.0, 12.0),
-				"F%d%%" % roundi(brake_remaining * 100.0),
+				_I18n.t("hud.brake_remaining") % roundi(brake_remaining * 100.0),
 				10,
 				C_ROSE if brake_remaining < 0.3 else Cmr2Style.TEXT_MUTED,
 				true,
@@ -460,10 +469,10 @@ func _draw_tires(rect: Rect2) -> void:
 		var is_dest := float(wheel.get("carcass_failure", 0.0)) >= 1.0
 		var has_leak := float(wheel.get("leak_per_second", 0.0)) > 0.0
 		if is_dest or has_leak:
-			var warning := "DEST." if is_dest else ("PINCH." if float(wheel.get("pressure_loss_fraction", 0.0)) > 0.85 else "FUGA")
+			var warning := _I18n.t("hud.blown") if is_dest else (_I18n.t("hud.flat") if float(wheel.get("pressure_loss_fraction", 0.0)) > 0.85 else _I18n.t("hud.leak"))
 			Cmr2Style.draw_box_text(self, Rect2(x + 50.0, y + 16.0, cell_w - 54.0, 11.0), warning, 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 		elif has_rim:
-			Cmr2Style.draw_box_text(self, Rect2(x + 50.0, y + 16.0, cell_w - 54.0, 11.0), "ARO", 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
+			Cmr2Style.draw_box_text(self, Rect2(x + 50.0, y + 16.0, cell_w - 54.0, 11.0), _I18n.t("hud.rim"), 8, C_ROSE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 
 		draw_rect(tire, Cmr2Style.TACHO_WELL_BG)
 		draw_rect(tire, Cmr2Style.TACHO_BORDER, false, 1.0)
@@ -513,7 +522,7 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 		elif fuel_frac <= 0.22:
 			fuel_color = Cmr2Style.AMBER_ACCENT
 
-	Cmr2Style.draw_box_text(self, Rect2(rect.position.x + pad, rect.position.y + 7.0, 56.0, 14.0), "FUEL", 12, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
+	Cmr2Style.draw_box_text(self, Rect2(rect.position.x + pad, rect.position.y + 7.0, 56.0, 14.0), _I18n.t("hud.fuel"), 12, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
 	var fuel_text := ("%.1f L" % rem) if rem >= 0.0 else "-- L"
 	Cmr2Style.draw_box_text(self, Rect2(rect.position.x + pad + 50.0, rect.position.y + 6.0, inner_w - 50.0, 16.0), fuel_text, 13, fuel_color if has_fuel else Cmr2Style.TEXT_MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT, FONT_DATA_BOLD)
 
@@ -548,7 +557,7 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 	var temperature_color: Color = indicators.get("engine_temperature_color", Cmr2Style.TEXT_STANDING)
 	_draw_vital_column(
 		Rect2(rect.position.x + 6.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
-		"MOTOR" if air_cooled else "WATER",
+		_I18n.t("hud.engine") if air_cooled else _I18n.t("hud.water"),
 		("%d °C" % roundi(water_c)) if water_c >= 0.0 else "-- °C",
 		temperature_color
 	)
@@ -557,7 +566,7 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 	var oil_color: Color = indicators.get("oil_color", Cmr2Style.TEXT_STANDING)
 	_draw_vital_column(
 		Rect2(divider_x + 4.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
-		"OIL",
+		_I18n.t("hud.oil"),
 		("%.1f b" % oil_bar) if oil_bar >= 0.0 else "-- b",
 		oil_color
 	)

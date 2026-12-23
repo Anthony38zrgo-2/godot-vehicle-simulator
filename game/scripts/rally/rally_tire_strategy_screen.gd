@@ -5,6 +5,7 @@ class_name RallyTireStrategyScreen
 signal strategy_confirmed(initial_inventory_data: Dictionary)
 
 const StrategyBoard3DScript := preload("res://scripts/rally/rally_strategy_screen_3d_board.gd")
+const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
@@ -18,6 +19,7 @@ const POOL_SIZE := 10
 const MOUNTED_COUNT := 4
 
 var manager: RallyEventManager
+var initial_choice: Dictionary = {}
 var vehicle: Node3D = null
 var vehicle_name: String = ""
 var allowed_compounds: Array = []
@@ -61,6 +63,11 @@ func _ready() -> void:
 	add_child(_board_3d)
 
 	_init_data()
+	if not initial_choice.is_empty():
+		mounted_compounds = initial_choice.mounted_compounds.duplicate()
+		spare_compounds = initial_choice.spares_compounds.duplicate()
+		service_extra_compounds = initial_choice.service_compounds.duplicate()
+		carried_spares_count = spare_compounds.size()
 	_resize_canvas()
 	call_deferred("_resize_canvas")
 	_sync_all()
@@ -85,9 +92,10 @@ func _build_ui_tree() -> void:
 
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = _Tokens.get_color("bg_overlay")
+	backdrop.color = _Tokens.get_color("bg_shell")
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
+	_Checkers.mount(backdrop)
 
 	_logical_root = Control.new()
 	_logical_root.name = "LogicalRoot"
@@ -96,29 +104,22 @@ func _build_ui_tree() -> void:
 	_logical_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_logical_root)
 
-	# Outer window shell (30, 24, 1220, 752)
-	var win_panel := Panel.new()
-	win_panel.position = Vector2(30, 24)
-	win_panel.size = Vector2(LOGICAL_SIZE.x - 60.0, LOGICAL_SIZE.y - 48.0)
-	win_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	win_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_surf, c_border, 1, r))
-	_logical_root.add_child(win_panel)
+	# Match the garage bars without shifting the 3D board's drop targets.
+	for bounds: Rect2 in [Rect2(24, 14, 1232, 82), Rect2(24, 692, 1232, 88)]:
+		var bar := Panel.new()
+		bar.position = bounds.position
+		bar.size = bounds.size
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_surf, c_border, 1, r))
+		_logical_root.add_child(bar)
 
-	# Header
 	var title_lbl := Label.new()
-	title_lbl.position = Vector2(56, 38)
+	title_lbl.position = Vector2(40, 14)
+	title_lbl.size = Vector2(1200, 82)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_lbl.text = _I18n.t("strategy.title")
-	title_lbl.add_theme_font_override("font", _Tokens.get_font("title"))
-	title_lbl.add_theme_font_size_override("font_size", 28)
-	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
+	_Theme.apply_label(title_lbl, "primary", 19, false, true)
 	_logical_root.add_child(title_lbl)
-
-	var header_line := ColorRect.new()
-	header_line.position = Vector2(56, 90)
-	header_line.size = Vector2(LOGICAL_SIZE.x - 112.0, 1)
-	header_line.color = _Tokens.get_color("border_subtle")
-	header_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_logical_root.add_child(header_line)
 
 	# Forecast, presets and inventory controls share the board.
 	_step1_view = _Step1ViewScene.instantiate()
@@ -137,14 +138,14 @@ func _build_ui_tree() -> void:
 
 	# Footer controls
 	_footer_hint_lbl = Label.new()
-	_footer_hint_lbl.position = Vector2(62, 704)
+	_footer_hint_lbl.position = Vector2(44, 722)
 	_footer_hint_lbl.size = Vector2(710, 28)
 	_Theme.apply_label(_footer_hint_lbl, "muted", 10, false, false)
 	_logical_root.add_child(_footer_hint_lbl)
 
 	_btn_reset = Button.new()
-	_btn_reset.position = Vector2(786.0, 690.0)
-	_btn_reset.size = Vector2(170.0, 48.0)
+	_btn_reset.position = Vector2(798.0, 706.0)
+	_btn_reset.size = Vector2(170.0, 60.0)
 	_btn_reset.text = _I18n.t("strategy.reset")
 	_btn_reset.focus_mode = Control.FOCUS_NONE
 	_btn_reset.pressed.connect(func() -> void:
@@ -154,8 +155,8 @@ func _build_ui_tree() -> void:
 	_logical_root.add_child(_btn_reset)
 
 	_btn_primary = Button.new()
-	_btn_primary.position = Vector2(970.0, 690.0)
-	_btn_primary.size = Vector2(254.0, 48.0)
+	_btn_primary.position = Vector2(982.0, 706.0)
+	_btn_primary.size = Vector2(254.0, 60.0)
 	_btn_primary.text = _I18n.t("strategy.confirm")
 	_btn_primary.focus_mode = Control.FOCUS_NONE
 	_btn_primary.pressed.connect(_on_confirm)

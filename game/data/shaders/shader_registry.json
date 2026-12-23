@@ -37,6 +37,7 @@
     "vfx.particle_alpha": "res://shaders/vfx/particle_alpha.gdshader",
     "vfx.particle_additive": "res://shaders/vfx/particle_additive.gdshader",
 
+    "ui.checkered_backdrop": "res://shaders/ui/checkered_backdrop.gdshader",
     "ui.loading_blur": "res://shaders/ui/loading_screen_blur.gdshader",
     "ui.showroom_vignette": "res://shaders/ui/showroom_vignette.gdshader"
   }

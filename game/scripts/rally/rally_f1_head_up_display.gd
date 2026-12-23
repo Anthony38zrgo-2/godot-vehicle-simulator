@@ -1,6 +1,8 @@
 class_name RallyF1HeadUpDisplay
 extends Control
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 const UI_FONT: Font = preload("res://assets/fonts/variants/science_gothic_medium.tres")
 const PartialDeltaBannerScript := preload("res://scripts/rally/cmr2_partial_delta_banner.gd")
 
@@ -132,7 +134,7 @@ func update_retro_hud() -> void:
 	var engine: Dictionary = published.get("engine", {})
 	var oil: Dictionary = engine.get("oil", {})
 	var temperature := engine_temperature_channel(engine)
-	retro_hud.set_engine_temperature_label("MOTOR" if bool(engine.get("air_cooled", false)) else "WATER")
+	retro_hud.set_engine_temperature_label(_I18n.t("hud.engine") if bool(engine.get("air_cooled", false)) else _I18n.t("hud.water"))
 	var steering := float(published.get("steering", 0.0))
 	var throttle := float(published.get("throttle", 0.0))
 	var brake := float(published.get("brake", 0.0))

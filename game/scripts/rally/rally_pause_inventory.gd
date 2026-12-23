@@ -4,6 +4,7 @@ signal results_workshop_closed
 var opened_from_results := false
 
 const HudPanelsScript := preload("res://scripts/rally/formula_hud_panels.gd")
+const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
@@ -113,7 +114,6 @@ func _ready() -> void:
 
 
 func _build_modal_skeleton() -> void:
-	var c_header := _Tokens.get_color("bg_header")
 	var c_border := _Tokens.get_color("border_subtle")
 	var c_text := _Tokens.get_color("text_primary")
 
@@ -121,6 +121,7 @@ func _build_modal_skeleton() -> void:
 	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_theme_constant_override("separation", 0)
+	_Checkers.mount(modal)
 	modal.add_child(root_vbox)
 
 	# 1. Cabecera integrada (sin doble marco)
@@ -200,7 +201,7 @@ func _build_modal_skeleton() -> void:
 	content_panel = PanelContainer.new()
 	content_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_header, Color.TRANSPARENT, 0, 0, 0, 0))
+	content_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	body_hbox.add_child(content_panel)
 
 	var content_margin := MarginContainer.new()

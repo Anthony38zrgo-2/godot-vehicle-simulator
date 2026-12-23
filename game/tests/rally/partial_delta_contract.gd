@@ -1,5 +1,7 @@
 extends SceneTree
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -41,10 +43,22 @@ func run() -> void:
 	assert(hud.partial_banner.formatted_text == "-00:00.00")
 	hud.show_partial(5, null)
 	assert(hud.partial_banner.formatted_text == "--:--.--")
+	var previous_locale := _I18n.get_locale()
+	_I18n.set_locale("ENG", false)
 	hud.show_penalty(30000)
 	assert(hud.partial_banner.visible)
 	assert(hud.partial_banner.is_penalty)
 	assert(hud.partial_banner.formatted_text == "Penalty +30s")
+	assert(hud.formula_panels._cooling_text("VENTILACIÓN") == "AIR COOLING")
+	assert(hud.formula_panels._cooling_text("") == "")
+	assert(hud.competition_panel._localize_status_text("Completado — Daños — motor") == "Finished — Damage — engine")
+	assert(hud.competition_panel.ss_btn_car.text == _I18n.t("results.review_car"))
+	_I18n.set_locale("ESP", false)
+	assert(hud.partial_banner.formatted_text == "Sanción +30s")
+	assert(hud.formula_panels._cooling_text("RADIADOR") == "RADIADOR")
+	assert(hud.competition_panel._localize_status_text("Completado — Daños — motor") == "Completado — Daños — motor")
+	assert(hud.competition_panel.ss_btn_car.text == _I18n.t("results.review_car"))
+	_I18n.set_locale(previous_locale, false)
 	assert(hud.partial_banner.box_color().is_equal_approx(Color(hud.partial_banner.PENALTY_COLOR.r, hud.partial_banner.PENALTY_COLOR.g, hud.partial_banner.PENALTY_COLOR.b, hud.partial_banner.BACKGROUND_ALPHA)))
 	hud.show_partial(6, -50)
 	assert(not hud.partial_banner.is_penalty)

@@ -10,6 +10,7 @@ signal new_rally_requested
 const HUD_FONT: Font = preload("res://fonts/montserrat/Montserrat-Regular.ttf")
 const HUD_BOLD: Font = preload("res://fonts/montserrat/Montserrat-Bold.ttf")
 
+const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
@@ -77,9 +78,25 @@ func _ready() -> void:
 	_stage_results_view = _StageResultsViewScene.instantiate()
 	_final_podium_view = _FinalPodiumViewScene.instantiate()
 	_build_ui()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	back_to_summary_button.text = _I18n.t("results.back_to_summary")
+	retry_button.text = _I18n.t("results.retry_stage")
+	workshop_button.text = _I18n.t("results.wheels_repairs")
+	ss_btn_car.text = _I18n.t("results.review_car")
+	ss_btn_times.text = _I18n.t("results.review_times")
+	ss_btn_continue.text = _I18n.t("results.continue")
+	ss_pos_value.get_node("../Caption").text = _I18n.t("results.pos_general")
+	ss_time_value.get_node("../Caption").text = _I18n.t("results.stage_time")
+	if results.visible and not state_cache.is_empty():
+		_present_results(state_cache)
+	queue_redraw()
 
 
 func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
 	if _stage_results_view != null and not _stage_results_view.is_inside_tree():
 		_stage_results_view.free()
 	if _final_podium_view != null and not _final_podium_view.is_inside_tree():
@@ -110,6 +127,7 @@ func _build_ui() -> void:
 	root_margin.add_theme_constant_override("margin_right", 28)
 	root_margin.add_theme_constant_override("margin_top", 18)
 	root_margin.add_theme_constant_override("margin_bottom", 18)
+	_Checkers.mount(results)
 	results.add_child(root_margin)
 
 	var root_vbox := VBoxContainer.new()
@@ -397,6 +415,7 @@ func _build_ss_summary_overlay() -> void:
 	vgrad_tex.height = 256
 	shade_rect.texture = vgrad_tex
 	ss_summary_root.add_child(shade_rect)
+	_Checkers.mount(ss_summary_root)
 
 	var outer_margin := MarginContainer.new()
 	outer_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -670,7 +689,7 @@ func _populate_ss_summary(state: Dictionary, workshop_available: bool, allow_nex
 		ss_pos_value.text = _I18n.t("results.dnf")
 		ss_pos_value.add_theme_color_override("font_color", c_danger)
 	elif player_pos > 0:
-		ss_pos_value.text = ("%dº" % player_pos) if _I18n.get_locale() == "es" else ("P%d" % player_pos)
+		ss_pos_value.text = _I18n.t("hud.position", {"rank": player_pos})
 		ss_pos_value.add_theme_color_override("font_color", c_gold if player_pos == 1 else c_white)
 	else:
 		ss_pos_value.text = "—"
@@ -930,10 +949,15 @@ func _present_final(state: Dictionary) -> void:
 	if shortcuts_label != null:
 		shortcuts_label.visible = false
 	restart_button.visible = true
-	var rows: Array = state.get("event_final_rows", [])
+	var rows: Array = state.get("event_final_rows", []).duplicate(true)
+	for row: Dictionary in rows:
+		row.name = _localize_driver_text(str(row.get("name", "")))
+		row.team = _localize_team_text(str(row.get("team", "")))
 	var points: Dictionary = state.get("event_points", {})
 	var mode_name: String = str(state.get("session_mode", "rally"))
 	var event_name: String = str(state.get("event_name", "Rally de Rusia"))
+	if event_name == "Rally de Rusia":
+		event_name = _I18n.t("hud.russia_rally")
 	var total_stages: int = int(state.get("event_total", 10))
 	var event_upper := event_name.to_upper()
 	title.text = _I18n.t("podium.title", {"event": event_upper})
@@ -1016,36 +1040,20 @@ func _rank_color(rank_val: int) -> Color:
 
 
 func _localize_driver_text(raw: String) -> String:
-	if _I18n.get_locale() == "en" and raw == "Jugador":
-		return "Player"
-	return raw
+	return _I18n.t("hud.player") if raw == "Jugador" else raw
 
 
 func _localize_team_text(raw: String) -> String:
-	if _I18n.get_locale() == "en" and raw == "Privado":
-		return "Privateer"
-	return raw
+	return _I18n.t("hud.privateer") if raw == "Privado" else raw
 
 
 func _localize_status_text(raw: String) -> String:
-	if _I18n.get_locale() != "en":
-		return raw
-	var s := raw
-	s = s.replace("Completado", "Finished")
-	s = s.replace("Abandono", "Retired")
-	s = s.replace("Retirado", "Retired")
-	s = s.replace("Reenganche", "Rejoin")
-	s = s.replace("Pinchazo (rueda cambiada)", "Puncture (wheel changed)")
-	s = s.replace("Pinchazo", "Puncture")
-	s = s.replace("Daños", "Damage")
-	s = s.replace("neumáticos", "tires")
-	s = s.replace("frenos", "brakes")
-	s = s.replace("motor", "engine")
-	s = s.replace("radiador", "radiator")
-	s = s.replace("transmisión", "transmission")
-	s = s.replace("suspensión", "suspension")
-	s = s.replace("dirección", "steering")
-	return s
+	# Saved races contain Spanish status fragments separated by em dashes.
+	var parts := raw.split(" — ")
+	for i in parts.size():
+		if not parts[i].is_empty():
+			parts[i] = _I18n.t("hud.status." + parts[i], {}, parts[i])
+	return " — ".join(parts)
 
 
 func _draw() -> void:
@@ -1065,7 +1073,7 @@ func _draw() -> void:
 
 	var sector := int(state_cache.get("sector", 0))
 	var sector_count := int(state_cache.get("sector_count", 0))
-	var heading := "GENERAL" if sector <= 0 else "GENERAL · PARCIAL %d/%d" % [sector, sector_count]
+	var heading := _I18n.t("hud.overall") if sector <= 0 else _I18n.t("hud.split", {"index": sector, "total": sector_count})
 	_text(Rect2(body.position.x + 4, body.position.y + 2, 210, 14), heading, 9, _Tokens.get_color("status_info"), true)
 	draw_rect(Rect2(body.position.x + 3, body.position.y + 18, body.size.x - 6, 1), c_shadow)
 
@@ -1088,7 +1096,7 @@ func _draw() -> void:
 			draw_rect(Rect2(row_rect.end.x - 1, row_rect.position.y, 1, row_rect.size.y), c_gold)
 		var rank := "%d" % int(row.get("position", 0)) if int(row.get("position", 0)) > 0 else "—"
 		_num(Rect2(row_rect.position.x + 8, row_rect.position.y, 22, row_h), rank, 14, c_text if is_player else c_dim)
-		_text(Rect2(row_rect.position.x + 32, row_rect.position.y, 130, row_h), str(row.get("name", "")), 11, c_text if is_player else c_dim, is_player)
+		_text(Rect2(row_rect.position.x + 32, row_rect.position.y, 130, row_h), _localize_driver_text(str(row.get("name", ""))), 11, c_text if is_player else c_dim, is_player)
 		var partial_index := int(row.get("partial_index", 0))
 		var partial := clock(row.get("partial_ms")) if partial_index > 0 else "—"
 		_num(Rect2(row_rect.position.x + 158, row_rect.position.y, 78, row_h), partial, 13, c_text if is_player else c_dim, HORIZONTAL_ALIGNMENT_RIGHT, 78)

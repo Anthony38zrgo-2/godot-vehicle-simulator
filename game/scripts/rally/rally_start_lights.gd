@@ -1,4 +1,6 @@
 extends Control
+
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const FONT: Font = preload("res://assets/fonts/variants/big_shoulders_display_bold.tres")
 var state: Dictionary = {}
 func _ready() -> void:
@@ -27,6 +29,6 @@ func _draw() -> void:
 			draw_circle(point, 39, Color(color, 0.18))
 		draw_circle(point, 33, color if lit else color.darkened(0.88))
 		draw_arc(point, 34, 0.0, TAU, 48, Color(0.4, 0.4, 0.4), 2.0, true)
-	var label := "Ready" if phase == "ready" else ("Go!" if phase == "go" else "")
+	var label := _I18n.t("hud.ready") if phase == "ready" else (_I18n.t("hud.go") if phase == "go" else "")
 	draw_string(FONT, Vector2(-100, 82), label, HORIZONTAL_ALIGNMENT_CENTER, 200, 34, Color.WHITE)
 	draw_set_transform(Vector2.ZERO)

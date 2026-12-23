@@ -1,6 +1,8 @@
 class_name Cmr2PartialDeltaBanner
 extends Control
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 ## Centered translucent CMR2-style split time gap banner (-mm:ss.hh / +mm:ss.hh),
 ## replacing centered status/aid messages.
 
@@ -15,9 +17,27 @@ const PENALTY_COLOR := Color("#eab308")
 
 var sector_index: int = 0
 var delta_ms: Variant = null
-var formatted_text: String = "--:--.--"
+var formatted_text: String:
+	get:
+		if is_penalty:
+			var seconds := roundi(float(maxi(0, int(delta_ms))) / 1000.0)
+			return _I18n.t("hud.penalty", {"seconds": seconds})
+		return Cmr2Style.format_gap_ms(delta_ms)
 var remaining_seconds: float = 0.0
 var is_penalty: bool = false
+
+
+func _enter_tree() -> void:
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if is_penalty:
+		queue_redraw()
 
 
 func _ready() -> void:
@@ -30,7 +50,6 @@ func show_delta(index: int, next_delta_ms: Variant, duration_seconds: float = DI
 	is_penalty = false
 	sector_index = index
 	delta_ms = next_delta_ms
-	formatted_text = Cmr2Style.format_gap_ms(next_delta_ms)
 	remaining_seconds = maxf(duration_seconds, 0.01)
 	visible = true
 	queue_redraw()
@@ -40,8 +59,6 @@ func show_penalty(penalty_ms: int, duration_seconds: float = DISPLAY_DURATION_S)
 	is_penalty = true
 	sector_index = 0
 	delta_ms = penalty_ms
-	var seconds := int(round(float(maxi(0, penalty_ms)) / 1000.0))
-	formatted_text = "Penalty +%ds" % seconds
 	remaining_seconds = maxf(duration_seconds, 0.01)
 	visible = true
 	queue_redraw()
