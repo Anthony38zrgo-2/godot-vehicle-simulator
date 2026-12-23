@@ -95,6 +95,12 @@ func set_tachometer_anchor(right_margin: float, bottom_offset: float) -> void:
 	queue_redraw()
 
 
+func _metal_edge(rect: Rect2, strength: float) -> void:
+	var alpha := palette.chrome_strength * strength
+	draw_line(rect.position, Vector2(rect.end.x, rect.position.y), Color(Cmr2Style.TACHO_SILVER, alpha), 1.0)
+	draw_line(Vector2(rect.position.x, rect.end.y), rect.end, Color(Color.BLACK, alpha), 1.0)
+
+
 func _draw() -> void:
 	var factor := minf(size.x / 1920.0, size.y / 1080.0)
 	var safe_factor := maxf(factor, 0.01)
@@ -369,6 +375,7 @@ func _draw_timing(origin: Vector2) -> void:
 
 	var clock_rect := Rect2(origin.x, clock_y, TIMING_WIDTH, CLOCK_PANEL_HEIGHT)
 	Cmr2Style.draw_panel(self, clock_rect, Cmr2Style.TACHO_PANEL_BG, Cmr2Style.TACHO_BORDER)
+	_metal_edge(clock_rect, 0.16)
 
 	var current_s: Variant = course.get("current_s")
 	var current_ms: Variant = null if current_s == null else roundi(float(current_s) * 1000.0)
@@ -423,6 +430,7 @@ func _draw_tires(rect: Rect2) -> void:
 		var y := rect.position.y + float(row) * (cell_h + gap)
 		var card := Rect2(x, y, cell_w, cell_h)
 		Cmr2Style.draw_panel(self, card, Cmr2Style.TACHO_PANEL_BG, Cmr2Style.TACHO_BORDER)
+		_metal_edge(card, 0.24)
 
 		var wheel: Dictionary = wheels[i] if wheels.size() > i else {}
 		Cmr2Style.draw_box_text(self, Rect2(x + 6.0, y + 3.0, 22.0, 13.0), codes[i], 11, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
@@ -507,6 +515,7 @@ func _draw_tires(rect: Rect2) -> void:
 
 func _draw_fuel_and_engine(rect: Rect2) -> void:
 	Cmr2Style.draw_panel(self, rect, Cmr2Style.TACHO_PANEL_BG, Cmr2Style.TACHO_BORDER)
+	_metal_edge(rect, 0.28)
 
 	var pad := 10.0
 	var inner_w := rect.size.x - pad * 2.0

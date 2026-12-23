@@ -37,12 +37,41 @@ var _ideal_shift_rpm: float = 6205.0
 var _urgent_shift_rpm: float = 6716.0
 var _display_angle_deg: float = ANGLE_AT_ZERO_DEG
 
+var _finish: ColorRect
+var _chrome := 0.0
+var _edge := Color("#ff3825")
 var _needle_layer: Control
 var _hub_layer: Control
 var _speed_label: Label
 var _unit_label: Label
 var _gear_label: Label
 var _shift_state: int = 0 # 0 = normal, 1 = ideal shift, 2 = urgent/redline
+
+
+func set_finish(config: RetroHudConfig) -> void:
+	if _finish == null:
+		_finish = ColorRect.new()
+		_finish.name = "InstrumentFinish"
+		_finish.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_finish.size = DESIGN_SIZE
+		_finish.material = preload("res://scripts/shaders/shader_material_factory.gd").create_from_shader("ui.instrument_finish")
+		add_child(_finish)
+		move_child(_finish, 0)
+	_chrome = config.chrome_strength
+	_edge = config.needle_edge
+	var mat := _finish.material as ShaderMaterial
+	_finish.visible = mat != null and (_chrome > 0.0 or config.checker_opacity > 0.0)
+	if mat != null:
+		mat.set_shader_parameter("center", DIAL_CENTER)
+		mat.set_shader_parameter("radius", DIAL_RADIUS)
+		mat.set_shader_parameter("chrome", _chrome)
+		mat.set_shader_parameter("cell_size", config.cell_size)
+		mat.set_shader_parameter("angle", deg_to_rad(config.angle_degrees))
+		_finish.color = Color(config.checker_tint, config.checker_opacity)
+	queue_redraw()
+	if _needle_layer != null:
+		_needle_layer.queue_redraw()
+		_hub_layer.queue_redraw()
 
 
 func _ready() -> void:
@@ -72,6 +101,7 @@ func _ready() -> void:
 	_needle_layer.name = "NeedleLayer"
 	_needle_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_needle_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_needle_layer.material = preload("res://scripts/shaders/shader_material_factory.gd").create_from_shader("ui.tachometer_needle")
 	_needle_layer.draw.connect(_draw_needle)
 	add_child(_needle_layer)
 
@@ -282,7 +312,8 @@ func _draw_readout_cutout() -> void:
 	for i in pts.size():
 		var a := pts[i]
 		var b := pts[(i + 1) % pts.size()]
-		draw_line(a, b, Color(0.76, 0.79, 0.83, 0.16), 1.0, true)
+		var light := clampf((b - a).normalized().dot(Vector2(0.7, -0.7)), 0.0, 1.0)
+		draw_line(a, b, Color(Cmr2Style.TACHO_SILVER, 0.16 + _chrome * light * 0.55), 1.0, true)
 
 	draw_line(
 		Vector2(136.0, 129.0),
@@ -317,7 +348,7 @@ func _draw_scale_markings(ideal_deg: float, urgent_deg: float, max_deg: float) -
 		var p_out := DIAL_CENTER + dir * (TRACK_OUTER_RADIUS - 0.2)
 
 		draw_line(p_in + Vector2(1.0, 1.0), p_out + Vector2(1.0, 1.0), Color(0.0, 0.0, 0.0, 0.65), 2.8, true)
-		draw_line(p_in, p_out, Cmr2Style.TEXT_WHITE, 2.4, true)
+		draw_line(p_in, p_out, Cmr2Style.TEXT_WHITE.lerp(Cmr2Style.TACHO_SILVER, 0.45 * _chrome), 2.4, true)
 
 		var num_str := str(k)
 		var num_center := DIAL_CENTER + dir * NUMBER_RADIUS
@@ -341,57 +372,12 @@ func _draw_needle() -> void:
 		return
 	var rad := deg_to_rad(_display_angle_deg)
 
-	# Sombra proyectada en espacio de pantalla para conservar ángulo de iluminación consistente
+	# Keep both padded quads narrow. The shadow offset stays fixed as RPM changes.
+	var bounds := Rect2(-8.0, -110.0, 16.0, 120.0)
 	_needle_layer.draw_set_transform(DIAL_CENTER + Vector2(2.4, 3.0), rad, Vector2.ONE)
-	var shadow_poly := PackedVector2Array([
-		Vector2(-3.8, 6.0),
-		Vector2(-2.5, -90.0),
-		Vector2(0.0, -106.0),
-		Vector2(2.5, -90.0),
-		Vector2(3.8, 6.0),
-	])
-	_needle_layer.draw_colored_polygon(shadow_poly, Color(0.0, 0.0, 0.0, 0.48))
-
-	# Acabado plateado cromado multifaceta (base acero + facetas cromo + destellos especulares)
+	_needle_layer.draw_rect(bounds, Color(0.0, 0.0, 0.0, 0.48))
 	_needle_layer.draw_set_transform(DIAL_CENTER, rad, Vector2.ONE)
-	var base_bezel := PackedVector2Array([
-		Vector2(-4.0, 6.2),
-		Vector2(-2.5, -90.0),
-		Vector2(0.0, -106.0),
-		Vector2(2.5, -90.0),
-		Vector2(4.0, 6.2),
-	])
-	var left_chrome := PackedVector2Array([
-		Vector2(-3.4, 5.8),
-		Vector2(-2.05, -89.8),
-		Vector2(0.0, -104.8),
-		Vector2(0.0, 5.8),
-	])
-	var left_specular := PackedVector2Array([
-		Vector2(-1.45, 5.8),
-		Vector2(-0.85, -89.8),
-		Vector2(0.0, -104.0),
-		Vector2(0.0, 5.8),
-	])
-	var right_chrome := PackedVector2Array([
-		Vector2(0.0, 5.8),
-		Vector2(0.0, -104.8),
-		Vector2(2.05, -89.8),
-		Vector2(3.4, 5.8),
-	])
-	var right_rim_highlight := PackedVector2Array([
-		Vector2(2.05, 5.8),
-		Vector2(1.25, -89.8),
-		Vector2(2.05, -89.8),
-		Vector2(3.4, 5.8),
-	])
-
-	_needle_layer.draw_colored_polygon(base_bezel, Color(0.22, 0.25, 0.30, 1.0))
-	_needle_layer.draw_colored_polygon(left_chrome, Color(0.84, 0.88, 0.93, 1.0))
-	_needle_layer.draw_colored_polygon(left_specular, Color(0.98, 0.99, 1.0, 1.0))
-	_needle_layer.draw_colored_polygon(right_chrome, Color(0.45, 0.50, 0.56, 1.0))
-	_needle_layer.draw_colored_polygon(right_rim_highlight, Color(0.76, 0.80, 0.86, 0.95))
-	_needle_layer.draw_line(Vector2(0.0, 5.5), Vector2(0.0, -104.5), Color(1.0, 1.0, 1.0, 0.92), 1.0, true)
+	_needle_layer.draw_rect(bounds, _edge)
 	_needle_layer.draw_set_transform(Vector2.ZERO)
 
 
@@ -405,6 +391,10 @@ func _draw_hub() -> void:
 		ring_color = Cmr2Style.AMBER_ACCENT
 	_hub_layer.draw_circle(DIAL_CENTER, 10.6, Color(0.0, 0.0, 0.0, 0.50))
 	_hub_layer.draw_circle(DIAL_CENTER, 8.8, Color(0.08, 0.09, 0.11, 1.0))
+	if _chrome > 0.0:
+		_hub_layer.draw_circle(DIAL_CENTER, 5.5, Color("#454d57"), true, -1.0, true)
+		_hub_layer.draw_arc(DIAL_CENTER, 5.1, PI, 1.55 * PI, 16, Color(0.94, 0.96, 1.0, _chrome), 1.2, true)
+		_hub_layer.draw_circle(DIAL_CENTER, 2.6, Color("#101318"), true, -1.0, true)
 	_hub_layer.draw_arc(DIAL_CENTER, 6.8, 0.0, TAU, 28, Color(0.34, 0.38, 0.44, 0.85), 1.0, true)
 	_hub_layer.draw_arc(DIAL_CENTER, 8.8, 0.0, TAU, 32, ring_color, 2.2, true)
 

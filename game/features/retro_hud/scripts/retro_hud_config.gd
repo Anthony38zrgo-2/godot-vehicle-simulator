@@ -3,6 +3,12 @@ extends RefCounted
 
 const DEFAULT_PATH := "res://features/retro_hud/config/retro_hud.json"
 
+var chrome_strength := 0.0
+var checker_opacity := 0.0
+var cell_size := 7.0
+var angle_degrees := 12.0
+var checker_tint := Color("#a9bfd3")
+var needle_edge := Color("#ff3825")
 var style := "nfsu2_analog"
 var card_width := 100.0
 var card_height := 142.0
@@ -97,6 +103,13 @@ func apply_powertrain_configuration(powertrain_configuration: Dictionary) -> voi
 
 
 func _apply(data: Dictionary) -> void:
+	var finish: Dictionary = data.get("instrument_finish", {})
+	chrome_strength = clampf(float(finish.get("chrome_strength", chrome_strength)), 0.0, 1.0)
+	checker_opacity = clampf(float(finish.get("checker_opacity", checker_opacity)), 0.0, 1.0)
+	cell_size = maxf(float(finish.get("cell_size", cell_size)), 2.0)
+	angle_degrees = float(finish.get("angle_degrees", angle_degrees))
+	checker_tint = _color(finish.get("tint"), checker_tint)
+	needle_edge = _color(finish.get("needle_edge"), needle_edge)
 	style = str(data.get("style", style))
 	card_width = maxf(float(data.get("card_width", card_width)), 40.0)
 	card_height = maxf(float(data.get("card_height", card_height)), 40.0)

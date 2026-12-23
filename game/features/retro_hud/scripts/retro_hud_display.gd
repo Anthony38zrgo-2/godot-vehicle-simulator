@@ -348,6 +348,7 @@ func _sync_nfsu2_gauge() -> void:
 	_ensure_nfsu2_gauge()
 	if _nfsu2_gauge == null:
 		return
+	_nfsu2_gauge.set_finish(config)
 	_nfsu2_gauge.visible = true
 	_nfsu2_gauge.position = Vector2.ZERO
 	_nfsu2_gauge.scale = Vector2.ONE * (NFSU2_DASH_SIZE.x / NFSU2_DESIGN_SIZE)

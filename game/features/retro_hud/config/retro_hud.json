@@ -1,5 +1,13 @@
 {
   "version": 3,
+  "instrument_finish": {
+    "chrome_strength": 0.85,
+    "checker_opacity": 0.06,
+    "cell_size": 7.0,
+    "angle_degrees": 12.0,
+    "tint": "#a9bfd3",
+    "needle_edge": "#ff3825"
+  },
   "style": "nfsu2_analog",
   "card_width": 100.0,
   "card_height": 142.0,
