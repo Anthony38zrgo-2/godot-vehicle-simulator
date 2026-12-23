@@ -241,7 +241,7 @@ func build_environment() -> void:
 		{
 			"fog_color_clear": [0.68, 0.82, 0.94],
 			"fog_clear_end_m": 240.0,
-			"fog_start_fraction": 65.0 / 240.0,
+			"fog_start_fraction": 25.0 / 240.0,
 			"ambient_energy_clear": 0.85,
 			"sun_energy_clear": 1.1,
 			"shadow_opacity_clear": 0.55,

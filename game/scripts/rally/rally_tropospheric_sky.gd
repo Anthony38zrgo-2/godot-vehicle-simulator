@@ -198,7 +198,7 @@ func update_visuals(delta: float) -> void:
 	fog_end = lerpf(fog_end, minf(fog_end, fog_mist_end), mist_close)
 	fog_end = lerpf(fog_end, minf(fog_end, fog_snow_end), snow_fog_boost * 0.90)
 	var close_boost := maxf(mist_close, snow_fog_boost)
-	var fog_start_frac := lerpf(float(visual.get("fog_start_fraction", 0.25)), 0.15, maxf(effective_fog_weight * 0.45, close_boost))
+	var fog_start_frac := lerpf(float(visual.get("fog_start_fraction", 25.0 / 260.0)), 0.15, maxf(effective_fog_weight * 0.45, close_boost))
 	var fog_begin := fog_end * fog_start_frac
 	var fog_sky := lerpf(float(visual.get("fog_sky_affect_clear", 0.08)),
 		float(visual.get("fog_sky_affect_storm", 0.44)), maxf(effective_fog_weight, maxf(overcast * 0.35, snow_fog_boost)))

@@ -4,6 +4,11 @@ class_name RallyVisualSectorStream
 
 const LOAD_RADIUS_M := 450.0
 const RELEASE_RADIUS_M := 690.0
+const RIDGE_LOAD_M := 750.0
+const RIDGE_RELEASE_M := 950.0
+const RIDGE_HEIGHT_M := 30.0
+const RIDGE_LIMIT := 3
+const RIDGE_REFRESH_S := 0.20
 const START_RADIUS_M := 150.0
 const LOOK_AHEAD_S := 3.0
 const MAX_REQUESTS := 2
@@ -36,6 +41,10 @@ const CDI_LAYERS := [
 
 var _vehicle: RigidBody3D
 var _sectors: Array[Dictionary] = []
+var _ticlio_stream := false
+var _ridge_timer := 0.0
+var _ridge_paths := {}
+var _ridge_only := {}
 var _pending := {}
 var _preparing := {}
 var _active := {}
@@ -604,6 +613,7 @@ func grass_gis_at(point: Vector3) -> Color:
 func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m: float) -> bool:
 	_vehicle = vehicle
 	_sector_dir = index_path.get_base_dir()
+	_ticlio_stream = _sector_dir.get_base_dir().get_file() == "cdi_stage4"
 	_cell_m = cell_m
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_path))
 	if not data is Dictionary or data.get("sectors", []).is_empty():
@@ -612,7 +622,9 @@ func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m:
 	for sector: Dictionary in data.sectors:
 		var lower: Array = sector.minimum
 		var upper: Array = sector.maximum
+		var low := Vector3(lower[0], lower[1], lower[2])
 		_sectors.append({
+			"bounds": AABB(low, Vector3(upper[0], upper[1], upper[2]) - low),
 			"path": index_path.get_base_dir().path_join(str(sector.file)),
 			"rect": Rect2(lower[0], lower[2], upper[0] - lower[0], upper[2] - lower[2]),
 		})
@@ -768,6 +780,11 @@ func _process(_delta: float) -> void:
 	var point := _vehicle.global_position
 	var effective_velocity := prediction_velocity_override if prediction_velocity_override_enabled else _vehicle.linear_velocity
 	var velocity := effective_velocity * LOOK_AHEAD_S
+	if _ticlio_stream:
+		_ridge_timer -= _delta
+		if _ridge_timer <= 0.0:
+			_ridge_timer = RIDGE_REFRESH_S
+			_refresh_ridges(point, get_viewport().get_camera_3d())
 	_tick(Vector2(point.x, point.z), Vector2(point.x + velocity.x, point.z + velocity.z))
 	_update_regional_lighting(_delta)
 
@@ -909,22 +926,73 @@ func _distance_sq(point: Vector2, rect: Rect2) -> float:
 	return point.distance_squared_to(nearest)
 
 
+func _ridge_in_view(bounds: AABB, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		if plane.is_point_over(bounds.get_support(-plane.normal)):
+			return false
+	return true
+
+
+func _refresh_ridges(position_3d: Vector3, camera: Camera3D) -> void:
+	if camera == null:
+		_ridge_paths.clear()
+		return
+	var planes := camera.get_frustum()
+	var point := Vector2(position_3d.x, position_3d.z)
+	var ranked: Array[Dictionary] = []
+	for sector in _sectors:
+		var path: String = sector.path
+		var dist_sq := _distance_sq(point, sector.rect)
+		if dist_sq <= LOAD_RADIUS_M * LOAD_RADIUS_M or dist_sq > RIDGE_RELEASE_M * RIDGE_RELEASE_M or _failed.has(path):
+			continue
+		var resident := _active.has(path) or _pending.has(path) or _preparing.has(path)
+		if resident and not _ridge_only.has(path) and dist_sq <= RELEASE_RADIUS_M * RELEASE_RADIUS_M:
+			continue # Already retained by the normal streaming window.
+		var bounds: AABB = sector.bounds
+		var elevated := bounds.end.y >= position_3d.y + RIDGE_HEIGHT_M
+		var visible_ridge := elevated and dist_sq <= RIDGE_LOAD_M * RIDGE_LOAD_M and _ridge_in_view(bounds, planes)
+		if not visible_ridge and not (resident and (_ridge_paths.has(path) or elevated)):
+			continue
+		# Prefer visible ridges, with a small margin against swapping at equal distances.
+		var score := sqrt(dist_sq) - (40.0 if resident else 0.0)
+		ranked.append({"path": path, "score": score if visible_ridge else score + RIDGE_RELEASE_M})
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
+	_ridge_paths.clear()
+	for i in mini(RIDGE_LIMIT, ranked.size()):
+		_ridge_paths[ranked[i].path] = true
+
+
 func _tick(point: Vector2, look_ahead: Vector2) -> void:
 	var tick_t0 := Time.get_ticks_usec()
 	var budget_us := 0 if (_in_initial_configure or DisplayServer.get_name() == "headless") else sector_frame_budget_us
 	if perf_telemetry_enabled:
 		_ensure_perf_frame()
 	var candidates: Array[Dictionary] = []
+	var ridge_candidate := ""
+	var ridge_distance := INF
 	var keep := {}
 	for sector in _sectors:
 		var here := _distance_sq(point, sector.rect)
 		var future := _distance_sq(look_ahead, sector.rect)
 		var path: String = sector.path
-		if here <= RELEASE_RADIUS_M * RELEASE_RADIUS_M or future <= LOAD_RADIUS_M * LOAD_RADIUS_M:
+		var nearby := minf(here, future) <= LOAD_RADIUS_M * LOAD_RADIUS_M
+		if nearby or here <= RELEASE_RADIUS_M * RELEASE_RADIUS_M:
 			keep[path] = true
 		var already_requested := _active.has(path) or _preparing.has(path) or _pending.has(path) or _failed.has(path)
-		if minf(here, future) <= LOAD_RADIUS_M * LOAD_RADIUS_M and not already_requested:
+		if nearby and not already_requested:
 			candidates.append({"path": path, "priority": minf(here, future + 10000.0)})
+		if not _ticlio_stream:
+			continue
+		if nearby:
+			_ridge_only.erase(path)
+		elif _ridge_paths.has(path) and here <= RIDGE_RELEASE_M * RIDGE_RELEASE_M:
+			keep[path] = true
+			if not already_requested and here <= RIDGE_LOAD_M * RIDGE_LOAD_M and here < ridge_distance:
+				ridge_candidate = path
+				ridge_distance = here
+		elif _ridge_only.has(path):
+			keep.erase(path)
+			_ridge_only.erase(path)
 
 	# 1. Retire sectors outside keep (decoupled from _active so quick reentry never collides).
 	var release_t0 := Time.get_ticks_usec() if perf_telemetry_enabled else 0
@@ -1004,6 +1072,10 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 
 	# 5. Queue new background loads prioritized by distance/lookahead.
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)
+	# Only use an idle queue. Leave a request slot free for the road ahead.
+	if ridge_candidate != "" and candidates.is_empty() and _pending.is_empty() and _preparing.is_empty():
+		_ridge_only[ridge_candidate] = true
+		candidates.append({"path": ridge_candidate})
 	for candidate in candidates:
 		if _pending.size() >= MAX_REQUESTS:
 			break

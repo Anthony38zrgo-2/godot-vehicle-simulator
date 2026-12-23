@@ -164,7 +164,7 @@ void fragment() {
 				refl_dir,
 				eff_wmix, eff_dmix, eff_tyaw, eff_yb,
 				eff_ta, eff_tb, eff_tc,
-				active_horizon, 0.05
+				active_horizon, vec2(-0.025, 0.05)
 			);
 			sky = mix(active_horizon, sky, smoothstep(-0.02, 0.05, reflected.y));
 		} else {

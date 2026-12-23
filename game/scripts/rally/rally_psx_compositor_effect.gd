@@ -25,11 +25,11 @@ void main() {
 """
 
 @export var fog_color: Color = Color(0.68, 0.76, 0.86)
-@export var fog_begin: float = 65.0
+@export var fog_begin: float = 25.0
 @export var fog_end: float = 260.0
-@export_range(0.0, 1.0) var fog_max: float = 0.88
+@export_range(0.0, 1.0) var fog_max: float = 0.85
 @export_range(0.0, 1.0) var fog_sky_affect: float = 0.08
-@export_range(0.0, 64.0) var fog_bands: float = 32.0
+@export_range(0.0, 64.0) var fog_bands: float = 64.0
 @export_range(0.0, 1.5) var dither_strength: float = 0.85
 @export_range(2, 8) var color_bits: int = 4
 
@@ -175,6 +175,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	var z_far := maxf(cam_proj.get_z_far(), z_near + 1.0)
 	var inv_proj_x := 1.0 / maxf(absf(cam_proj.x.x), 0.0001)
 	var inv_proj_y := 1.0 / maxf(absf(cam_proj.y.y), 0.0001)
+	var up_view: Vector3 = render_scene_data.get_cam_transform().basis.inverse() * Vector3.UP
 	var fog_lin := fog_color.srgb_to_linear()
 
 	var push_constant := PackedFloat32Array([
@@ -182,6 +183,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		fog_lin.r, fog_lin.g, fog_lin.b, fog_max,
 		z_near, z_far, inv_proj_x, inv_proj_y,
 		fog_sky_affect, fog_bands, dither_strength, float(color_bits),
+		up_view.x, up_view.y, up_view.z, 0.0,
 	])
 	var push_bytes := push_constant.to_byte_array()
 

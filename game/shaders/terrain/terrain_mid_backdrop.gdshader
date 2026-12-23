@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode fog_disabled, specular_disabled;
+render_mode fog_disabled, specular_disabled, depth_draw_opaque;
 
-// Mid-range ground cover skirt with snow accumulation and horizontal distance alpha fade.
+// Mid-range terrain writes opaque depth so the PSX compositor sees the nearest slope.
 
 #include "res://shaders/lib/math/hash_noise.gdshaderinc"
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
@@ -10,6 +10,7 @@ render_mode fog_disabled, specular_disabled;
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
+#include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
 
 varying vec3 world_point;
 varying vec3 world_normal;
@@ -35,8 +36,6 @@ void fragment() {
 		vec3 affine_delta = clamp(wp_affine - p, vec3(-12.0), vec3(12.0));
 		p_tex = p + affine_delta * psx_affine_strength;
 	}
-	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70
-		+ simplex_noise2(p_tex.xz * 0.72) * 0.30;
 	vec3 n = length(world_normal) > 0.001 ? normalize(world_normal) : normalize(cross(dFdx(p), dFdy(p)));
 	if (n.y < 0.0) {
 		n = -n;
@@ -45,16 +44,24 @@ void fragment() {
 	float edge_noise = simplex_noise2(p.xz * 0.020 + vec2(11.3, 57.9)) * 0.65
 		+ simplex_noise2(rotate2d(p.xz, 0.80, 0.60) * 0.054 + vec2(43.1, 17.4)) * 0.35;
 	float fade_dist = horizontal_distance + (edge_noise - 0.5) * 80.0;
-	float backdrop_alpha = 1.0 - smoothstep(95.0, 360.0, fade_dist);
+	// Hold uphill silhouettes until the distant fog takes over. Keep the original outer limit.
+	float uphill = smoothstep(0.04, 0.16, (p.y - CAMERA_POSITION_WORLD.y) / max(horizontal_distance, 1.0));
+	float coverage = 1.0 - smoothstep(mix(95.0, 260.0, uphill), 360.0, fade_dist);
+	// Center the 16 Bayer thresholds so zero coverage rejects every pixel.
+	float threshold = ps2_bayer4x4_signed(FRAGCOORD.xy) + 0.5 + 0.5 / 16.0;
+	if (coverage < threshold) {
+		discard;
+	}
 
+	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70
+		+ simplex_noise2(p_tex.xz * 0.72) * 0.30;
 	vec3 near_cover = ground_cover_varied(p_tex, n, patch, 0.0) * terrain_macro_tone(p_tex.xz);
 	vec4 gis = grass_coverage(p_tex);
 	vec3 dem_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
 	vec3 dem_base = grass_macro_color(dem_weights) * mix(0.90, 1.08, patch);
-	ALBEDO = mix(dem_base, near_cover, smoothstep(0.0, 0.45, backdrop_alpha));
+	ALBEDO = mix(dem_base, near_cover, smoothstep(0.0, 0.45, coverage));
 
 	float view_dist = length(VERTEX);
 	ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, view_dist, 0.0);
-	ALPHA = backdrop_alpha;
 	ROUGHNESS = 0.95;
 }

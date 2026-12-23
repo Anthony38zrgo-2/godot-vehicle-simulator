@@ -14,7 +14,7 @@ vec3 sample_tropospheric_cubemaps(
 	vec3 tint_b,
 	vec3 tint_c,
 	vec3 horizon_color,
-	float horizon_top
+	vec2 horizon_range
 ) {
 	vec3 color = texture(sky_a, dir).rgb * tint_a;
 	if (weather_mix > 0.02) {
@@ -25,5 +25,5 @@ vec3 sample_tropospheric_cubemaps(
 		vec3 twilight = texture(sky_c, rotate_y(dir, twilight_yaw)).rgb * tint_c;
 		color = mix(twilight, color, daylight_mix);
 	}
-	return mix(horizon_color, color, smoothstep(-0.025, horizon_top, dir.y));
+	return mix(horizon_color, color, smoothstep(horizon_range.x, horizon_range.y, dir.y));
 }

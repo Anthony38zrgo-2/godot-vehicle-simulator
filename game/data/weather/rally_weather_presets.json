@@ -14,7 +14,7 @@
     "fog_mist_end_m": 58.0,
     "fog_snow_end_m": 58.0,
     "fog_density_reference": 0.0045,
-    "fog_start_fraction": 0.25,
+    "fog_start_fraction": 0.096154,
     "fog_sky_affect_clear": 0.08,
     "fog_sky_affect_storm": 0.44,
     "fog_color_clear": [

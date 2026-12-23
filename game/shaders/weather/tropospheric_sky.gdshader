@@ -26,7 +26,7 @@ void sky() {
 			EYEDIR,
 			weather_mix, daylight_mix, twilight_yaw, yaw_b,
 			tint_a, tint_b, tint_c,
-			horizon_color, 0.12
+			horizon_color, vec2(-0.15, 0.35)
 		);
 	}
 }

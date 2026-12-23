@@ -13,6 +13,7 @@ layout(push_constant, std430) uniform Params {
 	vec4 fog_color_and_max; // rgb: linear fog color, a: max fog factor
 	vec4 proj_params;       // x: near, y: far, z: 1/|proj[0][0]|, w: 1/|proj[1][1]|
 	vec4 psx_params;        // x: sky_affect, y: fog_bands, z: dither_strength, w: color_bits
+    vec4 world_up_view;
 } params;
 
 // Authentic PlayStation 1 4x4 ordered dithering matrix.
@@ -35,7 +36,8 @@ void main() {
 
 	// 1. Unified Depth Fog (Reverse-Z: 0.0 = sky/far, 1.0 = near).
 	float fog_f = 0.0;
-	if (depth <= 0.00001) {
+	// Only the Reverse-Z clear value is sky. Distant ridges still have positive depth.
+	if (depth == 0.0) {
 		fog_f = clamp(params.psx_params.x, 0.0, 1.0);
 	} else {
 		float z_near = params.proj_params.x;
@@ -45,13 +47,16 @@ void main() {
 		vec2 ndc = ((vec2(uv) + 0.5) / params.raster_size) * 2.0 - 1.0;
 		vec3 view_pos = vec3(
 			ndc.x * linear_z * params.proj_params.z,
-			ndc.y * linear_z * params.proj_params.w,
-			linear_z
+			-ndc.y * linear_z * params.proj_params.w,
+			-linear_z
 		);
-		float dist = length(view_pos);
+		// Double the world-vertical distance, independent of camera pitch and roll.
+		float height = dot(view_pos, params.world_up_view.xyz);
+		float dist = sqrt(dot(view_pos, view_pos) + 3.0 * height * height);
 
 		float span = max(params.fog_end - params.fog_begin, 0.001);
 		fog_f = clamp((dist - params.fog_begin) / span, 0.0, 1.0);
+		fog_f = mix(fog_f, smoothstep(0.0, 1.0, fog_f), 0.5);
 		if (params.psx_params.y > 1.0) {
 			fog_f = floor(fog_f * params.psx_params.y + 0.5) / params.psx_params.y;
 		}
