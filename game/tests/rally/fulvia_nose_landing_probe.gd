@@ -32,6 +32,10 @@ func _drop(hull: bool, speed: float) -> bool:
 	car.diagnostic_body_contacts_enabled = true
 	car.prepare_for_stage()
 	var rig = car.simulation.unsprung_rig
+	var alternate := OS.get_cmdline_user_args().has("--fixed60")
+	if alternate:
+		car.simulation.configure_contact_schedule("", "fixed60")
+	var resumed := false
 	if OS.get_cmdline_user_args().has("--scalar"):
 		rig.use_rust_backend = false
 		rig._ensure_rust_rig()
@@ -49,6 +53,11 @@ func _drop(hull: bool, speed: float) -> bool:
 		"body_peak_ns": 0.0, "first_body": -1, "first_bump": -1, "min_up_y": 1.0}
 	for tick in 120:
 		await physics_frame
+		if alternate and car.simulation.held_wheels != 0:
+			if car.linear_velocity.y < -2.5:
+				push_error("Held wheel during rapid descent")
+				return false
+			resumed = true
 		var impulse: float = car.last_body_contact_vertical_impulse_ns
 		if impulse > 1.0 and stats.first_body < 0:
 			stats.first_body = tick
@@ -68,9 +77,10 @@ func _drop(hull: bool, speed: float) -> bool:
 	scene.queue_free()
 	await process_frame
 	# Fulvia fixture: 220 mm nominal + 5 mm mechanical clearance.
-	# Allow a small substep error around the 105 mm rim limit.
+	# Allow a small geometric error around the 105 mm rim limit.
 	return (
-		stats.front_deflection_m > 0.0 and stats.front_deflection_m < 0.12
+		stats.front_deflection_m > 0.0 and stats.front_deflection_m < 0.108
+		and (not alternate or resumed)
 		and stats.front_q_m <= 0.225001 and (hull or stats.front_q_m > 0.22)
 		and (hull == (stats.first_body >= 0)) and stats.min_up_y > 0.0
 		and stats.up_m_s < 3.0

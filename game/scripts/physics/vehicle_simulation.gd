@@ -70,6 +70,7 @@ var contact_scheduler: RefCounted = null
 var predicted_wheels := 0
 var fixed_60_contacts := false
 var held_wheels := 0
+var _landing_full_ticks := 0
 var _last_contact_frame := -1
 var wheel_result_limit := 16
 var wheel_result_retry := false
@@ -886,6 +887,7 @@ func configure_contact_schedule(map_id: String, mode: String) -> bool:
 
 func invalidate_contact_schedule() -> void:
 	held_wheels = 0
+	_landing_full_ticks = 0
 	_last_contact_frame = -1
 	predicted_wheels = 0
 	if contact_scheduler != null:
@@ -1800,7 +1802,16 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	if fixed_60_contacts and not tandem_cam_enabled and Engine.physics_ticks_per_second == 120:
 		var frame := Engine.get_physics_frames()
 		# Seed all four contacts on entry, reset or a discontinuity. No extrapolation.
-		if frame == _last_contact_frame + 1:
+		# Include pitch and roll so a fast descending corner also refreshes all casts.
+		for corner in 4:
+			var arm := state.transform.basis * (wheel_positions_local[corner] - body.center_of_mass)
+			var velocity := state.linear_velocity + state.angular_velocity.cross(arm)
+			if velocity.dot(chassis_up) < -2.5 or velocity.y < -2.5:
+				_landing_full_ticks = 8
+				break
+		if _landing_full_ticks > 0:
+			_landing_full_ticks -= 1
+		elif frame == _last_contact_frame + 1:
 			held_wheels = 0b1001 if (frame & 1) == 0 else 0b0110
 		_last_contact_frame = frame
 	else:

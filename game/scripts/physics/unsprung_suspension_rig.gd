@@ -78,6 +78,11 @@ var _normal_response: Array = _solver_rows(4)
 var _normal_rows: Array = _solver_rows(4)
 var _rhs: Array[float] = _solver_rows(1)[0]
 var _response: Array[float] = _solver_rows(1)[0]
+var _block_delta: Array[float] = _solver_rows(1)[0]
+var _rim_j: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _stop_k: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _stop_c: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _stop_depth: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _w_rad: Array[float] = _solver_rows(1)[0]
 var _relative_mass: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _normal_deflection: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -106,7 +111,7 @@ var capture_substeps := false
 var use_rust_backend: bool = true
 var _rust_rig: RefCounted = null
 var _rust_param_version: int = -1
-var _rust_params66: PackedFloat64Array = PackedFloat64Array()
+var _rust_params78: PackedFloat64Array = PackedFloat64Array()
 var _rust_flags9: PackedByteArray = PackedByteArray()
 var _rust_vec14: PackedVector3Array = PackedVector3Array()
 var _rust_scalars30: PackedFloat64Array = PackedFloat64Array()
@@ -225,8 +230,8 @@ func _ensure_rust_rig() -> RefCounted:
 	if _rust_rig == null and ClassDB.class_exists(&"RustSuspensionRig"):
 		_rust_rig = ClassDB.instantiate(&"RustSuspensionRig") as RefCounted
 		_rust_param_version = -1
-		if _rust_params66.size() != 66:
-			_rust_params66.resize(66)
+		if _rust_params78.size() != 78:
+			_rust_params78.resize(78)
 		if _rust_flags9.size() != 9:
 			_rust_flags9.resize(9)
 		if _rust_vec14.size() != 14:
@@ -267,28 +272,31 @@ func _sync_rust_suspension_params(suspension: VehicleSuspensionModel) -> void:
 	if _rust_param_version == suspension._param_version:
 		return
 	for i in 4:
-		_rust_params66[i] = suspension._spring_rate[i]
-		_rust_params66[4 + i] = suspension._static_load[i]
-		_rust_params66[8 + i] = suspension._rest_offset[i]
-		_rust_params66[12 + i] = suspension._bump_m[i]
-		_rust_params66[16 + i] = suspension._droop_m[i]
-		_rust_params66[20 + i] = suspension._bump_damping[i]
-		_rust_params66[24 + i] = suspension._rebound_damping[i]
-		_rust_params66[28 + i] = suspension._fast_factor[i]
-		_rust_params66[32 + i] = suspension._knee_speed[i]
-		_rust_params66[36 + i] = suspension._bump_stop_travel[i]
-		_rust_params66[40 + i] = suspension._bump_stop_stiffness[i]
-		_rust_params66[44 + i] = suspension._bump_stop_damping[i]
-		_rust_params66[48 + i] = suspension._axis_pitch[i]
-		_rust_params66[52 + i] = suspension._axis_roll[i]
-		_rust_params66[56 + i] = suspension._axis_pitch_gain[i]
-		_rust_params66[60 + i] = suspension._axis_roll_gain[i]
+		_rust_params78[66+i] = _stop_k[i]
+		_rust_params78[70+i] = _stop_c[i]
+		_rust_params78[74+i] = _stop_depth[i]
+		_rust_params78[i] = suspension._spring_rate[i]
+		_rust_params78[4 + i] = suspension._static_load[i]
+		_rust_params78[8 + i] = suspension._rest_offset[i]
+		_rust_params78[12 + i] = suspension._bump_m[i]
+		_rust_params78[16 + i] = suspension._droop_m[i]
+		_rust_params78[20 + i] = suspension._bump_damping[i]
+		_rust_params78[24 + i] = suspension._rebound_damping[i]
+		_rust_params78[28 + i] = suspension._fast_factor[i]
+		_rust_params78[32 + i] = suspension._knee_speed[i]
+		_rust_params78[36 + i] = suspension._bump_stop_travel[i]
+		_rust_params78[40 + i] = suspension._bump_stop_stiffness[i]
+		_rust_params78[44 + i] = suspension._bump_stop_damping[i]
+		_rust_params78[48 + i] = suspension._axis_pitch[i]
+		_rust_params78[52 + i] = suspension._axis_roll[i]
+		_rust_params78[56 + i] = suspension._axis_pitch_gain[i]
+		_rust_params78[60 + i] = suspension._axis_roll_gain[i]
 		_rust_flags9[i] = suspension._spring_can_unseat[i]
 		_rust_flags9[4 + i] = suspension._has_inclined_axis[i]
-	_rust_params66[64] = suspension.front_arb_stiffness_n_per_m
-	_rust_params66[65] = suspension.rear_arb_stiffness_n_per_m
+	_rust_params78[64] = suspension.front_arb_stiffness_n_per_m
+	_rust_params78[65] = suspension.rear_arb_stiffness_n_per_m
 	_rust_flags9[8] = 1 if suspension._any_inclined_axis else 0
-	_rust_rig.call("sync_suspension_params", _rust_params66, _rust_flags9)
+	_rust_rig.call("sync_suspension_params", _rust_params78, _rust_flags9)
 	_rust_param_version = suspension._param_version
 
 
@@ -315,6 +323,10 @@ func _unpack_rust_end(out: PackedFloat64Array) -> void:
 	V_pred = Vector3(out[12], out[13], out[14])
 	omega_pred = Vector3(out[15], out[16], out[17])
 	for i in 4:
+		if out.size() >= 39:
+			s_Fz[i] = out[27+i]
+			s_defl[i] = out[31+i]
+			s_diss[i] = out[35+i]
 		q[i] = out[18 + i]
 		u[i] = out[22 + i]
 		apoyo_previo[i] = s_Fz[i] > 0.0
@@ -1073,6 +1085,9 @@ func solve_normal(h: float) -> void:
 				if hi > lo:
 					J = 0.5 * (lo + hi)
 		s_Jrad[i] = maxf(J, 0.0)
+		_radial_impulse_ns[i] += s_Jrad[i]
+		_contact_axial_impulse_ns[i] += s_Jrad[i] * t_n[i].dot(_trace_axis)
+		_contact_vertical_impulse_ns[i] += s_Jrad[i] * t_n[i].y
 		_prev_Jrad[i] = s_Jrad[i]
 		var v_fin := v_free + Kn * s_Jrad[i]
 		var d_fin := maxf(delta - hh * v_fin, 0.0)
@@ -1090,6 +1105,13 @@ func solve_normal(h: float) -> void:
 	# Bloque unilateral llanta / tope, acoplado por el chasis.
 	for k in 10:
 		w_normal[k] = _w_rad[k]
+	_rim_j.fill(0.0)
+	_solve_rim_block(hh)
+	for k in 10:
+		_block_delta[k] = w_normal[k] - _w_rad[k]
+
+
+func _solve_rim_block(hh: float) -> void:
 	var rims: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var stops: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	for sweep in 16:
@@ -1108,10 +1130,23 @@ func solve_normal(h: float) -> void:
 			var rn := target - vn + kn * rims[i] - coupling * stops[i]
 			var ra := w_normal[6 + i] - upper - coupling * rims[i] + ka * stops[i]
 			var rim := maxf(0.0, rn / kn)
-			var stop := maxf(0.0, (ra + coupling * rim) / ka)
-			if stop > 0.0:
-				rim = maxf(0.0, (rn + coupling * ra / ka) / maxf(kn - coupling * coupling / ka, 1.0e-9))
-				stop = maxf(0.0, (ra + coupling * rim) / ka)
+			# Compliant layer and rigid ceiling, both coupled to the rim.
+			var impedance := _stop_c[i] + hh * _stop_k[i]
+			var depth := _stop_depth[i]
+			var stop := 0.0
+			for soft in 2:
+				var mass := ka
+				var rhs := ra
+				if soft == 1:
+					if depth <= 0.0 or impedance <= 0.0:
+						continue
+					var gap := upper * hh - depth
+					var bias := maxf(gap, 0.0) / hh + minf(gap, 0.0) * _stop_k[i] / impedance
+					mass += 1.0 / (hh * impedance)
+					rhs += upper - bias
+				rim = maxf(rim, (rn + coupling * rhs / mass) / maxf(kn - coupling * coupling / mass, 1.0e-9))
+				stop = maxf(stop, (rhs + coupling * rim) / mass)
+			stop = maxf(stop, (ra + coupling * rim) / ka)
 			var dr := rim - rims[i]
 			var ds := stop - stops[i]
 			change = maxf(change, maxf(absf(dr), absf(ds)))
@@ -1126,12 +1161,12 @@ func solve_normal(h: float) -> void:
 		if not t_hit[i]:
 			continue
 		var impulse := rims[i]
-		var normal_impulse := s_Jrad[i] + impulse
-		s_Fz[i] = normal_impulse / hh
-		_radial_impulse_ns[i] += s_Jrad[i]
+		var normal_impulse := impulse - _rim_j[i]
+		s_Fz[i] = (s_Jrad[i] + impulse) / hh
+		_rim_j[i] = impulse
 		_contact_axial_impulse_ns[i] += normal_impulse * t_n[i].dot(_trace_axis)
 		_contact_vertical_impulse_ns[i] += normal_impulse * t_n[i].y
-		if normal_impulse <= 0.0:
+		if s_Fz[i] <= 0.0:
 			radial_states[i].clear()
 
 
@@ -1232,6 +1267,26 @@ func end_substep(h: float) -> void:
 		_unpack_rust_end(out)
 		return
 	var hh := maxf(h, 0.00001)
+	for i in 4:
+		if not t_hit[i]:
+			continue
+		var d := _normal_deflection[i] - hh * (_dot10(_normal_rows[i], w_cand) - _normal_road_speed[i])
+		if _rim_j[i] <= 0.0 and q[i] + hh * w_cand[6+i] < _qmax[i] - _stop_depth[i] - 1e-8 and d < t_rim_max[i]:
+			continue
+		for k in 10:
+			w_normal[k] = w_cand[k] - _block_delta[k]
+		_solve_rim_block(hh)
+		w_cand.assign(w_normal)
+		solve_hard_stops(hh)
+		for j in 4:
+			if not t_hit[j]:
+				continue
+			var speed := _normal_road_speed[j] - _dot10(_normal_rows[j], w_cand)
+			s_defl[j] = maxf(_normal_deflection[j] + hh * speed, 0.0)
+			_last_d_fin[j] = s_defl[j]
+			_last_v_fin[j] = clampf(speed, -12.0, 12.0)
+			s_diss[j] = TireRadialModel.packed_force_and_dissipation(t_radial_packed[j], m_unsprung[j], s_defl[j], _last_v_fin[j], radial_viscous_scale).y
+		break
 	var V_old := _w_to_V(w)
 	var om_old := _w_to_omega(w)
 	var Iw_old := _inertia_before
@@ -1277,6 +1332,10 @@ func _set_q_limits(suspension: VehicleSuspensionModel) -> void:
 		suspension.sync_flat_parameters()
 	for i in 4:
 		_qmin[i] = -suspension._droop_m[i] - JOINT_LIMIT_MARGIN_M
+		var params := suspension.axle_parameters[i]
+		_stop_k[i] = maxf(params.get("hard_stop_stiffness", 0.0), 0.0)
+		_stop_c[i] = maxf(params.get("hard_stop_damping", 0.0), 0.0)
+		_stop_depth[i] = maxf(params.get("hard_stop_compliance", 0.0), 0.0)
 		_qmax[i] = suspension._bump_m[i] + maxf(0.0, float(suspension.axle_parameters[i].get("hard_stop_overtravel", 0.0)))
 
 

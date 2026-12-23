@@ -384,6 +384,10 @@ pub struct RustSuspensionRig {
     bump_stop_travel: [f64; 4],
     bump_stop_stiffness: [f64; 4],
     bump_stop_damping: [f64; 4],
+    stop_k: [f64; 4],
+    stop_c: [f64; 4],
+    stop_depth: [f64; 4],
+    rim_j: [f64; 4],
     axis_pitch: [f64; 4],
     axis_roll: [f64; 4],
     axis_pitch_gain: [f64; 4],
@@ -405,6 +409,7 @@ pub struct RustSuspensionRig {
     omega_pred: Vec3,
     w: [f64; 10],
     w_free: [f64; 10],
+    block_delta: [f64; 10],
     w_normal: [f64; 10],
     w_cand: [f64; 10],
 
@@ -519,6 +524,10 @@ impl IRefCounted for RustSuspensionRig {
             bump_stop_travel: [0.03; 4],
             bump_stop_stiffness: [80000.0; 4],
             bump_stop_damping: [1500.0; 4],
+            stop_k: [0.0; 4],
+            stop_c: [0.0; 4],
+            stop_depth: [0.0; 4],
+            rim_j: [0.0; 4],
             axis_pitch: [0.0; 4],
             axis_roll: [0.0; 4],
             axis_pitch_gain: [0.0; 4],
@@ -539,6 +548,7 @@ impl IRefCounted for RustSuspensionRig {
             omega_pred: Vec3::ZERO,
             w: [0.0; 10],
             w_free: [0.0; 10],
+            block_delta: [0.0; 10],
             w_normal: [0.0; 10],
             w_cand: [0.0; 10],
 
@@ -1120,6 +1130,9 @@ impl RustSuspensionRig {
             }
             let j_rad = j_val.max(0.0);
             self.s_jrad[i] = j_rad;
+            self.radial_impulse_ns[i] += j_rad;
+            self.contact_axial_impulse_ns[i] += j_rad * self.t_n[i].dot(self.trace_axis);
+            self.contact_vertical_impulse_ns[i] += j_rad * self.t_n[i].y;
             self.prev_jrad[i] = j_rad;
             let v_fin = v_free + kn * j_rad;
             let d_fin = (delta - hh * v_fin).max(0.0);
@@ -1137,6 +1150,14 @@ impl RustSuspensionRig {
         self.prev_hh = hh;
 
         self.w_normal = w_rad;
+        self.rim_j.fill(0.0);
+        self.solve_rim_block(hh);
+        for k in 0..10 {
+            self.block_delta[k] = self.w_normal[k] - w_rad[k];
+        }
+    }
+
+    fn solve_rim_block(&mut self, hh: f64) {
         // Solve each rim / upper travel pair as a unilateral 2x2 block.
         // Revisit the other corners through the full chassis response. Never
         // turn pre-existing penetration into a positive separation velocity.
@@ -1159,11 +1180,23 @@ impl RustSuspensionRig {
                 let rn = target - vn + kn * rims[i] - cross * stops[i];
                 let ra = self.w_normal[6 + i] - upper - cross * rims[i] + ka * stops[i];
                 let mut rim = (rn / kn).max(0.0);
-                let mut stop = ((ra + cross * rim) / ka).max(0.0);
-                if stop > 0.0 {
-                    rim = ((rn + cross * ra / ka) / (kn - cross * cross / ka).max(1.0e-9)).max(0.0);
-                    stop = ((ra + cross * rim) / ka).max(0.0);
+                // Implicit Kelvin-Voigt layer in the last configured mm of travel.
+                // Solve both branches against the rim, retaining the rigid safety limit.
+                let impedance = self.stop_c[i] + hh * self.stop_k[i];
+                let depth = self.stop_depth[i];
+                let mut stop = 0.0_f64;
+                for soft in [false, true] {
+                    let (mass, rhs) = if soft {
+                        if depth <= 0.0 || impedance <= 0.0 { continue; }
+                        let gap = upper * hh - depth;
+                        let bias = gap.max(0.0) / hh + gap.min(0.0) * self.stop_k[i] / impedance;
+                        (ka + 1.0 / (hh * impedance), ra + upper - bias)
+                    } else { (ka, ra) };
+                    let candidate = (rn + cross * rhs / mass) / (kn - cross * cross / mass).max(1.0e-9);
+                    rim = rim.max(candidate);
+                    stop = stop.max((rhs + cross * rim) / mass);
                 }
+                stop = stop.max((ra + cross * rim) / ka);
                 let dr = rim - rims[i];
                 let ds = stop - stops[i];
                 change = change.max(dr.abs()).max(ds.abs());
@@ -1184,9 +1217,9 @@ impl RustSuspensionRig {
                 continue;
             }
             let impulse = rims[i];
-            let normal_impulse = self.s_jrad[i] + impulse;
-            self.s_fz[i] = normal_impulse / hh;
-            self.radial_impulse_ns[i] += self.s_jrad[i];
+            let normal_impulse = impulse - self.rim_j[i];
+            self.s_fz[i] = (self.s_jrad[i] + impulse) / hh;
+            self.rim_j[i] = impulse;
             self.contact_axial_impulse_ns[i] += normal_impulse * self.t_n[i].dot(self.trace_axis);
             self.contact_vertical_impulse_ns[i] += normal_impulse * self.t_n[i].y;
         }
@@ -1275,6 +1308,27 @@ impl RustSuspensionRig {
 
     fn internal_end_substep(&mut self, h: f64) {
         let hh = h.max(0.00001);
+        let close = (0..4).any(|i| self.t_hit[i] && (self.rim_j[i] > 0.0
+            || self.q[i] + hh * self.w_cand[6+i] >= self.qmax[i] - self.stop_depth[i] - 1e-8
+            || self.normal_deflection[i] - hh * (dot10(&self.normal_rows[i], &self.w_cand)
+                - self.normal_road_speed[i]) >= self.t_rim_max[i]));
+        if close {
+            // Replace the predictor impulse, never apply it twice.
+            for k in 0..10 { self.w_normal[k] = self.w_cand[k] - self.block_delta[k]; }
+            self.solve_rim_block(hh);
+            self.w_cand = self.w_normal;
+            self.internal_solve_hard_stops(hh);
+            for i in 0..4 {
+                if !self.t_hit[i] { continue; }
+                let speed = self.normal_road_speed[i] - dot10(&self.normal_rows[i], &self.w_cand);
+                let d = (self.normal_deflection[i] + hh * speed).max(0.0);
+                self.s_defl[i] = d;
+                self.last_d_fin[i] = d;
+                self.last_v_fin[i] = speed.clamp(-12.0, 12.0);
+                self.s_diss[i] = radial_packed_force_and_dissipation(&self.t_radial_packed[i],
+                    self.m_unsprung[i], d, self.last_v_fin[i], self.radial_viscous_scale).1;
+            }
+        }
         let v_old = Vec3::new(self.w[0], self.w[1], self.w[2]);
         let om_old = Vec3::new(self.w[3], self.w[4], self.w[5]);
         let iw_old = self.inertia_before;
@@ -1323,7 +1377,7 @@ impl RustSuspensionRig {
 
     fn pack_substep_end(&self) -> PackedFloat64Array {
         let mut out = PackedFloat64Array::new();
-        out.resize(27);
+        out.resize(39);
         let s = out.as_mut_slice();
         s[0] = self.c_pred.x;
         s[1] = self.c_pred.y;
@@ -1348,6 +1402,9 @@ impl RustSuspensionRig {
             s[22 + i] = self.u[i];
         }
         s[26] = self.t_elapsed;
+        s[27..31].copy_from_slice(&self.s_fz);
+        s[31..35].copy_from_slice(&self.s_defl);
+        s[35..39].copy_from_slice(&self.s_diss);
         out
     }
 
@@ -1432,6 +1489,9 @@ impl RustSuspensionRig {
                 self.bump_stop_travel[i] = p[36 + i];
                 self.bump_stop_stiffness[i] = p[40 + i];
                 self.bump_stop_damping[i] = p[44 + i];
+                self.stop_k[i] = p.get(66+i).copied().unwrap_or(0.0);
+                self.stop_c[i] = p.get(70+i).copied().unwrap_or(0.0);
+                self.stop_depth[i] = p.get(74+i).copied().unwrap_or(0.0);
                 self.axis_pitch[i] = p[48 + i];
                 self.axis_roll[i] = p[52 + i];
                 self.axis_pitch_gain[i] = p[56 + i];

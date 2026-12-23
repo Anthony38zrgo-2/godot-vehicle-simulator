@@ -33,7 +33,7 @@ impl RustTireSolver {
         if !up.is_normalized() {
             return result;
         }
-        result.resize(283);
+        result.resize(295);
         let rows = result.as_mut_slice();
         let mut force = Vector3::ZERO;
         let mut torque = Vector3::ZERO;

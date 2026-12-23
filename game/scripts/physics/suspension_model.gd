@@ -795,6 +795,7 @@ func configure(
 				"bump_stop_damping": float(values.get("bump_stop_damper_Ns_per_m", 0.0)),
 				"bump_m": float(values.get("wheel_bump_m", 0.22)),
 				"droop_m": float(values.get("wheel_droop_m", 0.18)),
+				"hard_stop_compliance": float(values.get("hard_stop_compliance_m", 0.0)),
 				"hard_stop_overtravel": float(values.get("hard_stop_overtravel_m", 0.0)),
 				"hard_stop_stiffness": float(values.get("hard_stop_stiffness_N_per_m", 0.0)),
 				"hard_stop_damping": float(values.get("hard_stop_damper_Ns_per_m", 0.0)),
