@@ -34,6 +34,9 @@ var wheel_radii: Array[float] = []
 var wheel_widths: Array[float] = []
 var wheel_spins: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var wheel_slips: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+# Signed velocities at the last tire solve, shared with the thermal model.
+var wheel_longitudinal_m_s: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var wheel_slip_m_s: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var wheel_contact_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var wheel_contact_normals: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
 var wheel_surfaces: Array[String] = ["Unknown", "Unknown", "Unknown", "Unknown"]
@@ -2733,6 +2736,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			_wheel_thermal_work.fill(Vector4.ZERO)
 			_tire_thermal_elapsed = 0.0
 	var normal_loads := unsprung_rig.end_tick(state, dt, suspension_model)
+	wheel_longitudinal_m_s = thermal_vx
+	wheel_slip_m_s = thermal_slip_speeds
 	for i in 4:
 		wheel_loads[i] = effective_load_impulses[i] / dt
 		last_kinematic_jacking_forces_n[i] = acc_kin_jacking_imp[i] / dt
@@ -3498,6 +3503,8 @@ func reset_dynamics() -> void:
 	_has_prev_chassis_vel = false
 	mass_model.reset_fuel_slosh()
 	wheel_slips.fill(Vector2.ZERO)
+	wheel_longitudinal_m_s.fill(0.0)
+	wheel_slip_m_s.fill(0.0)
 	wheel_loads.fill(0.0)
 	last_kinematic_jacking_forces_n.fill(0.0)
 	last_geometric_load_transfer_n.fill(0.0)

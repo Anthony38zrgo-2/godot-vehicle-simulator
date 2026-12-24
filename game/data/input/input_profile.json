@@ -279,43 +279,61 @@
       "trigger_deadzone": 0.05,
       "lt_min_speed_kmh": 6.0,
       "rt_min_speed_kmh": 0.0,
-      "engage_slip_ratio_fraction": 0.45,
-      "release_slip_ratio_fraction": 0.38,
-      "residual_slip_ratio_fraction": 1.90,
-      "pre_peak_intensity_fraction": 0.52,
+      "single_wheel_weight": 0.75,
+      "lt_response": {
+        "engage_slip_ratio_fraction": 0.65,
+        "slip_curve": [[0.55, 0.0], [0.65, 0.04], [0.85, 0.09], [1.0, 0.14], [1.1, 0.19], [1.3, 0.37], [1.6, 0.60], [2.0, 0.80]],
+        "attack_s": 0.012,
+        "recovery_s": 0.035,
+        "post_peak_gain": 0.04,
+        "lock_start_ratio": 0.80,
+        "lock_full_ratio": 0.95
+      },
+      "rt_response": {
+        "engage_slip_ratio_fraction": 0.75,
+        "slip_curve": [[0.62, 0.0], [0.75, 0.035], [1.0, 0.10], [1.1, 0.13], [1.3, 0.27], [1.8, 0.65], [3.0, 0.85]],
+        "attack_s": 0.030,
+        "recovery_s": 0.070,
+        "post_peak_gain": 0.03,
+        "spin_onset_m_s": 0.35,
+        "launch_ramp_m_s": 3.0,
+        "spin_full_m_s": 16.0
+      },
       "impulse_triggers": {
         "lt_brake": {
-          "min_magnitude": 0.08,
-          "max_magnitude": 0.80,
-          "min_pulses_per_second": 10.0,
-          "max_pulses_per_second": 24.0,
+          "min_magnitude": 0.04,
+          "max_magnitude": 0.64,
+          "min_pulses_per_second": 9.0,
+          "max_pulses_per_second": 18.0,
+          "reverse_frequency": true,
           "min_duty_cycle": 0.25,
-          "max_duty_cycle": 0.58,
-          "min_pulse_duration_s": 0.020
+          "max_duty_cycle": 0.90,
+          "min_pulse_duration_s": 0.014
         },
         "rt_throttle": {
-          "min_magnitude": 0.08,
-          "max_magnitude": 0.82,
-          "min_pulses_per_second": 11.0,
-          "max_pulses_per_second": 26.0,
-          "min_duty_cycle": 0.25,
-          "max_duty_cycle": 0.58,
+          "min_magnitude": 0.04,
+          "max_magnitude": 0.60,
+          "min_pulses_per_second": 10.0,
+          "max_pulses_per_second": 24.0,
+          "min_duty_cycle": 0.30,
+          "max_duty_cycle": 0.85,
           "min_pulse_duration_s": 0.018
         }
       },
       "dual_motor_fallback": {
         "lt_brake": {
           "min_magnitude": 0.14,
-          "max_magnitude": 0.58,
+          "max_magnitude": 0.40,
           "min_pulses_per_second": 7.0,
           "max_pulses_per_second": 14.0,
+          "reverse_frequency": true,
           "min_duty_cycle": 0.30,
           "max_duty_cycle": 0.55,
           "min_pulse_duration_s": 0.032
         },
         "rt_throttle": {
           "min_magnitude": 0.14,
-          "max_magnitude": 0.78,
+          "max_magnitude": 0.52,
           "min_pulses_per_second": 9.0,
           "max_pulses_per_second": 18.0,
           "min_duty_cycle": 0.28,

@@ -96,6 +96,7 @@ var _bump_m := PackedFloat64Array([0.22, 0.22, 0.22, 0.22])
 var _droop_m := PackedFloat64Array([0.18, 0.18, 0.18, 0.18])
 var _bump_damping := PackedFloat64Array([2000.0, 2000.0, 2000.0, 2000.0])
 var _rebound_damping := PackedFloat64Array([2000.0, 2000.0, 2000.0, 2000.0])
+var _rebound_fast := PackedFloat64Array([1.0, 1.0, 1.0, 1.0])
 var _fast_factor := PackedFloat64Array([1.0, 1.0, 1.0, 1.0])
 var _knee_speed := PackedFloat64Array([INF, INF, INF, INF])
 var _bump_stop_travel := PackedFloat64Array([0.015, 0.015, 0.015, 0.015])
@@ -154,6 +155,7 @@ func sync_flat_parameters() -> void:
 		_bump_damping[i] = float(p.get("bump_damping", 2000.0))
 		_rebound_damping[i] = float(p.get("rebound_damping", 2000.0))
 		_fast_factor[i] = float(p.get("fast_factor", 1.0))
+		_rebound_fast[i] = float(p.get("rebound_fast_factor", _fast_factor[i]))
 		_knee_speed[i] = maxf(float(p.get("knee_speed", INF)), 1.0e-4)
 		_bump_stop_travel[i] = maxf(float(p.get("bump_stop_travel", 0.0)), 0.015)
 		_bump_stop_stiffness[i] = float(p.get("bump_stop_stiffness", 0.0))
@@ -743,6 +745,15 @@ func configure(
 		var spring_rate: float = rates["spring_rate"]
 		var unsprung: Array = resolved_mass.get("unsprung_mass_kg", [0.0, 0.0, 0.0, 0.0])
 		static_corner_loads_n[i] = static_load + float(unsprung[i]) * gravity
+		# Stock high-speed tune. More wheel inertia and less travel need more
+		# control. Keep axle character and allow independent authored overrides.
+		var base_fast := float(values.get("damper_fast_factor", 0.65))
+		var mass_ratio := float(unsprung[i]) / maxf(reference_mass, 1.0)
+		var inertia_trim := clampf((mass_ratio - 0.12) * 0.5, -0.04, 0.06)
+		var bump_speed := TAU * frequency * float(values.get("wheel_bump_m", 0.22))
+		var return_speed := TAU * frequency * float(values.get("wheel_droop_m", 0.18))
+		var bump_fast := clampf(0.65 * base_fast + 0.35 * 0.76 + inertia_trim + 0.06 * (1.6 - bump_speed), 0.55, 0.85)
+		var return_fast := clampf(0.45 * base_fast + 0.55 * 0.88 + inertia_trim + 0.06 * (1.4 - return_speed), 0.66, 0.92)
 		var is_front := i < 2
 		var kin_defaults := default_instant_center_kinematics(
 			str(corner_tune.get("spring_architecture", "")),
@@ -788,8 +799,9 @@ func configure(
 				),
 				"bump_damping": float(rates["bump_damping"]),
 				"rebound_damping": float(rates["rebound_damping"]),
-				"fast_factor": float(values.get("damper_fast_factor", 1.0)),
-				"knee_speed": float(values.get("damper_knee_m_per_s", INF)),
+				"fast_factor": float(values.get("damper_bump_fast_factor", bump_fast)),
+				"rebound_fast_factor": float(values.get("damper_rebound_fast_factor", return_fast)),
+				"knee_speed": float(values.get("damper_knee_m_per_s", 0.15)),
 				"bump_stop_travel": float(values.get("bump_stop_travel_m", 0.0)),
 				"bump_stop_stiffness": float(rates["bump_stop_stiffness"]),
 				"bump_stop_damping": float(values.get("bump_stop_damper_Ns_per_m", 0.0)),
@@ -1001,7 +1013,7 @@ func suspension_forces() -> Array[float]:
 		var damper_rate := float(p.bump_damping if speed >= 0.0 else p.rebound_damping)
 		var abs_speed := absf(speed)
 		var knee := maxf(float(p.knee_speed), 1.0e-4)
-		var fast_f := float(p.fast_factor)
+		var fast_f := float(p.fast_factor if speed >= 0.0 else p.get("rebound_fast_factor", p.fast_factor))
 		var damper_force := 0.0
 		if is_finite(knee) and abs_speed > 0.0:
 			var slow_part := knee * tanh(abs_speed / knee)
@@ -1089,21 +1101,9 @@ func suspension_forces_1dof(dt: float, m_rel_kg: Array = []) -> Array[float]:
 	for i in 4:
 		var travel := compression[i]
 		var speed := compression_velocity[i]
-		var damper_rate := _bump_damping[i] if speed >= 0.0 else _rebound_damping[i]
-		var abs_speed := absf(speed)
-		var knee := _knee_speed[i]
-		var damper_explicit := 0.0
-		if is_finite(knee) and abs_speed > 0.0:
-			var slow_part := knee * tanh(abs_speed / knee)
-			var fast_part := maxf(abs_speed - slow_part, 0.0) * _fast_factor[i]
-			damper_explicit = signf(speed) * damper_rate * (slow_part + fast_part)
-		else:
-			damper_explicit = damper_rate * speed
-		var c_lin := damper_rate
-		if abs_speed > 1.0e-4:
-			c_lin = absf(damper_explicit) / abs_speed
 		var m_eff := maxf(float(m_rel_kg[i]), 1.0)
-		var damper_force := damper_explicit / (1.0 + (c_lin * dt_safe) / m_eff) if abs_speed > 1.0e-9 else 0.0
+		var damper_force := evaluate_damper(i, speed, dt_safe, m_eff)
+		var damper_explicit := last_damper_explicit_n[i]
 		var travel_delta := travel - _rest_offset[i]
 		var bump_m_i := _bump_m[i]
 		var max_range := maxf(bump_m_i, 0.05)
@@ -1417,3 +1417,23 @@ func instant_center_jacking_forces(
 		"lateral_jacking_n": ic_lat_jack_n.duplicate(),
 		"longitudinal_jacking_n": ic_lon_jack_n.duplicate(),
 	}
+
+
+func evaluate_damper(i: int, speed: float, dt_safe: float, m_eff: float) -> float:
+	var damper_rate := _bump_damping[i] if speed >= 0.0 else _rebound_damping[i]
+	var abs_speed := absf(speed)
+	var knee := _knee_speed[i]
+	var damper_explicit := 0.0
+	if is_finite(knee) and abs_speed > 0.0:
+		var slow_part := knee * tanh(abs_speed / knee)
+		var fast_part := maxf(abs_speed - slow_part, 0.0) * (_fast_factor[i] if speed >= 0.0 else _rebound_fast[i])
+		damper_explicit = signf(speed) * damper_rate * (slow_part + fast_part)
+	else:
+		damper_explicit = damper_rate * speed
+	var c_lin := damper_rate
+	if abs_speed > 1.0e-4:
+		c_lin = absf(damper_explicit) / abs_speed
+	var damper_force := damper_explicit / (1.0 + (c_lin * dt_safe) / m_eff) if abs_speed > 1.0e-9 else 0.0
+	last_damper_explicit_n[i] = damper_explicit
+	last_damper_forces_n[i] = damper_force
+	return damper_force

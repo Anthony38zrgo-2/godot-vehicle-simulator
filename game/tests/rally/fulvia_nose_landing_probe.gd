@@ -1,7 +1,7 @@
 extends SceneTree
 ## godot --headless --fixed-fps 120 --path game --script res://tests/rally/fulvia_nose_landing_probe.gd
 ## Each drop starts with a fresh car. Disabling the hull is a diagnostic
-## control only. Wheel casts stay active and the body may sink below ground.
+## control only. The last case deliberately delays tire contact on flat ground.
 const SCENE := preload("res://scenes/rally/rally_proving_ground_fulvia.tscn")
 
 func _initialize() -> void:
@@ -15,9 +15,13 @@ func _run() -> void:
 				push_error("Landing regression, hull=%s speed=%s" % [hull, speed])
 				quit(1)
 				return
+	if not await _drop(false, 12.0, true):
+		push_error("Late contact stored excess rim penetration as tire compression")
+		quit(1)
+		return
 	quit()
 
-func _drop(hull: bool, speed: float) -> bool:
+func _drop(hull: bool, speed: float, late_contact := false) -> bool:
 	var scene = SCENE.instantiate()
 	root.add_child(scene)
 	for frame in 240:
@@ -43,16 +47,29 @@ func _drop(hull: bool, speed: float) -> bool:
 		for child in car.get_children():
 			if child is CollisionShape3D:
 				child.disabled = true
-	var origin := Vector3(0, scene.spawn_position().y + 2.0, 0)
-	car._reset_to_transform(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-10.0)), origin))
+	# The center lane hits the tree during rebound. Use the clear wheel-parity lane.
+	var origin := Vector3(-25, scene.spawn_position().y + 2.0, 0)
+	var pitch := -12.0 if late_contact else -10.0
+	car._reset_to_transform(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(pitch)), origin))
 	car.freeze = false
 	car._reset_pending = false
 	car.linear_velocity = Vector3(0, -speed, -35)
+	var mask: int = car.collision_mask
+	if late_contact:
+		car.collision_mask = 0
+		car.simulation.wheel_spins.fill(115.0)
+		car.simulation.tire_belt_spins.fill(115.0)
 	var stats := {"hull": hull, "initial_down_m_s": speed, "up_m_s": 0.0,
 		"pitch_rad_s": 0.0, "front_q_m": 0.0, "front_deflection_m": 0.0,
 		"body_peak_ns": 0.0, "first_body": -1, "first_bump": -1, "min_up_y": 1.0}
+	var max_rim_excess := 0.0
+	var overlap := 0.0
 	for tick in 120:
 		await physics_frame
+		if late_contact and car.collision_mask == 0:
+			var hub: Vector3 = car.global_transform * (car.simulation.wheel_positions_local[0] + Vector3.UP * rig.q[0])
+			if hub.y < car.simulation.wheel_radii[0] - 0.42:
+				car.collision_mask = mask
 		if alternate and car.simulation.held_wheels != 0:
 			if car.linear_velocity.y < -2.5:
 				push_error("Held wheel during rapid descent")
@@ -66,6 +83,8 @@ func _drop(hull: bool, speed: float) -> bool:
 		stats.pitch_rad_s = maxf(stats.pitch_rad_s, absf(car.angular_velocity.x))
 		stats.min_up_y = minf(stats.min_up_y, car.global_basis.y.y)
 		for wheel in 2:
+			overlap = maxf(overlap, rig.t_rim_overlap_m[wheel])
+			max_rim_excess = maxf(max_rim_excess, rig.s_defl[wheel] - rig.t_rim_max[wheel])
 			stats.front_q_m = maxf(stats.front_q_m, rig.q[wheel])
 			stats.front_deflection_m = maxf(stats.front_deflection_m, rig.s_defl[wheel])
 			if car.simulation.suspension_model.last_bump_forces_n[wheel] > 0.0 and stats.first_bump < 0:
@@ -73,13 +92,16 @@ func _drop(hull: bool, speed: float) -> bool:
 		if OS.get_cmdline_user_args().has("--trace"):
 			print("NOSE_TICK ", [tick, car.linear_velocity.y, car.angular_velocity.x,
 				impulse, rig.q[0], rig.s_Fz[0], rig.s_defl[0], rig.t_rim_max[0]])
+	stats["overlap_m"] = overlap
+	stats["late_contact"] = late_contact
 	print("NOSE_DROP ", JSON.stringify(stats))
 	scene.queue_free()
 	await process_frame
 	# Fulvia fixture: 220 mm nominal + 5 mm mechanical clearance.
-	# Allow a small geometric error around the 105 mm rim limit.
+	# Allow 3 mm geometric error around the current tire's rim limit.
 	return (
-		stats.front_deflection_m > 0.0 and stats.front_deflection_m < 0.108
+		stats.front_deflection_m > 0.0 and max_rim_excess < 0.003
+		and (not late_contact or overlap > 0.20)
 		and (not alternate or resumed)
 		and stats.front_q_m <= 0.225001 and (hull or stats.front_q_m > 0.22)
 		and (hull == (stats.first_body >= 0)) and stats.min_up_y > 0.0

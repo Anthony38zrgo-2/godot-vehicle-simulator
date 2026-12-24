@@ -36,6 +36,32 @@
       "blend": "D:\\RallyManiacAssets\\saab_96_psx\\revision_zinger\\saab_96_zinger_faros_espejos.blend",
       "generator": "D:\\RallyManiacAssets\\saab_96_psx\\revision_zinger\\install_zinger_saab96.py",
       "finish": "Dedicated RGB888 paint and height bands, four glazing regions, RGB888 ordered dithering on photographic headlamps and glazing, silver mirrors"
+    },
+    "active_wheels": {
+      "source_revision": "8f9eb5c9459e4e545ec96ed2ef120089c0ad4c21",
+      "fit": "Saab 96 V4 155 SR 15, nominal 155/80 R15 on 4J x 15. Original PSX topology, UVs and hubs. Radial rings [radius, half-width] in metres.",
+      "rings": [
+        [
+          0,
+          0.0508
+        ],
+        [
+          0.1905,
+          0.0508
+        ],
+        [
+          0.223,
+          0.0775
+        ],
+        [
+          0.299,
+          0.0745
+        ],
+        [
+          0.3145,
+          0.06
+        ]
+      ]
     }
   },
   "coordinate_system": {
@@ -55,23 +81,23 @@
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "6811362ea8fdaa91c1e6b2f4290ae174405aaeea2e3fc7436f31c42e774af6c4",
-      "size_bytes": 54864
+      "sha256": "5708eae7e1aae425ddfa55796c7d3aed9483059bee81fd93b742f688f5e321e0",
+      "size_bytes": 54836
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "e0520b299cb2620385eb4d20843d90cd88ae1d6365e6181efca8b0d40ecc9cdf",
-      "size_bytes": 54864
+      "sha256": "a22c8d79c4b79ed7697f3b7cb794c5eb82c28be609dee0087ebf788fa44bd55b",
+      "size_bytes": 54840
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "e59a01b2a112edf8c7e6db7e40ade26a36d4248559d561528d9b51b495098c22",
-      "size_bytes": 54860
+      "sha256": "8dc97d876d3fef52a4070b6ca8b0b21205b7eda00bcdc4520ef2e6ece9b44a13",
+      "size_bytes": 54836
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "ffd5fac75e085fde07aa3c4ec1dc22ff103aac2ddb6c37748edf084e7a0619d9",
-      "size_bytes": 54864
+      "sha256": "d9022ba3dbb30d24e91e9819125b4ee0bfb44d3f548dedbbfc5704f40868ff2d",
+      "size_bytes": 54836
     }
   },
   "wheel_pivots": {
@@ -81,8 +107,8 @@
         "y": 0.34258,
         "z": -1.249297
       },
-      "radius_metres": 0.327009,
-      "width_metres": 0.22381
+      "radius_metres": 0.3145,
+      "width_metres": 0.155
     },
     "front_right": {
       "center_metres": {
@@ -90,8 +116,8 @@
         "y": 0.34258,
         "z": -1.249297
       },
-      "radius_metres": 0.327009,
-      "width_metres": 0.22381
+      "radius_metres": 0.3145,
+      "width_metres": 0.155
     },
     "rear_left": {
       "center_metres": {
@@ -99,8 +125,8 @@
         "y": 0.325644,
         "z": 1.249297
       },
-      "radius_metres": 0.327271,
-      "width_metres": 0.223386
+      "radius_metres": 0.3145,
+      "width_metres": 0.155
     },
     "rear_right": {
       "center_metres": {
@@ -108,8 +134,8 @@
         "y": 0.325644,
         "z": 1.249297
       },
-      "radius_metres": 0.327271,
-      "width_metres": 0.223386
+      "radius_metres": 0.3145,
+      "width_metres": 0.155
     }
   },
   "geometry": {

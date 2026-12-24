@@ -661,7 +661,7 @@ func describe_tca_weather(weather) -> String:
 
 func _configure_course() -> bool:
 	map_id = str(resolved_stage.map_id)
-	var schedule := "fixed60" if map_id.begins_with("cdi_stage") else "original"
+	var schedule := "original"
 	var results := "16"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wheel-contacts="):

@@ -896,22 +896,30 @@
         "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
-        "contact_patch_load_gain": 0.5,
+        "contact_patch_load_gain": 0.46,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.969,
-            "stiffness": 0.9,
-            "rolling_resistance": 2.15,
+            "friction": 0.94,
+            "stiffness": 0.905,
+            "rolling_resistance": 2.1,
             "longitudinal_grip_ratio": 1.0,
-            "lateral_grip_assist": 0.04
+            "lateral_grip_assist": 0.0
           },
           "Road": {
-            "friction": 1.078,
-            "stiffness": 1.5,
+            "friction": 0.99,
+            "stiffness": 1.1,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
+          },
+          "Dirt": {
+            "friction": 0.8,
+            "lateral_grip_assist": 0.0
+          },
+          "Sand": {
+            "lateral_grip_assist": 0.0,
+            "friction": 0.8
           }
         },
         "lateral_peak_slip_angle_rad": 0.144,
@@ -919,7 +927,7 @@
         "lateral_slide_mu_ratio": 0.87,
         "longitudinal_slide_mu_ratio": 0.91,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": -0.4,
+        "peak_load_sensitivity": -0.5,
         "budget_blend_width": 0.18
       },
       "rear": {
@@ -935,22 +943,30 @@
         "load_sensitivity_per_newton": 1.625e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
-        "contact_patch_load_gain": 0.5,
+        "contact_patch_load_gain": 0.46,
         "contact_patch_deflection_gain": 0.2,
         "surfaces": {
           "Gravel": {
-            "friction": 0.969,
-            "stiffness": 0.9,
-            "rolling_resistance": 2.15,
+            "friction": 0.94,
+            "stiffness": 0.905,
+            "rolling_resistance": 2.1,
             "longitudinal_grip_ratio": 1.0,
-            "lateral_grip_assist": 0.04
+            "lateral_grip_assist": 0.0
           },
           "Road": {
-            "friction": 1.078,
-            "stiffness": 1.5,
+            "friction": 0.99,
+            "stiffness": 1.1,
             "longitudinal_grip_ratio": 1.0,
             "lateral_grip_assist": 0.0,
             "rolling_resistance": 1.0
+          },
+          "Dirt": {
+            "friction": 0.8,
+            "lateral_grip_assist": 0.0
+          },
+          "Sand": {
+            "lateral_grip_assist": 0.0,
+            "friction": 0.8
           }
         },
         "lateral_peak_slip_angle_rad": 0.09,
@@ -958,7 +974,7 @@
         "lateral_slide_mu_ratio": 0.91,
         "longitudinal_slide_mu_ratio": 0.87,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": -0.4,
+        "peak_load_sensitivity": -0.5,
         "budget_blend_width": 0.18
       },
       "surface_transition_tau_s": 0.085

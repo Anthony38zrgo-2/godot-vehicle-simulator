@@ -138,9 +138,12 @@ func _run() -> void:
 	# Simultaneous LT braking + puddle keeps both buses cleanly isolated on their own motors
 	var brake_slips := PackedFloat64Array([-2.0, -2.0, -1.5, -1.5])
 	var trig_lt := triggers.evaluate(dt, profile.longitudinal_trigger_haptics, brake_slips, contacts, 0.0, 60.0, 1.0, 0.0)
+	var first_lt := float(trig_lt.lt_output)
+	trig_lt = triggers.evaluate(dt, profile.longitudinal_trigger_haptics, brake_slips, contacts, 0.0, 60.0, 1.0, 0.0)
+	_check(first_lt > 0.0 and first_lt < trig_lt.lt_output, "LT attack starts immediately and ramps over two 120 Hz ticks")
 	triggers.apply_to_hardware(trig_lt, 0, dt, pud_l, 0.45)
 	_check(is_equal_approx(backend.last_lm, pud_l.x) and is_equal_approx(backend.last_rm, pud_l.y), "Puddle drives grip motors independently during braking")
-	_check(backend.last_lt >= 0.75 and backend.last_rt == 0.0, "LT braking stays isolated on LeftTrigger during puddle")
+	_check(is_equal_approx(backend.last_lt, trig_lt.lt_output) and backend.last_rt == 0.0, "LT braking stays isolated on LeftTrigger during puddle")
 
 	if failures > 0:
 		print("CHASSIS_HAPTICS_CONTRACT: FAILED (%d failures)" % failures)

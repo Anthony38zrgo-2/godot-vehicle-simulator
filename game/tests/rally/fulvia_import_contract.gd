@@ -74,6 +74,12 @@ func run() -> void:
 	vehicle.sync_wheel_visuals()
 	for i in wheel_nodes.size():
 		var node_name: String = wheel_nodes[i]
+		var axle_tire: Dictionary = vehicle.simulation.domains.tires.tires["front" if i < 2 else "rear"]
+		check(is_equal_approx(axle_tire.width, 0.175) and is_equal_approx(axle_tire.radius, 0.3051),
+			"175/80 R13 nominal tire profile: " + node_name)
+		check(is_equal_approx(vehicle.simulation.wheel_widths[i], axle_tire.width)
+			and is_equal_approx(vehicle.simulation.wheel_radii[i], axle_tire.radius),
+			"contact geometry matches tire profile: " + node_name)
 		var pivot := vehicle.get_node(node_name) as Node3D
 		var hub: Vector3 = vehicle.simulation.wheel_positions_local[i]
 		hub.y += vehicle.simulation.unsprung_rig.q[i]
@@ -92,9 +98,10 @@ func run() -> void:
 				check(is_zero_approx(float(material.get_shader_parameter("psx_snap_strength")))
 					and is_zero_approx(float(material.get_shader_parameter("psx_affine_strength"))),
 					"wheel projection is free of PSX distortion: " + node_name)
-			check(absf(tire.get_aabb().size.x - 0.221115) < 0.001, "native Sanremo tire width: " + node_name)
-			check(absf(tire.get_aabb().size.y - 0.56809) < 0.001, "native Sanremo tire diameter: " + node_name)
-			check(absf(tire.get_aabb().size.z - 0.56809) < 0.001, "native Sanremo tire rolling diameter: " + node_name)
+			var size := tire.get_aabb().size
+			check(absf(size.x - axle_tire.width) < 0.001, "175/80 R13 visual width: " + node_name)
+			check(absf(size.y - 2.0 * axle_tire.radius) < 0.001 and absf(size.z - 2.0 * axle_tire.radius) < 0.001,
+				"175/80 R13 visual diameter: " + node_name)
 			check(tire.to_global(tire.get_aabb().get_center()).distance_to(pivot.global_position) < 0.001,
 				"tire mesh centered on spindle: " + node_name)
 	check(not vehicle.cockpit_camera_enabled, "PSX Fulvia cockpit temporarily disabled")

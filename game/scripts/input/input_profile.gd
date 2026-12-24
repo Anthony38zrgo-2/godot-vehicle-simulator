@@ -332,6 +332,79 @@ func _read_longitudinal_trigger_haptics(raw_cfg: Variant) -> Dictionary:
 			errors.append("longitudinal_trigger_haptics %s %f is outside [0, 100]" % [speed_field, spd])
 			spd = 0.0
 		result[speed_field] = spd
+	if cfg.has("lt_response") or cfg.has("rt_response"):
+		result["single_wheel_weight"] = _trigger_number(cfg, "single_wheel_weight", 0.5, 1.0)
+		for key in ["lt_response", "rt_response"]:
+			if typeof(cfg.get(key)) != TYPE_DICTIONARY:
+				errors.append("longitudinal_trigger_haptics.%s must be an object" % key)
+				continue
+			result[key] = _read_trigger_response(key, cfg[key])
+	else:
+		_read_shared_trigger_curve(cfg, result)
+	for profile_key in ["impulse_triggers", "dual_motor_fallback"]:
+		if not cfg.has(profile_key) or typeof(cfg[profile_key]) != TYPE_DICTIONARY:
+			errors.append("longitudinal_trigger_haptics.%s must be an object" % profile_key)
+			continue
+		var sub: Dictionary = cfg[profile_key]
+		var parsed_sub: Dictionary = {}
+		for channel_key in ["lt_brake", "rt_throttle"]:
+			if not sub.has(channel_key) or typeof(sub[channel_key]) != TYPE_DICTIONARY:
+				errors.append("longitudinal_trigger_haptics.%s.%s must be an object" % [profile_key, channel_key])
+				continue
+			parsed_sub[channel_key] = _read_trigger_channel_profile("%s.%s" % [profile_key, channel_key], sub[channel_key])
+		result[profile_key] = parsed_sub
+	return result
+
+
+func _trigger_number(cfg: Dictionary, key: String, low: float, high: float) -> float:
+	if typeof(cfg.get(key)) in [TYPE_FLOAT, TYPE_INT]:
+		var value := float(cfg[key])
+		if is_finite(value) and value >= low and value <= high:
+			return value
+	errors.append("trigger haptics %s must be in [%f, %f]" % [key, low, high])
+	return low
+
+
+func _read_trigger_response(label: String, cfg: Dictionary) -> Dictionary:
+	var result := {
+		"engage_slip_ratio_fraction": _trigger_number(cfg, "engage_slip_ratio_fraction", 0.2, 1.0),
+		"attack_s": _trigger_number(cfg, "attack_s", 0.0, 1.0),
+		"recovery_s": _trigger_number(cfg, "recovery_s", 0.0, 1.0),
+		"post_peak_gain": _trigger_number(cfg, "post_peak_gain", 0.0, 1.0),
+	}
+	if label == "lt_response":
+		var start := _trigger_number(cfg, "lock_start_ratio", 0.1, 0.99)
+		result["lock_start_ratio"] = start
+		result["lock_full_ratio"] = _trigger_number(cfg, "lock_full_ratio", start + 0.001, 1.0)
+	else:
+		var onset := _trigger_number(cfg, "spin_onset_m_s", 0.0, 10.0)
+		result["spin_onset_m_s"] = onset
+		var ramp := _trigger_number(cfg, "launch_ramp_m_s", onset + 0.01, 30.0)
+		result["launch_ramp_m_s"] = ramp
+		result["spin_full_m_s"] = _trigger_number(cfg, "spin_full_m_s", ramp + 0.01, 100.0)
+	# Curve x is slip / nominal peak. Its zero-intensity first point is the release threshold.
+	var points := PackedVector2Array()
+	if typeof(cfg.get("slip_curve")) == TYPE_ARRAY:
+		for pair in cfg.slip_curve:
+			if (typeof(pair) != TYPE_ARRAY or pair.size() != 2
+					or typeof(pair[0]) not in [TYPE_FLOAT, TYPE_INT]
+					or typeof(pair[1]) not in [TYPE_FLOAT, TYPE_INT]):
+				errors.append("%s.slip_curve requires [slip, intensity] pairs" % label)
+				return {}
+			var point := Vector2(pair[0], pair[1])
+			if (not point.is_finite() or point.x < 0.0 or point.y < 0.0 or point.y > 1.0
+					or (not points.is_empty() and (point.x <= points[-1].x or point.y < points[-1].y))):
+				errors.append("%s.slip_curve requires increasing slip and nondecreasing intensity in [0, 1]" % label)
+				return {}
+			points.append(point)
+	if points.size() < 2 or points[0].y != 0.0 or points[0].x >= result.engage_slip_ratio_fraction or points[-1].x <= 1.0:
+		errors.append("%s.slip_curve must start at zero below engage and extend beyond peak slip" % label)
+		return {}
+	result["slip_curve"] = points
+	return result
+
+
+func _read_shared_trigger_curve(cfg: Dictionary, result: Dictionary) -> void:
 	var engage := float(cfg.get("engage_slip_ratio_fraction", 0.72))
 	if engage < 0.2 or engage > 1.0:
 		errors.append("longitudinal_trigger_haptics engage_slip_ratio_fraction %f is outside [0.2, 1.0]" % engage)
@@ -352,22 +425,21 @@ func _read_longitudinal_trigger_haptics(raw_cfg: Variant) -> Dictionary:
 		errors.append("longitudinal_trigger_haptics pre_peak_intensity_fraction %f is outside [0.05, 0.95]" % pre_peak)
 		pre_peak = 0.35
 	result["pre_peak_intensity_fraction"] = pre_peak
-	for profile_key in ["impulse_triggers", "dual_motor_fallback"]:
-		if not cfg.has(profile_key) or typeof(cfg[profile_key]) != TYPE_DICTIONARY:
-			errors.append("longitudinal_trigger_haptics.%s must be an object" % profile_key)
-			continue
-		var sub: Dictionary = cfg[profile_key]
-		var parsed_sub: Dictionary = {}
-		for channel_key in ["lt_brake", "rt_throttle"]:
-			if not sub.has(channel_key) or typeof(sub[channel_key]) != TYPE_DICTIONARY:
-				errors.append("longitudinal_trigger_haptics.%s.%s must be an object" % [profile_key, channel_key])
-				continue
-			parsed_sub[channel_key] = _read_trigger_channel_profile("%s.%s" % [profile_key, channel_key], sub[channel_key])
-		result[profile_key] = parsed_sub
-	return result
+	var shared := {
+		"engage_slip_ratio_fraction": engage,
+		"slip_curve": PackedVector2Array([Vector2(release, 0.0), Vector2(1.0, pre_peak), Vector2(residual, 1.0)]),
+		"attack_s": 0.0, "recovery_s": 0.0, "post_peak_gain": 0.0,
+	}
+	result["lt_response"] = shared
+	result["rt_response"] = shared
+	result["single_wheel_weight"] = 1.0
 
 
 func _read_trigger_channel_profile(label: String, channel: Dictionary) -> Dictionary:
+	var reverse: Variant = channel.get("reverse_frequency", false)
+	if typeof(reverse) != TYPE_BOOL:
+		errors.append("trigger haptics '%s' reverse_frequency must be boolean" % label)
+		reverse = false
 	var min_mag := _read_magnitude(label, channel, "min_magnitude")
 	var max_mag := _read_magnitude(label, channel, "max_magnitude")
 	if min_mag > max_mag:
@@ -398,6 +470,7 @@ func _read_trigger_channel_profile(label: String, channel: Dictionary) -> Dictio
 		"max_magnitude": max_mag,
 		"min_pulses_per_second": min_pps,
 		"max_pulses_per_second": max_pps,
+		"reverse_frequency": reverse,
 		"min_duty_cycle": min_duty,
 		"max_duty_cycle": max_duty,
 		"min_pulse_duration_s": min_dur,

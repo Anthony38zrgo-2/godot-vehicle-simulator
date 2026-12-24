@@ -380,6 +380,7 @@ pub struct RustSuspensionRig {
     bump_damping: [f64; 4],
     rebound_damping: [f64; 4],
     fast_factor: [f64; 4],
+    rebound_fast: [f64; 4],
     knee_speed: [f64; 4],
     bump_stop_travel: [f64; 4],
     bump_stop_stiffness: [f64; 4],
@@ -520,6 +521,7 @@ impl IRefCounted for RustSuspensionRig {
             bump_damping: [2000.0; 4],
             rebound_damping: [3000.0; 4],
             fast_factor: [0.4; 4],
+            rebound_fast: [0.4; 4],
             knee_speed: [0.15; 4],
             bump_stop_travel: [0.03; 4],
             bump_stop_stiffness: [80000.0; 4],
@@ -788,38 +790,44 @@ impl RustSuspensionRig {
         row[6 + wheel] = e.dot(normal);
     }
 
+    fn damper(&self, i: usize, speed: f64, dt_safe: f64) -> (f64, f64) {
+        let damper_rate = if speed >= 0.0 {
+            self.bump_damping[i]
+        } else {
+            self.rebound_damping[i]
+        };
+        let abs_speed = speed.abs();
+        let knee = self.knee_speed[i];
+        let damper_explicit = if knee.is_finite() && abs_speed > 0.0 {
+            let slow_part = knee * (abs_speed / knee).tanh();
+            let fast_part = (abs_speed - slow_part).max(0.0) * if speed >= 0.0 { self.fast_factor[i] } else { self.rebound_fast[i] };
+            let sgn = if speed > 0.0 { 1.0 } else if speed < 0.0 { -1.0 } else { 0.0 };
+            sgn * damper_rate * (slow_part + fast_part)
+        } else {
+            damper_rate * speed
+        };
+        let c_lin = if abs_speed > 1.0e-4 {
+            damper_explicit.abs() / abs_speed
+        } else {
+            damper_rate
+        };
+        let m_eff = self.relative_mass[i].max(1.0);
+        let damper_force = if abs_speed > 1.0e-9 {
+            damper_explicit / (1.0 + (c_lin * dt_safe) / m_eff)
+        } else {
+            0.0
+        };
+        (damper_explicit, damper_force)
+    }
+
     fn compute_suspension_forces_1dof(&mut self, dt: f64) -> [f64; 4] {
         let mut forces = [0.0; 4];
         let dt_safe = dt.max(0.00001);
         for i in 0..4 {
             let travel = self.compression[i];
             let speed = self.compression_velocity[i];
-            let damper_rate = if speed >= 0.0 {
-                self.bump_damping[i]
-            } else {
-                self.rebound_damping[i]
-            };
-            let abs_speed = speed.abs();
-            let knee = self.knee_speed[i];
-            let damper_explicit = if knee.is_finite() && abs_speed > 0.0 {
-                let slow_part = knee * (abs_speed / knee).tanh();
-                let fast_part = (abs_speed - slow_part).max(0.0) * self.fast_factor[i];
-                let sgn = if speed > 0.0 { 1.0 } else if speed < 0.0 { -1.0 } else { 0.0 };
-                sgn * damper_rate * (slow_part + fast_part)
-            } else {
-                damper_rate * speed
-            };
-            let c_lin = if abs_speed > 1.0e-4 {
-                damper_explicit.abs() / abs_speed
-            } else {
-                damper_rate
-            };
+            let (damper_explicit, damper_force) = self.damper(i, speed, dt_safe);
             let m_eff = self.relative_mass[i].max(1.0);
-            let damper_force = if abs_speed > 1.0e-9 {
-                damper_explicit / (1.0 + (c_lin * dt_safe) / m_eff)
-            } else {
-                0.0
-            };
             let travel_delta = travel - self.rest_offset[i];
             let bump_m_i = self.bump_m[i];
             let max_range = bump_m_i.max(0.05);
@@ -989,7 +997,9 @@ impl RustSuspensionRig {
                 let c_droop = self.rebound_damping[i] * 2.5;
                 let k_droop_eff = k_droop / (1.0 + (k_droop * t_h * t_h) / m_eff_d);
                 let c_droop_eff = c_droop / (1.0 + (c_droop * t_h) / m_eff_d);
-                fs[i] -= k_droop_eff * pen - c_droop_eff * self.u[i].min(0.0);
+                let x = (pen / 0.025).clamp(0.0, 1.0);
+                let ramp = x * x * (3.0 - 2.0 * x);
+                fs[i] -= k_droop_eff * pen - ramp * c_droop_eff * self.u[i].min(0.0);
             }
         }
         if self.chassis_torsion_enabled {
@@ -1041,6 +1051,11 @@ impl RustSuspensionRig {
     }
 
     fn internal_solve_normal(&mut self, h: f64) {
+        self.radial_pass(h, true);
+        self.radial_pass(h, false);
+    }
+
+    fn radial_pass(&mut self, h: f64, predict: bool) {
         let hh = h.max(0.00001);
         let hh_scale = hh / self.prev_hh.max(0.00001);
         let mut w_rad = self.w_free;
@@ -1129,6 +1144,12 @@ impl RustSuspensionRig {
                 }
             }
             let j_rad = j_val.max(0.0);
+            if predict {
+                for k in 0..10 {
+                    w_rad[k] += self.normal_response[i][k] * j_rad;
+                }
+                continue;
+            }
             self.s_jrad[i] = j_rad;
             self.radial_impulse_ns[i] += j_rad;
             self.contact_axial_impulse_ns[i] += j_rad * self.t_n[i].dot(self.trace_axis);
@@ -1147,6 +1168,27 @@ impl RustSuspensionRig {
             }
         }
         self.normals_prepared_this_tick = true;
+        if predict {
+            // Midpoint velocity includes the predicted tyre impulse. Replace only
+            // the old damper contribution, then solve contact again from w_free.
+            for i in 0..4 {
+                let dv = w_rad[6+i] - self.w[6+i];
+                let speed = self.compression_velocity[i] + 0.5 * dv;
+                let (requested, applied) = self.damper(i, speed, hh);
+                let change = applied - self.last_damper_forces_n[i];
+                let impulse = hh * change;
+                self.last_damper_explicit_n[i] = requested;
+                self.last_damper_forces_n[i] = applied;
+                self.spring_forces_n[i] += change;
+                self.last_damper_impulse_ns[i] += impulse;
+                self.spring_impulse_ns[i] += impulse;
+                self.suspension_axial_impulse_ns[i] -= impulse * self.tick_e.dot(self.trace_axis);
+                for k in 0..10 {
+                    self.w_free[k] -= self.axis_response[i][k] * impulse;
+                }
+            }
+            return;
+        }
         self.prev_hh = hh;
 
         self.w_normal = w_rad;
@@ -1485,6 +1527,7 @@ impl RustSuspensionRig {
                 self.bump_damping[i] = p[20 + i];
                 self.rebound_damping[i] = p[24 + i];
                 self.fast_factor[i] = p[28 + i];
+                self.rebound_fast[i] = p.get(78+i).copied().unwrap_or(p[28+i]);
                 self.knee_speed[i] = p[32 + i];
                 self.bump_stop_travel[i] = p[36 + i];
                 self.bump_stop_stiffness[i] = p[40 + i];

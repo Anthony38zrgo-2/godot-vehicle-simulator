@@ -173,6 +173,8 @@ func _ready() -> void:
 	if not body_entered.is_connected(record_impact):
 		body_entered.connect(record_impact)
 	_physics_ready = true
+	if rally_profile_path == "res://data/vehicles/lancia-fulvia/vehicle.json":
+		_landing_trace = preload("res://scripts/rally/landing_trace.gd").new()
 	print("RALLY_VEHICLE_PROFILE_READY id=", rally_profile.profile_id, " sprung_mass_kg=", mass, " vehicle_mass_kg=", simulation.mass_model.resolve(simulation.mass_model.fuel_initial_kg).vehicle_total_mass_kg, " contact_type=ShapeCast3D shape_count=4")
 
 
@@ -594,6 +596,7 @@ var _wheel_quiet_frames: Array[int] = [0, 0, 0, 0]
 ## sin atribuir a la suspensiÃ³n lo que aporta el contacto del chasis con el
 ## suelo. No altera daÃ±o, audio ni VFX.
 var diagnostic_body_contacts_enabled := false
+var _landing_trace: RefCounted
 var last_body_contact_vertical_impulse_ns := 0.0
 
 ## Traza de teletransporte (Â§2): Ãºltimo tick previo al reset, callback de
@@ -643,6 +646,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_previous_impact_valid = false
 		return
 	if _rescue_pose is Transform3D:
+		if _landing_trace != null:
+			_landing_trace.reset()
 		_previous_impact_valid = false
 		var rescue_pose: Transform3D = _rescue_pose
 		_log_teleport("rescue_callback_pre", rescue_pose)
@@ -699,12 +704,15 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 	var body_contact_locals: Array[Vector3] = []
 	var obstacle_impacts := {}
+	var peak_vertical_ns := 0.0
+	var peak_local := Vector3.ZERO
+	var peak_collider := ""
 
 	for index in contact_count:
 		var contact_impulse := state.get_contact_impulse(index)
 		var impulse := contact_impulse.length()
 		impulse_peak = maxf(impulse_peak, impulse)
-		if diagnostic_body_contacts_enabled:
+		if diagnostic_body_contacts_enabled or _landing_trace != null:
 			body_vertical_impulse += contact_impulse.y
 		# Godot PhysicsDirectBodyState3D devuelve normal, posiciones y velocidades
 		# de contacto en espacio de MUNDO ("local" significa "en este cuerpo").
@@ -714,6 +722,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var closing_speed := maxf(0.0, -velocity.dot(normal))
 		var contact_local_pos := state.transform.affine_inverse() * state.get_contact_collider_position(index)
 		var self_local_pos := state.transform.affine_inverse() * state.get_contact_local_position(index)
+		if _landing_trace != null and contact_impulse.y > peak_vertical_ns:
+			peak_vertical_ns = contact_impulse.y
+			peak_local = self_local_pos
+			var hit_node := state.get_contact_collider_object(index) as Node
+			peak_collider = str(hit_node.get_path()) if is_instance_valid(hit_node) and hit_node.is_inside_tree() else ""
 		body_contact_locals.append(contact_local_pos)
 
 		var collider := state.get_contact_collider_object(index)
@@ -929,6 +942,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			wheels_in_contact = true
 			break
 	var is_touching_ground := wheels_in_contact or (contact_count > 0)
+	if _landing_trace != null:
+		_landing_trace.sample(state, simulation, is_touching_ground, _airborne_fall_speed,
+			body_vertical_impulse, peak_vertical_ns, peak_local, peak_collider)
 	if not is_touching_ground:
 		_is_airborne = true
 		_airborne_fall_speed = maxf(_airborne_fall_speed, maxf(0.0, -state.linear_velocity.y))
@@ -1204,6 +1220,8 @@ func reset_to_pose(target_position: Vector3, target_yaw: float) -> void:
 
 
 func _reset_to_transform(pose: Transform3D) -> void:
+	if _landing_trace != null:
+		_landing_trace.reset()
 	_log_teleport("pre_reset", global_transform)
 	_rescue_pose = null
 	freeze = true

@@ -9,13 +9,21 @@ const GODOT_PULSE_KEEPALIVE_S := 0.12
 var _rust_haptics: RefCounted = null
 var _rust_probed := false
 
-var _lt_engaged := false
-var _lt_phase := 0.0
-var _lt_last_intensity := 0.0
+class Channel:
+	var engaged_mask := 0
+	var levels := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	var intensity := 0.0
+	var phase := 0.0
 
-var _rt_engaged := false
-var _rt_phase := 0.0
-var _rt_last_intensity := 0.0
+	func reset() -> void:
+		engaged_mask = 0
+		levels.fill(0.0)
+		intensity = 0.0
+		phase = 0.0
+
+
+var _lt := Channel.new()
+var _rt := Channel.new()
 
 var _active_mode := ""
 var _last_pad := -1
@@ -114,6 +122,7 @@ func update_from_vehicle(
 			speed_kmh,
 			lt_trigger,
 			rt_trigger,
+			vehicle.simulation,
 		)
 	apply_to_hardware(result, active_pad, delta, chassis_motors, fallback_duck)
 	return result
@@ -128,6 +137,7 @@ func evaluate(
 	speed_kmh: float,
 	lt_trigger: float,
 	rt_trigger: float,
+	sim: FordRallyVehicleSimulation = null,
 ) -> Dictionary:
 	if cfg.is_empty() or not bool(cfg.get("enabled", false)):
 		_reset_channels()
@@ -135,51 +145,20 @@ func evaluate(
 
 	var mode := resolve_active_mode(cfg)
 	_active_mode = mode
-	var deadzone := float(cfg.get("trigger_deadzone", 0.05))
-	var lt_min_speed := float(cfg.get("lt_min_speed_kmh", 6.0))
-	var rt_min_speed := float(cfg.get("rt_min_speed_kmh", 0.0))
-	var engage_frac := float(cfg.get("engage_slip_ratio_fraction", 0.72))
-	var release_frac := float(cfg.get("release_slip_ratio_fraction", 0.65))
-	var residual_frac := float(cfg.get("residual_slip_ratio_fraction", 1.65))
-	var pre_peak_frac := float(cfg.get("pre_peak_intensity_fraction", 0.35))
-
-	var wheel_count := mini(wheel_slips_norm.size(), wheel_contacts.size())
-	var brake_slip := 0.0
-	if lt_trigger > deadzone and speed_kmh >= lt_min_speed:
-		for i in wheel_count:
-			if wheel_contacts[i] >= CONTACT_MIN_BLEND and wheel_slips_norm[i] < 0.0:
-				brake_slip = maxf(brake_slip, -wheel_slips_norm[i])
-
-	var accel_slip := 0.0
-	if rt_trigger > deadzone and speed_kmh >= rt_min_speed:
-		var front_driven := front_torque_split > 0.01
-		var rear_driven := front_torque_split < 0.99
-		for i in wheel_count:
-			var is_driven := (i < 2 and front_driven) or (i >= 2 and rear_driven)
-			if is_driven and wheel_contacts[i] >= CONTACT_MIN_BLEND and wheel_slips_norm[i] > 0.0:
-				accel_slip = maxf(accel_slip, wheel_slips_norm[i])
-
-	var lt_eval := _evaluate_intensity(brake_slip, _lt_engaged, engage_frac, release_frac, residual_frac, pre_peak_frac)
-	_lt_engaged = bool(lt_eval[0])
-	var lt_intensity := float(lt_eval[1])
-
-	var rt_eval := _evaluate_intensity(accel_slip, _rt_engaged, engage_frac, release_frac, residual_frac, pre_peak_frac)
-	_rt_engaged = bool(rt_eval[0])
-	var rt_intensity := float(rt_eval[1])
-
-	var mode_profile: Dictionary = cfg.get(mode, {})
-	var lt_cfg: Dictionary = mode_profile.get("lt_brake", {})
-	var rt_cfg: Dictionary = mode_profile.get("rt_throttle", {})
-
-	var lt_pulse := _advance_pulse(delta, lt_intensity, _lt_last_intensity, lt_cfg, _lt_phase)
-	_lt_phase = float(lt_pulse[1])
-	_lt_last_intensity = lt_intensity
-	var lt_output := float(lt_pulse[0])
-
-	var rt_pulse := _advance_pulse(delta, rt_intensity, _rt_last_intensity, rt_cfg, _rt_phase)
-	_rt_phase = float(rt_pulse[1])
-	_rt_last_intensity = rt_intensity
-	var rt_output := float(rt_pulse[0])
+	var mode_profile: Dictionary = cfg[mode]
+	var deadzone := float(cfg.trigger_deadzone)
+	var lt_output := 0.0
+	var rt_output := 0.0
+	if lt_trigger > deadzone and speed_kmh >= cfg.lt_min_speed_kmh:
+		lt_output = _evaluate_channel(_lt, delta, cfg.lt_response, mode_profile.lt_brake,
+			wheel_slips_norm, wheel_contacts, cfg.single_wheel_weight, sim, true, front_torque_split, cfg.lt_min_speed_kmh)
+	else:
+		_lt.reset()
+	if rt_trigger > deadzone and speed_kmh >= cfg.rt_min_speed_kmh:
+		rt_output = _evaluate_channel(_rt, delta, cfg.rt_response, mode_profile.rt_throttle,
+			wheel_slips_norm, wheel_contacts, cfg.single_wheel_weight, sim, false, front_torque_split, cfg.rt_min_speed_kmh)
+	else:
+		_rt.reset()
 
 	var weak_motor := 0.0
 	var strong_motor := 0.0
@@ -189,8 +168,8 @@ func evaluate(
 
 	return {
 		"mode": mode,
-		"lt_intensity": lt_intensity,
-		"rt_intensity": rt_intensity,
+		"lt_intensity": _lt.intensity,
+		"rt_intensity": _rt.intensity,
 		"lt_output": lt_output,
 		"rt_output": rt_output,
 		"weak_motor": weak_motor,
@@ -327,63 +306,107 @@ func _sync_connected_pads(connected_pads: Array[int], delta: float) -> void:
 
 
 func _reset_channels() -> void:
-	_lt_engaged = false
-	_lt_phase = 0.0
-	_lt_last_intensity = 0.0
-	_rt_engaged = false
-	_rt_phase = 0.0
-	_rt_last_intensity = 0.0
+	_lt.reset()
+	_rt.reset()
 
 
-func _evaluate_intensity(
-	slip_norm: float,
-	was_engaged: bool,
-	engage_frac: float,
-	release_frac: float,
-	residual_frac: float,
-	pre_peak_frac: float,
-) -> Array:
-	var engaged := was_engaged
-	if engaged:
-		if slip_norm < release_frac:
-			engaged = false
-	elif slip_norm >= engage_frac:
-		engaged = true
-	if not engaged:
-		return [false, 0.0]
-	var intensity := 0.0
-	if slip_norm <= 1.0:
-		var t := clampf((slip_norm - release_frac) / maxf(1.0 - release_frac, 0.01), 0.0, 1.0)
-		intensity = t * pre_peak_frac
-	else:
-		var t := clampf((slip_norm - 1.0) / maxf(residual_frac - 1.0, 0.01), 0.0, 1.0)
-		intensity = lerpf(pre_peak_frac, 1.0, t)
-	return [true, clampf(intensity, 0.0, 1.0)]
+func _sample_curve(points: PackedVector2Array, slip: float) -> float:
+	if slip <= points[0].x:
+		return 0.0
+	for i in range(1, points.size()):
+		var end := points[i]
+		if slip <= end.x:
+			var start := points[i - 1]
+			return lerpf(start.y, end.y, inverse_lerp(start.x, end.x, slip))
+	return points[-1].y
 
 
-func _advance_pulse(
-	delta: float,
-	intensity: float,
-	prev_intensity: float,
-	channel_cfg: Dictionary,
-	current_phase: float,
-) -> Array:
-	if intensity <= 0.0 or channel_cfg.is_empty():
-		return [0.0, 0.0]
-	var min_mag := float(channel_cfg.get("min_magnitude", 0.1))
-	var max_mag := float(channel_cfg.get("max_magnitude", 0.7))
-	var min_pps := float(channel_cfg.get("min_pulses_per_second", 8.0))
-	var max_pps := float(channel_cfg.get("max_pulses_per_second", 18.0))
-	var min_duty := float(channel_cfg.get("min_duty_cycle", 0.25))
-	var max_duty := float(channel_cfg.get("max_duty_cycle", 0.55))
-	var min_dur := float(channel_cfg.get("min_pulse_duration_s", 0.025))
+func _evaluate_channel(
+	channel: Channel, dt: float, response: Dictionary, pulse: Dictionary,
+	slips: PackedFloat64Array, contacts: PackedFloat64Array, single_weight: float,
+	sim: FordRallyVehicleSimulation, braking: bool, front_split: float, min_speed_kmh: float,
+) -> float:
+	var points: PackedVector2Array = response.slip_curve
+	var strongest := 0.0
+	var second := 0.0
+	var count := mini(slips.size(), contacts.size())
+	var physical := sim != null and response.has("lock_start_ratio" if braking else "spin_onset_m_s")
+	for i in 4:
+		var bit := 1 << i
+		var driven := front_split > 0.01 if i < 2 else front_split < 0.99
+		var eligible := i < count and contacts[i] >= CONTACT_MIN_BLEND and (braking or driven)
+		var load_weight := 1.0
+		var direction := 1.0
+		var vx := 0.0
+		if physical and eligible:
+			vx = sim.wheel_longitudinal_m_s[i]
+			eligible = (i < sim.tire_model.static_wheel_load_n.size()
+				and sim.wheel_loads[i] > 0.0 and absf(vx) * 3.6 >= min_speed_kmh)
+			if eligible:
+				var static_load := maxf(sim.tire_model.static_wheel_load_n[i], 100.0)
+				load_weight = sqrt(clampf(sim.wheel_loads[i] / static_load, 0.0, 1.0))
+				load_weight *= smoothstep(CONTACT_MIN_BLEND, 1.0, contacts[i])
+				if absf(vx) > 0.5:
+					direction = signf(vx)
+				elif sim.powertrain_model.current_gear < 0:
+					direction = -1.0
+		if not eligible:
+			channel.engaged_mask &= ~bit
+			channel.levels[i] = 0.0
+			continue
 
-	var pps := lerpf(min_pps, max_pps, intensity)
-	var period := 1.0 / maxf(pps, 0.5)
-	var duty := clampf(maxf(lerpf(min_duty, max_duty, intensity), min_dur / period), 0.05, 0.92)
-	var phase := 0.0 if prev_intensity <= 0.0 else fposmod(current_phase + maxf(delta, 0.0) * pps, 1.0)
-	var output := lerpf(min_mag, max_mag, intensity) if phase < duty else 0.0
-	return [output, phase]
+		var slip := slips[i] * direction * (-1.0 if braking else 1.0)
+		var lock := 0.0
+		if physical and braking:
+			# Raw kinematic slip reaches 1 when the rim stops. Relaxed slip can lag a sudden lock.
+			lock = smoothstep(response.lock_start_ratio, response.lock_full_ratio, -sim.wheel_slips[i].x * direction)
+		var threshold := points[0].x if (channel.engaged_mask & bit) != 0 else float(response.engage_slip_ratio_fraction)
+		var target := 0.0
+		if slip >= threshold or lock > 0.0:
+			channel.engaged_mask |= bit
+			target = _sample_curve(points, slip)
+			if physical:
+				var decay := sim.tire_model.get_wheel_post_peak_decay_lon(i)
+				# Longitudinal decay can reinforce a warning, never initiate one from cornering alone.
+				target = lerpf(target, points[-1].y, decay * response.post_peak_gain * smoothstep(points[0].x, 1.0, slip))
+				if braking:
+					target = lerpf(target, 1.0, lock)
+				else:
+					var excess := sim.wheel_slip_m_s[i] * direction
+					var spin := smoothstep(response.spin_onset_m_s, response.spin_full_m_s, excess)
+					target = lerpf(target, 1.0, spin * smoothstep(1.0, points[-1].x, slip))
+					# Near rest a tiny speed difference can already give a slip ratio near 1.
+					target *= smoothstep(response.spin_onset_m_s, response.launch_ramp_m_s, absf(vx) + excess)
+		else:
+			channel.engaged_mask &= ~bit
+
+		# Full-scale slew times. Losing contact or releasing the trigger bypasses recovery.
+		var duration := float(response.attack_s if target > channel.levels[i] else response.recovery_s)
+		channel.levels[i] = move_toward(channel.levels[i], target, maxf(dt, 0.0) / duration) if duration > 0.0 else target
+		# Mix the two strongest loaded wheels so a single spinning wheel remains perceptible.
+		var level := channel.levels[i] * load_weight
+		second = maxf(second, minf(strongest, level))
+		strongest = maxf(strongest, level)
+
+	return _advance_pulse(channel, pulse, dt, lerpf(second, strongest, single_weight))
+
+
+func _advance_pulse(channel: Channel, pulse: Dictionary, dt: float, intensity: float) -> float:
+	var previous := channel.intensity
+	channel.intensity = intensity
+	if intensity <= 0.0:
+		channel.phase = 0.0
+		return 0.0
+	var frequency_mix := 1.0 - intensity if pulse.reverse_frequency else intensity
+	var pps := lerpf(pulse.min_pulses_per_second, pulse.max_pulses_per_second, frequency_mix)
+	var duty := lerpf(pulse.min_duty_cycle, pulse.max_duty_cycle, intensity)
+	duty = clampf(maxf(duty, pulse.min_pulse_duration_s * pps), 0.05, 0.92)
+	# Keep at least one sample on each side of the pulse at 60 and 120 Hz.
+	var step := maxf(dt, 0.0) * pps
+	var sample_width := minf(step, 0.5)
+	duty = clampf(duty, sample_width, 1.0 - sample_width)
+	channel.phase = 0.0 if previous <= 0.0 else fposmod(channel.phase + step, 1.0)
+	return lerpf(pulse.min_magnitude, pulse.max_magnitude, intensity) if channel.phase < duty else 0.0
 
 
 func _empty_result() -> Dictionary:

@@ -771,6 +771,19 @@ func get_wheel_effective_slip_ratio(index: int) -> float:
 	return 0.0
 
 
+func get_wheel_post_peak_decay_lon(index: int) -> float:
+	if index < 0 or index >= 4:
+		return 0.0
+	if _rust_state_dirty[index]:
+		var out: PackedFloat64Array = _last_rust_out[index]
+		var row := _rust_out_base[index]
+		if out.size() >= row + RUST_OUTPUT_STRIDE:
+			return float(out[row + 37])
+	if index < states.size():
+		return float(states[index].get("post_peak_decay_lon", 0.0))
+	return 0.0
+
+
 func get_wheel_contact_blend(index: int) -> float:
 	if index < 0 or index >= 4:
 		return 0.0

@@ -46,7 +46,7 @@
       "mesh_sha256": "fa9b64d23b5f7d1f36d8e1f5af76471aefa033605efe348ba7abb5d836ee4a73",
       "generator": "D:\\RallyManiacAssets\\cdi_fbx_psx\\fulvia\\livery-wheel\\export_wheels.py",
       "mask_generator": "D:\\RallyManiacAssets\\cdi_stylized\\vodka-v4\\livery-wheel\\mask.py",
-      "fit": "Original Sanremo wheel pivots, diameter and width."
+      "fit": "Fulvia Rallye 1.6 HF 175/80 R13 nominal envelope (610.2 x 175 mm), original Sanremo spindle centers."
     }
   },
   "coordinate_system": {
@@ -66,23 +66,23 @@
   "wheels": {
     "front_left": {
       "path": "lancia_fulvia_wheel_front_left.glb",
-      "sha256": "dd734f7d28616ef092fad94565c2aad0d35fb6be3d4653ed00fb12e43b05e40c",
-      "size_bytes": 598532
+      "sha256": "0478422c82ccb891cfeaf44f8f165d954fe67aa8a76936dd5c0d6878e2fbbf6f",
+      "size_bytes": 598536
     },
     "front_right": {
       "path": "lancia_fulvia_wheel_front_right.glb",
-      "sha256": "f43e446deaf991e35d8ebe5e3f07361b000123c70fa76641739daeac16d3d401",
-      "size_bytes": 598532
+      "sha256": "7e876cade96f9d836c00d31422c1011525c1605fd3bf593fef67643b51d5d172",
+      "size_bytes": 598536
     },
     "rear_left": {
       "path": "lancia_fulvia_wheel_rear_left.glb",
-      "sha256": "0054daebab285dc6885fc0e5f0ad55128df5680f4321b94ba50f263393129531",
-      "size_bytes": 598532
+      "sha256": "ae37f41b0216c341bede0bf2ae78315ea51bf2eb220da74fc33da143d92ec449",
+      "size_bytes": 598536
     },
     "rear_right": {
       "path": "lancia_fulvia_wheel_rear_right.glb",
-      "sha256": "e48060c3b6d666b6844f74f203c7da9949939fe4220f0e25b4c5ac974985532a",
-      "size_bytes": 598532
+      "sha256": "7fb3cc4695f3de696de32057bde278c5512a21839e4ad1049c84484edfad3db0",
+      "size_bytes": 598536
     }
   },
   "wheel_pivots": {
@@ -92,8 +92,8 @@
         "y": 0.284045,
         "z": -1.246589
       },
-      "radius_metres": 0.284045,
-      "width_metres": 0.221115
+      "radius_metres": 0.3051,
+      "width_metres": 0.175
     },
     "front_right": {
       "center_metres": {
@@ -101,8 +101,8 @@
         "y": 0.284045,
         "z": -1.246589
       },
-      "radius_metres": 0.284045,
-      "width_metres": 0.221115
+      "radius_metres": 0.3051,
+      "width_metres": 0.175
     },
     "rear_left": {
       "center_metres": {
@@ -110,8 +110,8 @@
         "y": 0.284045,
         "z": 1.246589
       },
-      "radius_metres": 0.284045,
-      "width_metres": 0.221115
+      "radius_metres": 0.3051,
+      "width_metres": 0.175
     },
     "rear_right": {
       "center_metres": {
@@ -119,8 +119,8 @@
         "y": 0.284045,
         "z": 1.246589
       },
-      "radius_metres": 0.284045,
-      "width_metres": 0.221115
+      "radius_metres": 0.3051,
+      "width_metres": 0.175
     }
   },
   "collision": {

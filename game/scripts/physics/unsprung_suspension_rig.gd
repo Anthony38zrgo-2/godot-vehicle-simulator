@@ -111,7 +111,7 @@ var capture_substeps := false
 var use_rust_backend: bool = true
 var _rust_rig: RefCounted = null
 var _rust_param_version: int = -1
-var _rust_params78: PackedFloat64Array = PackedFloat64Array()
+var _rust_params82: PackedFloat64Array = PackedFloat64Array()
 var _rust_flags9: PackedByteArray = PackedByteArray()
 var _rust_vec14: PackedVector3Array = PackedVector3Array()
 var _rust_scalars30: PackedFloat64Array = PackedFloat64Array()
@@ -148,6 +148,7 @@ var t_radial_packed: Array = _packed_radial_rows(4)
 var _radial_templates: Array[PackedFloat64Array] = []
 var _radial_templates_valid: bool = false
 var t_rim_max: Array[float] = [0.05, 0.05, 0.05, 0.05]
+var t_rim_overlap_m: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var t_elapsed := 0.0
 var t_h := 0.008
 # Subpaso actual.
@@ -161,6 +162,7 @@ var acc_J := Vector3.ZERO
 var acc_L := Vector3.ZERO
 var acc_Fz: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var acc_defl: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _damper_model: VehicleSuspensionModel
 var _trace_axis := Vector3.UP
 var _trace_chassis_velocity := Vector3.ZERO
 var _trace_start_hub_velocity: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -230,8 +232,8 @@ func _ensure_rust_rig() -> RefCounted:
 	if _rust_rig == null and ClassDB.class_exists(&"RustSuspensionRig"):
 		_rust_rig = ClassDB.instantiate(&"RustSuspensionRig") as RefCounted
 		_rust_param_version = -1
-		if _rust_params78.size() != 78:
-			_rust_params78.resize(78)
+		if _rust_params82.size() != 78:
+			_rust_params82.resize(82)
 		if _rust_flags9.size() != 9:
 			_rust_flags9.resize(9)
 		if _rust_vec14.size() != 14:
@@ -272,31 +274,32 @@ func _sync_rust_suspension_params(suspension: VehicleSuspensionModel) -> void:
 	if _rust_param_version == suspension._param_version:
 		return
 	for i in 4:
-		_rust_params78[66+i] = _stop_k[i]
-		_rust_params78[70+i] = _stop_c[i]
-		_rust_params78[74+i] = _stop_depth[i]
-		_rust_params78[i] = suspension._spring_rate[i]
-		_rust_params78[4 + i] = suspension._static_load[i]
-		_rust_params78[8 + i] = suspension._rest_offset[i]
-		_rust_params78[12 + i] = suspension._bump_m[i]
-		_rust_params78[16 + i] = suspension._droop_m[i]
-		_rust_params78[20 + i] = suspension._bump_damping[i]
-		_rust_params78[24 + i] = suspension._rebound_damping[i]
-		_rust_params78[28 + i] = suspension._fast_factor[i]
-		_rust_params78[32 + i] = suspension._knee_speed[i]
-		_rust_params78[36 + i] = suspension._bump_stop_travel[i]
-		_rust_params78[40 + i] = suspension._bump_stop_stiffness[i]
-		_rust_params78[44 + i] = suspension._bump_stop_damping[i]
-		_rust_params78[48 + i] = suspension._axis_pitch[i]
-		_rust_params78[52 + i] = suspension._axis_roll[i]
-		_rust_params78[56 + i] = suspension._axis_pitch_gain[i]
-		_rust_params78[60 + i] = suspension._axis_roll_gain[i]
+		_rust_params82[66+i] = _stop_k[i]
+		_rust_params82[70+i] = _stop_c[i]
+		_rust_params82[78+i] = suspension._rebound_fast[i]
+		_rust_params82[74+i] = _stop_depth[i]
+		_rust_params82[i] = suspension._spring_rate[i]
+		_rust_params82[4 + i] = suspension._static_load[i]
+		_rust_params82[8 + i] = suspension._rest_offset[i]
+		_rust_params82[12 + i] = suspension._bump_m[i]
+		_rust_params82[16 + i] = suspension._droop_m[i]
+		_rust_params82[20 + i] = suspension._bump_damping[i]
+		_rust_params82[24 + i] = suspension._rebound_damping[i]
+		_rust_params82[28 + i] = suspension._fast_factor[i]
+		_rust_params82[32 + i] = suspension._knee_speed[i]
+		_rust_params82[36 + i] = suspension._bump_stop_travel[i]
+		_rust_params82[40 + i] = suspension._bump_stop_stiffness[i]
+		_rust_params82[44 + i] = suspension._bump_stop_damping[i]
+		_rust_params82[48 + i] = suspension._axis_pitch[i]
+		_rust_params82[52 + i] = suspension._axis_roll[i]
+		_rust_params82[56 + i] = suspension._axis_pitch_gain[i]
+		_rust_params82[60 + i] = suspension._axis_roll_gain[i]
 		_rust_flags9[i] = suspension._spring_can_unseat[i]
 		_rust_flags9[4 + i] = suspension._has_inclined_axis[i]
-	_rust_params78[64] = suspension.front_arb_stiffness_n_per_m
-	_rust_params78[65] = suspension.rear_arb_stiffness_n_per_m
+	_rust_params82[64] = suspension.front_arb_stiffness_n_per_m
+	_rust_params82[65] = suspension.rear_arb_stiffness_n_per_m
 	_rust_flags9[8] = 1 if suspension._any_inclined_axis else 0
-	_rust_rig.call("sync_suspension_params", _rust_params78, _rust_flags9)
+	_rust_rig.call("sync_suspension_params", _rust_params82, _rust_flags9)
 	_rust_param_version = suspension._param_version
 
 
@@ -427,6 +430,7 @@ func reset_at(pose: Transform3D, suspension: VehicleSuspensionModel = null) -> v
 		u[i] = 0.0
 
 		radial_deflection_m[i] = 0.0
+		t_rim_overlap_m[i] = 0.0
 		radial_dissipation_w[i] = 0.0
 		radial_states[i].clear()
 		apoyo_previo[i] = false
@@ -767,6 +771,7 @@ func begin_tick(
 		if not hit:
 			t_n[i] = e_i
 			t_delta0[i] = 0.0
+			t_rim_overlap_m[i] = 0.0
 			t_road_vel[i] = Vector3.ZERO
 			t_radial_state[i].clear()
 			t_rim_max[i] = 0.05
@@ -778,7 +783,7 @@ func begin_tick(
 		t_n[i] = nrm
 		var dist := float(c.get("distance", 0.0))
 		var rad := float(radii[i]) if i < radii.size() else 0.30
-		t_delta0[i] = (rad - dist - q[i]) * nrm.dot(e_i)
+		var geometric_deflection := (rad - dist - q[i]) * nrm.dot(e_i)
 		var rv := Vector3.ZERO
 		var collider: Object = c.get("collider")
 		if collider is RigidBody3D:
@@ -802,6 +807,11 @@ func begin_tick(
 		var sidewall := maxf(rad - rim_r, 0.03)
 		var min_rub := clampf(sidewall * 0.12, 0.010, 0.022)
 		t_rim_max[i] = maxf(sidewall - min_rub, 0.02)
+		# A recovered cast can start inside the rim. Geometric overlap beyond
+		# the rubber is not spring travel. The unilateral rim constraint still
+		# arrests closing speed (its target is zero at and beyond this limit).
+		t_rim_overlap_m[i] = maxf(geometric_deflection - t_rim_max[i], 0.0)
+		t_delta0[i] = minf(geometric_deflection, t_rim_max[i])
 		suspension.geometric_contact[i] = true
 	t_elapsed = 0.0
 	acc_J = Vector3.ZERO
@@ -937,6 +947,7 @@ func begin_substep(h: float, suspension: VehicleSuspensionModel, F_body: Vector3
 		suspension.compression_velocity[i] = u[i] - du_i
 		suspension.filtered_arb_travel[i] = qn
 		suspension.contact_active[i] = apoyo_previo[i]
+	_damper_model = suspension
 	var Fs: Array[float] = suspension.suspension_forces_1dof(t_h, _relative_mass)
 	# Resistencia al droop semi-implícita usando la masa relativa 1DOF (_relative_mass[i]).
 	for i in 4:
@@ -949,7 +960,8 @@ func begin_substep(h: float, suspension: VehicleSuspensionModel, F_body: Vector3
 			var c_droop := suspension._rebound_damping[i] * 2.5
 			var k_droop_eff := k_droop / (1.0 + (k_droop * t_h * t_h) / m_eff_d)
 			var c_droop_eff := c_droop / (1.0 + (c_droop * t_h) / m_eff_d)
-			Fs[i] = Fs[i] - (k_droop_eff * pen - c_droop_eff * minf(u[i], 0.0))
+			var ramp := smoothstep(0.0, 0.025, pen)
+			Fs[i] = Fs[i] - (k_droop_eff * pen - ramp * c_droop_eff * minf(u[i], 0.0))
 	# Avanzar 1DOF de torsión estructural del chasis (subchasis delantero vs trasero).
 	if chassis_torsion_enabled:
 		var m_roll_f := (Fs[0] - Fs[1]) * (0.5 * _track_front_m)
@@ -1010,6 +1022,11 @@ func solve_normal(h: float) -> void:
 		_unpack_rust_normal(out, null)
 		return
 	var hh := maxf(h, 0.00001)
+	_radial_pass(hh, true)
+	_radial_pass(hh, false)
+
+
+func _radial_pass(hh: float, predict: bool) -> void:
 	var hh_scale := hh / maxf(_prev_hh, 0.00001)
 	for k in 10:
 		_w_rad[k] = w_free[k]
@@ -1085,6 +1102,10 @@ func solve_normal(h: float) -> void:
 				if hi > lo:
 					J = 0.5 * (lo + hi)
 		s_Jrad[i] = maxf(J, 0.0)
+		if predict:
+			for k in 10:
+				_w_rad[k] += response[k] * s_Jrad[i]
+			continue
 		_radial_impulse_ns[i] += s_Jrad[i]
 		_contact_axial_impulse_ns[i] += s_Jrad[i] * t_n[i].dot(_trace_axis)
 		_contact_vertical_impulse_ns[i] += s_Jrad[i] * t_n[i].y
@@ -1100,6 +1121,22 @@ func solve_normal(h: float) -> void:
 		for k in 10:
 			_w_rad[k] += response[k] * s_Jrad[i]
 	_normals_prepared_this_tick = true
+	if predict:
+		# Replace the predicted damper impulse before the final contact solve.
+		for i in 4:
+			var speed := _damper_model.compression_velocity[i] + 0.5 * (_w_rad[6+i] - w[6+i])
+			var applied := _damper_model.evaluate_damper(i, speed, hh, maxf(_relative_mass[i], 1.0))
+			var change := applied - last_damper_applied_n[i]
+			var impulse := hh * change
+			last_damper_requested_n[i] = _damper_model.last_damper_explicit_n[i]
+			last_damper_applied_n[i] = applied
+			spring_forces_n[i] += change
+			last_damper_impulse_ns[i] += impulse
+			_spring_impulse_ns[i] += impulse
+			_suspension_axial_impulse_ns[i] -= impulse * tick_e.dot(_trace_axis)
+			for k in 10:
+				w_free[k] -= float(_axis_response[i][k]) * impulse
+		return
 	_prev_hh = hh
 
 	# Bloque unilateral llanta / tope, acoplado por el chasis.

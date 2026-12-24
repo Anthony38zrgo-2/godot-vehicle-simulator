@@ -2,9 +2,11 @@
   "brakes": {
     "setup": {
       "balance_knees": [
-        0.68
+        0.84
       ],
-      "stock_balance_position": 0
+      "stock_balance_position": 0,
+      "front_capacity_nm": 2960,
+      "rear_capacity_nm": 1899
     },
     "fitment": {
       "front": "solid_disc",
