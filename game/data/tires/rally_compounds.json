@@ -65,6 +65,12 @@
       "cold_grip_floor": 0.8,
       "wear_grip_loss": 0.25,
       "wear_grip_exponent": 1.6,
+      "wear_tread_capacity_loss": 0.45,
+      "wear_block_bending_loss": 0.75,
+      "wear_tread_carcass_conductance_gain": 0.3,
+      "wear_puncture_threshold_loss": 0.2,
+      "wear_cut_threshold_loss": 0.1,
+      "wear_sidewall_vulnerability_scale": 0.25,
       "thermal_damage_start_c": 95.0,
       "thermal_damage_excess_reference_c": 20.0,
       "thermal_damage_exponent": 2.0,
@@ -927,7 +933,7 @@
         "lateral_slide_mu_ratio": 0.87,
         "longitudinal_slide_mu_ratio": 0.91,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": -0.5,
+        "peak_load_sensitivity": -0.6,
         "budget_blend_width": 0.18
       },
       "rear": {
@@ -974,7 +980,7 @@
         "lateral_slide_mu_ratio": 0.91,
         "longitudinal_slide_mu_ratio": 0.87,
         "falloff_sharpness": 1.0,
-        "peak_load_sensitivity": -0.5,
+        "peak_load_sensitivity": -0.6,
         "budget_blend_width": 0.18
       },
       "surface_transition_tau_s": 0.085

@@ -663,14 +663,20 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var tread := (float(zones[0]) + float(zones[1]) + float(zones[2])) / 3.0
 	var carcass := float(state.carcass_c)
 	var gas := float(state.gas_c)
-	var tread_to_carcass := float(axle_cfg.get("tread_to_carcass_w_k", 0.0)) * (tread - carcass)
+	var wear := clampf(float(state.get("wear_fraction", 0.0)), 0.0, 1.0)
+	var wear_capacity_loss := clampf(float(compound.get("wear_tread_capacity_loss", 0.0)), 0.0, 0.85)
+	var wear_block_loss := clampf(float(compound.get("wear_block_bending_loss", 0.0)), 0.0, 1.0)
+	var wear_conductance_gain := clampf(float(compound.get("wear_tread_carcass_conductance_gain", 0.0)), 0.0, 2.0)
+	var effective_tread_to_carcass_w_k := maxf(float(axle_cfg.get("tread_to_carcass_w_k", 0.0)), 0.0) * (1.0 + wear_conductance_gain * wear)
+	var tread_to_carcass := effective_tread_to_carcass_w_k * (tread - carcass)
 	var carcass_to_gas := float(axle_cfg.get("carcass_to_gas_w_k", 0.0)) * (carcass - gas)
 	# Direct callers without a split supply longitudinal power only.
 	var loss := longitudinal_loss_w
 	if loss < 0.0:
 		loss = friction_power_w * ejection_fraction(axle_cfg, surface_name, longitudinal_slip_speed_m_s)
 	var slip_heat := maxf(friction_power_w - loss, 0.0) * float(axle_cfg.get("slip_heat_efficiency", 0.0))
-	var tread_capacity := maxf(float(axle_cfg.get("tread_zone_heat_capacity_j_k", 1.0)) / 3.0, 1.0)
+	var effective_tread_capacity_total := float(axle_cfg.get("tread_zone_heat_capacity_j_k", 1.0)) * (1.0 - wear_capacity_loss * wear)
+	var tread_capacity := maxf(effective_tread_capacity_total / 3.0, 1.0)
 	var carcass_capacity := maxf(float(axle_cfg.get("carcass_heat_capacity_j_k", 1.0)), 1.0)
 	var gas_capacity := maxf(float(axle_cfg.get("gas_heat_capacity_j_k", 1.0)), 1.0)
 	# Camber changes shoulder loading. Positive physical camber biases heat outward;
@@ -697,7 +703,7 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	if surface_name == "Gravel" and compound.has("gravel_conductance_w_k"):
 		road_conductance = float(compound.gravel_conductance_w_k) / 3.0
 	road_conductance *= contact
-	var carcass_conductance := float(axle_cfg.get("tread_to_carcass_w_k", 0.0)) / 3.0
+	var carcass_conductance := effective_tread_to_carcass_w_k / 3.0
 	var lateral_conductance := float(axle_cfg.get("lateral_tread_conductance_w_k", 0.0)) / 2.0
 	# Balance por compuesto: el agua residual enfría aunque haya dejado de llover;
 	# la nieve ligera/moderada también enfría. Ganancias por compuesto.
@@ -713,7 +719,7 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 		else:
 			deform_gain = float(compound.get("deformation_heating_wet", 1.0))
 	# Opcion 5b: flexion lateral de tacos. Calor viscoelastico por deriva.
-	var block_power := maxf(float(axle_cfg.get("block_bending_power_w", 0.0)), 0.0)
+	var block_power := maxf(float(axle_cfg.get("block_bending_power_w", 0.0)), 0.0) * (1.0 - wear_block_loss * wear)
 	var p_block := block_power * pow(absf(lateral_force_n) / 3000.0, 2.0) * (absf(wheel_omega_rad_s) / 90.0) * deform_gain
 	var block_tread := p_block * clampf(float(compound.get("block_tread_fraction", 0.0)), 0.0, 1.0)
 	var water_cool_w_k := local_water * 9.0 * water_gain * contact
@@ -724,13 +730,14 @@ func advance_tire(index: int, friction_power_w: float, braking_power_w: float, s
 	var solar_w := maxf(float(axle_cfg.get("tread_solar_absorption", 0.0)), 0.0) \
 		* maxf(irradiance_w_m2, 0.0) \
 		* maxf(float(axle_cfg.get("tread_solar_area_m2", 0.0)), 0.0)
+	var prev_zones := zones.duplicate()
 	for zone_index in 3:
-		var zone_temperature := float(zones[zone_index])
+		var zone_temperature := float(prev_zones[zone_index])
 		var lateral_heat := 0.0
 		if zone_index > 0:
-			lateral_heat += lateral_conductance * (float(zones[zone_index - 1]) - zone_temperature)
+			lateral_heat += lateral_conductance * (float(prev_zones[zone_index - 1]) - zone_temperature)
 		if zone_index < 2:
-			lateral_heat += lateral_conductance * (float(zones[zone_index + 1]) - zone_temperature)
+			lateral_heat += lateral_conductance * (float(prev_zones[zone_index + 1]) - zone_temperature)
 		var zone_to_carcass := carcass_conductance * (zone_temperature - carcass)
 		var zone_heat := (slip_heat + block_tread) * float(heat_shares[zone_index]) + solar_w - zone_to_carcass
 		zone_heat -= air_conductance * (zone_temperature - local_air)

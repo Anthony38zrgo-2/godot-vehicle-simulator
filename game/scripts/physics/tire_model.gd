@@ -1556,7 +1556,7 @@ func evaluate(
 	# como pow(load_ratio, exp). Ventana térmica/desgaste vía thermal_grip:
 	# frío/gastado adelanta el pico (0.85-1.0). Sin claves nuevas el
 	# comportamiento es bit-idéntico al anterior.
-	var peak_load_exp := clampf(float(profile.get("peak_load_sensitivity", 0.0)), -0.5, 0.5)
+	var peak_load_exp := clampf(float(profile.get("peak_load_sensitivity", 0.0)), -1.0, 0.5)
 	var peak_load_scale := pow(load_ratio, peak_load_exp) if absf(peak_load_exp) > 1.0e-9 else 1.0
 	var peak_thermal_scale := clampf(0.85 + 0.15 * clampf(thermal_grip_factor, 0.0, 1.0), 0.85, 1.0)
 	var base_peak_lat := maxf(float(profile.get("lateral_peak_slip_angle_rad", 0.18)) * peak_load_scale * peak_thermal_scale, 1e-6)

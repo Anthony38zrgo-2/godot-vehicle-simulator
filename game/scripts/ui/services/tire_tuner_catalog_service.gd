@@ -187,7 +187,7 @@ static func build_parameter_specs() -> Array[Dictionary]:
 		_param("fm.falloff_sharpness", "falloff_sharpness", "Brusquedad de pérdida de agarre tras el pico; menor = transición más suave y controlable.", "force_model", "falloff_sharpness", 0.2, 8.0, 1.2),
 		_param("fm.combined_lateral_peak_migration", "combined_lateral_peak_migration", "Migración del pico lateral al frenar o acelerar en curva; ayuda en trail-braking.", "force_model", "combined_lateral_peak_migration", 0.0, 0.65, 0.0),
 		_param("fm.combined_longitudinal_peak_migration", "combined_longitudinal_peak_migration", "Migración del pico longitudinal al girar; evita corte brusco al dar gas doblando.", "force_model", "combined_longitudinal_peak_migration", 0.0, 0.65, 0.0),
-		_param("fm.peak_load_sensitivity", "peak_load_sensitivity", "Desplazamiento del pico según carga vertical; modula cambios por transferencia de peso.", "force_model", "peak_load_sensitivity", -0.5, 0.5, 0.0),
+		_param("fm.peak_load_sensitivity", "peak_load_sensitivity", "Desplazamiento del pico según carga vertical; modula cambios por transferencia de peso.", "force_model", "peak_load_sensitivity", -1.0, 0.5, 0.0),
 
 		{"kind": "section", "title": "TRANSITORIOS, RELAJACIÓN Y HUELLA"},
 		_param("fm.slip_loss_tau_s", "slip_loss_tau_s", "Tiempo (s) en soltar relajación al entrar en derrape; menor = giro más vivo al romper agarre.", "force_model", "slip_loss_tau_s", 0.001, 2.0, 0.08),

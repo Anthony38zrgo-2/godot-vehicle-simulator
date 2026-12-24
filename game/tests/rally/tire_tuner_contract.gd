@@ -71,6 +71,21 @@ func _run() -> void:
 	panel.open_panel()
 	_check(panel.is_open(), "Calibration opens from a ready session")
 	_check(panel._count_pending_changes() == 0 and panel._apply_button.disabled, "Opening the panel is a no-op")
+	for axle in ["front", "rear"]:
+		var found_peak := false
+		for row in panel._canonical_rows_for_axle(axle):
+			if row.get("id") != "fm.peak_load_sensitivity":
+				continue
+			found_peak = true
+			var field: LineEdit = row["edit"]
+			var original := field.text
+			field.text = "-1.0"
+			var result: Dictionary = panel._collect_validated_values()
+			_check(result.ok and result.values[axle].get(row.id) == -1.0, axle + " accepts peak sensitivity -1")
+			field.text = "-1.01"
+			_check(not panel._collect_validated_values().ok, axle + " rejects peak sensitivity below -1")
+			field.text = original
+		_check(found_peak, axle + " exposes peak sensitivity")
 	_check(panel._curve_plots["front"]._current.size() == 101, "Live panel samples the front pure curve")
 	_check(panel._routes["rear"]["fm.falloff_sharpness"]["blocked"], "Panel respects the vehicle override")
 	var radial := RallyTireCompound.merge_dict(reference.radial_tires.get("radial_model", {}), reference.radial_tires.get("front", {}).get("radial_model", {}))

@@ -759,7 +759,7 @@ impl RustTireSolver {
         let fy_capacity = (mu * lateral_bonus * fz).max(1.0e-6);
         let stiffness_scale = (st.surface_stiffness.max(0.0) / 5.0).clamp(0.15, 2.5).sqrt();
         let rise_gamma = (2.0 * stiffness_scale).clamp(1.2, 4.0);
-        let peak_load_exp = cfg.peak_load_sensitivity.clamp(-0.5, 0.5);
+        let peak_load_exp = cfg.peak_load_sensitivity.clamp(-1.0, 0.5);
         let peak_load_scale = if peak_load_exp.abs() > 1.0e-9 {
             load_ratio.powf(peak_load_exp)
         } else {

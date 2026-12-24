@@ -1453,9 +1453,17 @@ func _apply_wheel_impacts(contacts: Array[bool], speeds: Array[float], cfg: Dict
 		var rim_increase := _impact_severity_increase(speed, previous, float(cfg.rim_start_speed_m_s), float(cfg.rim_full_speed_m_s))
 		tire.rim_deformation = clampf(float(tire.get("rim_deformation", 0.0)) + rim_increase * rim_weight, 0.0, 1.0)
 		var puncture_speed := speed * lerpf(0.90, 1.10, lateral_fraction)
-		if speed <= direct_speed and puncture_speed >= float(cfg.puncture_speed_m_s):
-			var leak := float(cfg.fast_leak_per_second) if puncture_speed >= float(cfg.cut_speed_m_s) else float(cfg.slow_leak_per_second)
-			tire.leak_per_second = maxf(float(tire.get("leak_per_second", 0.0)), leak)
+		if speed <= direct_speed:
+			var thresholds := effective_puncture_thresholds(
+				float(cfg.puncture_speed_m_s),
+				float(cfg.cut_speed_m_s),
+				float(tire.get("wear_fraction", 0.0)),
+				lateral_fraction,
+				simulation.thermal_model.compound_for_wheel(i)
+			)
+			if puncture_speed >= float(thresholds.puncture_speed_m_s):
+				var leak := float(cfg.fast_leak_per_second) if puncture_speed >= float(thresholds.cut_speed_m_s) else float(cfg.slow_leak_per_second)
+				tire.leak_per_second = maxf(float(tire.get("leak_per_second", 0.0)), leak)
 		var brake_weight := lerpf(0.20, 1.25, lateral_fraction)
 		var start := float(cfg.brake_damage_speed_m_s)
 		var increase := _impact_severity_increase(speed, previous, start, float(cfg.full_brake_damage_speed_m_s))
@@ -1468,6 +1476,27 @@ func _apply_wheel_impacts(contacts: Array[bool], speeds: Array[float], cfg: Dict
 func _impact_severity_increase(speed: float, previous: float, start: float, full: float) -> float:
 	var span := full - start
 	return clampf((speed - start) / span, 0.0, 1.0) - clampf((previous - start) / span, 0.0, 1.0)
+
+
+static func effective_puncture_thresholds(
+	base_puncture_speed: float,
+	base_cut_speed: float,
+	wear_fraction: float,
+	lateral_fraction: float,
+	compound: Dictionary
+) -> Dictionary:
+	var wear := clampf(wear_fraction, 0.0, 1.0)
+	var puncture_loss := clampf(float(compound.get("wear_puncture_threshold_loss", 0.0)), 0.0, 0.5)
+	var cut_loss := clampf(float(compound.get("wear_cut_threshold_loss", 0.0)), 0.0, 0.5)
+	var sidewall_scale := clampf(float(compound.get("wear_sidewall_vulnerability_scale", 0.25)), 0.0, 1.0)
+	var tread_exposure := lerpf(1.0, sidewall_scale, clampf(lateral_fraction, 0.0, 1.0))
+	var effective_wear := wear * tread_exposure
+	var puncture_threshold := base_puncture_speed * (1.0 - puncture_loss * effective_wear)
+	var cut_threshold := maxf(base_cut_speed * (1.0 - cut_loss * effective_wear), puncture_threshold)
+	return {
+		"puncture_speed_m_s": puncture_threshold,
+		"cut_speed_m_s": cut_threshold,
+	}
 
 
 static func tire_is_unseated(state: Dictionary) -> bool:
