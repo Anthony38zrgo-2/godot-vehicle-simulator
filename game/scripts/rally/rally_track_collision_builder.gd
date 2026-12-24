@@ -671,7 +671,53 @@ func get_generated_triangle_count() -> int:
 	return generated_triangle_count
 
 
+var _underbody_vehicle: RigidBody3D
+var _detailed_road: StaticBody3D
+
+
+func install_ss03_underbody(vehicle: RigidBody3D) -> bool:
+	if collision_scene_path != "res://assets/rally/cdi_stage3/cdi_stage3_collision.glb":
+		return false
+	var road := get_node_or_null("TrackCollision_Collision_Road") as StaticBody3D
+	if road == null or not road.get_meta("is_stage_road", false) or _underbody_vehicle != null:
+		return false
+	var shape := load("res://data/rally/cdi_stage3_underbody.res") as ConcavePolygonShape3D
+	if shape == null:
+		return false
+	var proxy := StaticBody3D.new()
+	proxy.name = "SS03UnderbodyRoad"
+	proxy.collision_layer = FordRallyVehicleSimulation.UNDERBODY_LAYER
+	proxy.collision_mask = 0
+	proxy.physics_material_override = road.physics_material_override
+	proxy.set_meta("collision_role", "terrain")
+	proxy.set_meta("is_stage_road", true)
+	for group in road.get_groups():
+		if not group.begins_with("_"):
+			proxy.add_to_group(group)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.transform = road.transform * (road.get_child(0) as CollisionShape3D).transform
+	proxy.add_child(collider)
+	add_child(proxy)
+	# Exceptions affect the rigid body pair only. Independent wheel queries
+	# still see the original layer 1 surface, including its fine relief.
+	vehicle.add_collision_exception_with(road)
+	vehicle.collision_mask |= FordRallyVehicleSimulation.UNDERBODY_LAYER
+	_underbody_vehicle = vehicle
+	_detailed_road = road
+	generated_body_count += 1
+	generated_shape_count += 1
+	generated_triangle_count += shape.get_faces().size() / 3
+	return true
+
+
 func clear_collision() -> void:
+	if is_instance_valid(_underbody_vehicle):
+		_underbody_vehicle.collision_mask &= ~FordRallyVehicleSimulation.UNDERBODY_LAYER
+		if is_instance_valid(_detailed_road):
+			_underbody_vehicle.remove_collision_exception_with(_detailed_road)
+	_underbody_vehicle = null
+	_detailed_road = null
 	for child in get_children():
 		# This builder owns all its children. Godot may rename duplicate body
 		# names to @StaticBody3D@..., so a name prefix misses old collisions.

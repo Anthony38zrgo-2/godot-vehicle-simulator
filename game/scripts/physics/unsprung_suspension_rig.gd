@@ -409,7 +409,7 @@ func reset_at(pose: Transform3D, suspension: VehicleSuspensionModel = null) -> v
 	var collision_mask := 0xFFFFFFFF
 	if chassis != null and is_instance_valid(chassis):
 		excluded.append(chassis.get_rid())
-		collision_mask = chassis.collision_mask
+		collision_mask = chassis.collision_mask & ~FordRallyVehicleSimulation.UNDERBODY_LAYER
 	var up := pose.basis.y.normalized()
 	if suspension != null and suspension.axle_parameters.size() == 4:
 		for w_i in 4:

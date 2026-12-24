@@ -1,6 +1,9 @@
 class_name FordRallyVehicleSimulation
 extends RefCounted
 
+# Reserved for chassis-only road geometry. Wheel sweeps and recovery rays
+# always sample the detailed surface.
+const UNDERBODY_LAYER := 1 << 24
 const PROFILE_PATH := "res://data/vehicles/ford-escort-rs2000/vehicle.json"
 # preload directo: no depende de la caché global de clases del editor.
 const TIRE_FREQUENCY_HZ := 120
@@ -1095,7 +1098,7 @@ func _run_overlap_signature_diagnostic(
 		buried_origin,
 		chassis_up * OVERLAP_DIAGNOSTIC_BURY_M,
 		SHAPECAST_CYLINDER_MARGIN,
-		body.collision_mask,
+		body.collision_mask & ~UNDERBODY_LAYER,
 		excluded,
 	)
 
@@ -1494,7 +1497,7 @@ func _query_shapecast_contact(
 		if not forecast.is_empty():
 			predicted_wheels |= 1 << index
 			return forecast
-	cast.collision_mask = body.collision_mask
+	cast.collision_mask = body.collision_mask & ~UNDERBODY_LAYER
 	var body_rid := body.get_rid()
 	if _wheel_permanent_rids.size() != 1 or _wheel_permanent_rids[0] != body_rid:
 		_wheel_permanent_rids = [body_rid]
@@ -1611,7 +1614,7 @@ func _query_tandem_contact(
 	for offset in supports:
 		var origin := center + forward * offset + up * bump
 		var query := PhysicsRayQueryParameters3D.create(
-			origin, origin - up * (travel + wheel_radii[index]), body.collision_mask, excluded
+			origin, origin - up * (travel + wheel_radii[index]), body.collision_mask & ~UNDERBODY_LAYER, excluded
 		)
 		var sample := state.get_space_state().intersect_ray(query)
 		contact_query_count += 1

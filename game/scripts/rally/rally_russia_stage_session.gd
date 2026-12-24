@@ -1899,7 +1899,13 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 	track_collision.procedural_ss04_asphalt_mode = _is_procedural_climate_active(resolved) and str(resolved.map_id) == "cdi_stage4"
 	track_collision.terrain_surface_group = "Road" if str(stage_data.get("surface", "")).to_lower() == "asphalt" else "Gravel"
 	track_collision.collision_scene_path = collision_path
-	return await track_collision.build_collision(track_visual, road_context)
+	if not await track_collision.build_collision(track_visual, road_context):
+		return false
+	if str(resolved.map_id) == "cdi_stage3" and not bool(resolved.reverse_route):
+		if not track_collision.install_ss03_underbody(vehicle):
+			push_error("SS03 underbody road initialization failed")
+			return false
+	return true
 
 
 func _show_loading_overlay(text: String = "Loading...") -> void:

@@ -106,7 +106,7 @@ func select(sim, body: RigidBody3D, space: PhysicsDirectSpaceState3D, i: int,
 	var terrain = c.collider
 	if not is_instance_valid(terrain) or not terrain is StaticBody3D or not terrain.is_inside_tree() \
 			or terrain.is_queued_for_deletion() or not terrain.get_meta("is_stage_road", false) \
-			or terrain.get_meta("collision_role", "") != "terrain" or (terrain.collision_layer & body.collision_mask) == 0:
+			or terrain.get_meta("collision_role", "") != "terrain" or (terrain.collision_layer & body.collision_mask & ~FordRallyVehicleSimulation.UNDERBODY_LAYER) == 0:
 		_stable[i] = 0
 		return {}
 	_stable[i] += 1
@@ -147,7 +147,7 @@ func select(sim, body: RigidBody3D, space: PhysicsDirectSpaceState3D, i: int,
 		_bound = size
 	_guard.transform = Transform3D(_pose.basis, center + up * (bump - travel * 0.5))
 	_guard.exclude = [body.get_rid(), terrain.get_rid()]
-	_guard.collision_mask = body.collision_mask
+	_guard.collision_mask = body.collision_mask & ~FordRallyVehicleSimulation.UNDERBODY_LAYER
 	guards += 1
 	if not space.intersect_shape(_guard, 1).is_empty():
 		priorities[i] = FULL

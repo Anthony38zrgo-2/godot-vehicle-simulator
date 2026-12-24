@@ -341,7 +341,7 @@ func update_tire_track(index: int) -> void:
 	var slip_speed := maxf(planar_speed, rim_speed) * clampf(maxf(absf(slip.x), absf(sin(slip.y))), 0.0, 1.5)
 	var strength: float = intensity * load * tire_tracks.opacity_for(surface, variant, slip, slip_speed)
 	var excluded: Array[RID] = [vehicle.get_rid()]
-	tire_tracks.add_contact(index, contact, sim.wheel_widths[index], variant, strength, surface, slip, vehicle.collision_mask, excluded)
+	tire_tracks.add_contact(index, contact, sim.wheel_widths[index], variant, strength, surface, slip, vehicle.collision_mask & ~FordRallyVehicleSimulation.UNDERBODY_LAYER, excluded)
 
 
 func _process(_delta: float) -> void:
