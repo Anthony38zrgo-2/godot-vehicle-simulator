@@ -2034,7 +2034,21 @@ func _advance_map(dt: float, pedal: float, rpm: float) -> void:
 static func fmep_torque(litres: float, stroke: float, rpm: float, oil_temp: float) -> float:
 	var speed := stroke * maxf(rpm, 0.0) / 30.0
 	var viscosity := clampf(exp((90.0 - oil_temp) * 0.006), 0.8, 1.8)
-	return litres / (2.0 * TAU) * (25.0 + 2.0 * speed + 0.12 * speed * speed) * (0.45 + 0.55 * viscosity)
+	var warm_kpa := 25.0 + 2.0 * speed + 0.12 * speed * speed
+	# Calibrate extra mechanical losses against warm sea-level coast torque.
+	# Keep the added loss independent of ambient pressure and oil temperature
+	# so the full-load reference cancels it even on a cold engine.
+	var gain := 0.08 * smoothstep(1250.0, 2000.0, rpm)
+	gain += 0.12 * clampf((rpm - 2000.0) / 3000.0, 0.0, 1.0)
+	gain += 0.03 * clampf((rpm - 5000.0) / 1000.0, 0.0, 1.0)
+	var reference_vacuum := 101.325 * speed_ratio_for_closed_intake(rpm)
+	var extra_kpa := gain * (warm_kpa + reference_vacuum)
+	return litres / (2.0 * TAU) * (warm_kpa * (0.45 + 0.55 * viscosity) + extra_kpa)
+
+
+static func speed_ratio_for_closed_intake(rpm: float) -> float:
+	var speed := maxf(rpm, 0.0)
+	return speed / (speed + 600.0 / 0.82)
 
 
 func _engine_torque_terms(
@@ -2061,7 +2075,7 @@ func _engine_torque_terms(
 		var scale := displacement_l / (2.0 * TAU)
 		var reference := fmep_torque(displacement_l, stroke_m, rpm, 90.0)
 		var friction := fmep_torque(displacement_l, stroke_m, rpm, oil_c)
-		var vacuum := atmospheric_pressure_kpa * closed_throttle * rpm / (rpm + 600.0 / 0.82)
+		var vacuum := atmospheric_pressure_kpa * closed_throttle * speed_ratio_for_closed_intake(rpm)
 		if live_map and manifold_pressure_kpa >= 0.0:
 			vacuum = maxf(atmospheric_pressure_kpa - manifold_pressure_kpa, 0.0)
 		# Restore only losses already present in the measured full-load curve.

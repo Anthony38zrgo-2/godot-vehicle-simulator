@@ -19,6 +19,14 @@ func _init() -> void:
 		if not legacy.configure(domains).ok or model.displacement_l <= 0.0:
 			failures += 1
 			continue
+		model.set_engine_environment(0.0, 90.0)
+		for point in [Vector2(1250, 0), Vector2(2000, 8), Vector2(3000, 12), Vector2(4000, 16), Vector2(4500, 18), Vector2(5000, 20), Vector2(6000, 23)]:
+			var speed: float = model.stroke_m * point.x / 30.0
+			var baseline_kpa: float = 25.0 + 2.0 * speed + 0.12 * speed * speed + 101.325 * point.x / (point.x + 600.0 / 0.82)
+			var expected: float = -baseline_kpa * model.displacement_l / (2.0 * TAU) * (1.0 + point.y / 100.0)
+			if not is_equal_approx(model.engine_torque_at_rpm(point.x, 0.0), expected):
+				push_error("Coast calibration %s at %s rpm" % [id, point.x])
+				failures += 1
 		for step in range(35, 101):
 			var rpm := model.maximum_rpm * step / 100.0
 			model.set_engine_environment(0.0, 90.0)
