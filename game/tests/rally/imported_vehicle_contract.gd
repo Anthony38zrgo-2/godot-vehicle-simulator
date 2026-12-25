@@ -78,7 +78,7 @@ func run() -> void:
 		check(cockpit == null, "exterior-only vehicle has no cockpit animation")
 	var rig = session.camera_rig
 	rig.camera_mode = rig.Mode.CHASE
-	var expected_modes := [rig.Mode.BONNET, rig.Mode.COCKPIT, rig.Mode.CHASE] if car.cockpit_camera_enabled else [rig.Mode.BONNET, rig.Mode.CHASE]
+	var expected_modes := [rig.Mode.CHASE_CLOSE, rig.Mode.BONNET, rig.Mode.COCKPIT, rig.Mode.CHASE] if car.cockpit_camera_enabled else [rig.Mode.CHASE_CLOSE, rig.Mode.BONNET, rig.Mode.CHASE]
 	for mode in expected_modes:
 		rig.toggle_camera_mode()
 		check(rig.camera_mode == mode, "expected camera mode cycle")

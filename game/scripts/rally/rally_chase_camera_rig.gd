@@ -14,11 +14,12 @@ extends Node3D
 @export var cockpit_eye_offset_metres := Vector3(-0.325, 1.015, 0.015)
 @export var cockpit_pitch_degrees: float = -8.0
 
-enum Mode { CHASE, BONNET, COCKPIT }
+enum Mode { CHASE, BONNET, COCKPIT, CHASE_CLOSE }
 
 const LOOK_LIMIT := deg_to_rad(110.0)
 const LOOK_SPEED := deg_to_rad(540.0)
 const CHASE_PROFILE := "res://data/rally/camera/chase_default.json"
+const CHASE_CLOSE_PROFILE := "res://data/rally/camera/chase_close.json"
 const BONNET_MOUNTS := preload("res://data/rally/camera/bonnet_mounts.json")
 const BONNET_PITCH_DEGREES := -2.0
 const BONNET_NEAR_METRES := 0.08
@@ -28,6 +29,7 @@ var camera: Camera3D
 var camera_mode: int = 0
 var _look_yaw := 0.0
 var _chase: Dictionary
+var _chase_close: Dictionary
 var _follow_angles := Vector3.ZERO
 var _ground_lift := 0.0
 var _required_ground_lift := 0.0
@@ -76,24 +78,34 @@ func _resolve_bonnet_mount() -> void:
 	_bonnet_mount = Vector3(0.0, float(mount[0]), float(mount[1])) if _has_calibrated_bonnet else bonnet_offset_metres
 
 
+func is_chase_mode() -> bool:
+	return camera_mode == Mode.CHASE or camera_mode == Mode.CHASE_CLOSE
+
+
+func _active_chase() -> Dictionary:
+	return _chase_close if camera_mode == Mode.CHASE_CLOSE else _chase
+
+
 func toggle_camera_mode() -> void:
-	camera_mode = (camera_mode + 1) % Mode.size()
-	if vehicle != null and not vehicle.cockpit_camera_enabled and camera_mode == Mode.COCKPIT:
-		camera_mode = Mode.CHASE
+	var cycle: Array[int] = [Mode.CHASE, Mode.CHASE_CLOSE, Mode.BONNET]
+	if vehicle != null and vehicle.cockpit_camera_enabled:
+		cycle.append(Mode.COCKPIT)
+	var idx := cycle.find(camera_mode)
+	camera_mode = cycle[(idx + 1) % cycle.size()] if idx >= 0 else Mode.CHASE
 	snap_to_target()
 
 
 func get_camera_mode_label() -> String:
-	return ["CHASE", "BONNET", "COCKPIT"][camera_mode]
+	return ["CHASE", "BONNET", "COCKPIT", "CHASE CLOSE"][camera_mode]
 
 
 func snap_to_target() -> void:
 	var mixer := get_node_or_null("/root/SoundSettings")
 	if mixer != null:
-		mixer.set_camera(camera_mode != Mode.CHASE)
+		mixer.set_camera(not is_chase_mode())
 	if vehicle == null or camera == null:
 		return
-	if camera_mode == Mode.CHASE:
+	if is_chase_mode():
 		_follow_angles = _vehicle_chase_angles(vehicle.global_basis)
 		_ground_lift = 0.0
 		_required_ground_lift = 0.0
@@ -110,29 +122,30 @@ func _process(delta: float) -> void:
 	var look := Input.get_axis(InputBindings.LOOK_RIGHT, InputBindings.LOOK_LEFT)
 	var look_limit := LOOK_LIMIT
 	var look_speed := LOOK_SPEED
-	if camera_mode == Mode.CHASE:
-		look_limit = deg_to_rad(_chase.manual_look.limit_deg)
-		look_speed = deg_to_rad(_chase.manual_look.speed_deg_per_s)
+	if is_chase_mode():
+		var active := _active_chase()
+		look_limit = deg_to_rad(active.manual_look.limit_deg)
+		look_speed = deg_to_rad(active.manual_look.speed_deg_per_s)
 	_look_yaw = move_toward(_look_yaw, look * look_limit, delta * look_speed)
 	var anchor := vehicle.global_transform
-	if camera_mode == Mode.CHASE:
+	if is_chase_mode():
 		if get_tree().physics_interpolation:
 			anchor = vehicle.get_global_transform_interpolated()
 		_update_chase_follow(anchor.basis, delta)
-		var ground: Dictionary = _chase.ground
+		var ground: Dictionary = _active_chase().ground
 		var response: float = ground.rise_response_s if _required_ground_lift > _ground_lift else ground.fall_response_s
 		_ground_lift = lerpf(_ground_lift, _required_ground_lift, _response_weight(response, delta))
 	_update_camera_transform(anchor.origin)
 
 
 func _physics_process(delta: float) -> void:
-	if vehicle != null and camera != null and camera_mode == Mode.CHASE:
+	if vehicle != null and camera != null and is_chase_mode():
 		_probe_ground(calculate_desired_position())
 
 
 func _update_chase_follow(basis: Basis, delta: float) -> void:
 	var target := _vehicle_chase_angles(basis)
-	var follow: Dictionary = _chase.follow
+	var follow: Dictionary = _active_chase().follow
 	var deadzone := deg_to_rad(follow.angular_deadzone_deg)
 	_follow_angles.x = _follow_angle(_follow_angles.x, target.x, follow.pitch_response_s, deadzone, delta)
 	_follow_angles.y = _follow_angle(_follow_angles.y, target.y, follow.yaw_response_s, deadzone, delta)
@@ -151,7 +164,8 @@ func _vehicle_chase_angles(source_basis: Basis) -> Vector3:
 	var pitch := asin(clampf(forward.y, -1.0, 1.0))
 	var heading_basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var roll := heading_basis.x.signed_angle_to(basis.x, heading_basis.z)
-	return Vector3(pitch * float(_chase.follow.pitch_influence), yaw, roll * float(_chase.follow.roll_influence))
+	var follow: Dictionary = _active_chase().follow
+	return Vector3(pitch * float(follow.pitch_influence), yaw, roll * float(follow.roll_influence))
 
 
 func _response_weight(seconds: float, delta: float) -> float:
@@ -170,7 +184,7 @@ func _chase_basis() -> Basis:
 
 
 func _probe_ground(position: Vector3) -> void:
-	var ground: Dictionary = _chase.ground
+	var ground: Dictionary = _active_chase().ground
 	if not ground.enabled:
 		_required_ground_lift = 0.0
 		return
@@ -191,7 +205,7 @@ func _probe_ground(position: Vector3) -> void:
 
 func _build_chase_pose(anchor: Vector3) -> Transform3D:
 	var position := anchor + _chase_position_offset() + Vector3.UP * _ground_lift
-	var target := anchor + _chase_target_offset() + Vector3.UP * _ground_lift * (1.0 - float(_chase.ground.pitch_compensation))
+	var target := anchor + _chase_target_offset() + Vector3.UP * _ground_lift * (1.0 - float(_active_chase().ground.pitch_compensation))
 	var direction := (target - position).normalized()
 	var up := _chase_basis().y
 	if absf(direction.dot(up)) > 0.999:
@@ -208,10 +222,11 @@ func _update_camera_transform(anchor: Vector3) -> void:
 		camera.fov = cockpit_field_of_view_degrees
 		camera.near = 0.035
 		return
-	if camera_mode == Mode.CHASE:
+	if is_chase_mode():
+		var active := _active_chase()
 		global_transform = _build_chase_pose(anchor)
-		camera.fov = _chase.framing.fov_deg
-		camera.near = _chase.framing.near_clip_m
+		camera.fov = active.framing.fov_deg
+		camera.near = active.framing.near_clip_m
 		return
 	global_position = calculate_desired_position()
 	look_at(calculate_look_target(), Vector3.UP)
@@ -228,7 +243,8 @@ func calculate_desired_position() -> Vector3:
 
 
 func _chase_position_offset() -> Vector3:
-	return _chase_basis() * Vector3(0.0, _chase.framing.height_m, _chase.framing.distance_m)
+	var framing: Dictionary = _active_chase().framing
+	return _chase_basis() * Vector3(0.0, framing.height_m, framing.distance_m)
 
 
 func calculate_look_target() -> Vector3:
@@ -243,11 +259,28 @@ func calculate_look_target() -> Vector3:
 
 
 func _chase_target_offset() -> Vector3:
-	return _chase_basis() * Vector3(0.0, _chase.framing.look_height_m, -float(_chase.framing.look_ahead_m))
+	var framing: Dictionary = _active_chase().framing
+	return _chase_basis() * Vector3(0.0, framing.look_height_m, -float(framing.look_ahead_m))
 
 
 func _load_chase_profile() -> void:
-	_chase = {
+	_chase = _default_chase_dict()
+	_merge_chase_profile(_chase, CHASE_PROFILE)
+	_chase_close = _chase.duplicate(true)
+	if FileAccess.file_exists(CHASE_CLOSE_PROFILE):
+		_merge_chase_profile(_chase_close, CHASE_CLOSE_PROFILE)
+	if not vehicle.rally_profile_path.is_empty():
+		var override_dir := vehicle.rally_profile_path.get_base_dir()
+		var override_path := override_dir.path_join("chase_camera.json")
+		if FileAccess.file_exists(override_path):
+			_merge_chase_profile(_chase, override_path)
+		var close_override_path := override_dir.path_join("chase_close_camera.json")
+		if FileAccess.file_exists(close_override_path):
+			_merge_chase_profile(_chase_close, close_override_path)
+
+
+func _default_chase_dict() -> Dictionary:
+	return {
 		"framing": {
 			"distance_m": chase_distance_metres, "height_m": chase_height_metres,
 			"look_ahead_m": chase_look_ahead_metres, "look_height_m": chase_look_height_metres,
@@ -265,14 +298,9 @@ func _load_chase_profile() -> void:
 		},
 		"manual_look": {"limit_deg": rad_to_deg(LOOK_LIMIT), "speed_deg_per_s": rad_to_deg(LOOK_SPEED)},
 	}
-	_merge_chase_profile(CHASE_PROFILE)
-	if not vehicle.rally_profile_path.is_empty():
-		var override_path := vehicle.rally_profile_path.get_base_dir().path_join("chase_camera.json")
-		if FileAccess.file_exists(override_path):
-			_merge_chase_profile(override_path)
 
 
-func _merge_chase_profile(path: String) -> void:
+func _merge_chase_profile(target_profile: Dictionary, path: String) -> void:
 	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not document is Dictionary or document.get("version") != 1:
 		push_warning("Invalid chase camera profile: " + path)
@@ -290,21 +318,21 @@ func _merge_chase_profile(path: String) -> void:
 		"pitch_compensation": Vector2(0.0, 1.0), "limit_deg": Vector2(0.0, 180.0),
 		"speed_deg_per_s": Vector2(0.0, 3600.0),
 	}
-	for section: String in _chase:
+	for section: String in target_profile:
 		var overrides: Variant = document.get(section, {})
 		if not overrides is Dictionary:
 			push_warning("Invalid chase camera section %s in %s" % [section, path])
 			continue
-		for key: String in _chase[section]:
+		for key: String in target_profile[section]:
 			if not overrides.has(key):
 				continue
 			var value: Variant = overrides[key]
 			if key == "enabled" and value is bool:
-				_chase[section][key] = value
+				target_profile[section][key] = value
 				continue
 			if ranges.has(key) and (value is float or value is int):
 				var bounds: Vector2 = ranges[key]
 				if is_finite(value) and value >= bounds.x and value <= bounds.y and (key != "collision_mask" or floor(value) == value):
-					_chase[section][key] = value
+					target_profile[section][key] = value
 					continue
 			push_warning("Invalid chase camera setting %s.%s in %s" % [section, key, path])

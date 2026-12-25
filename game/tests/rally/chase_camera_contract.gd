@@ -71,7 +71,12 @@ func _run() -> void:
 	await process_frame
 	_check(rig.global_position.y > 3.5 and rig.global_position.y < 4.0, "Ground correction must decay gradually")
 	rig.toggle_camera_mode()
-	_check(rig.camera_mode == RallyChaseCameraRig.Mode.BONNET, "CHASE must still toggle to bonnet")
+	_check(rig.camera_mode == RallyChaseCameraRig.Mode.CHASE_CLOSE, "CHASE must toggle to CHASE_CLOSE first")
+	_check(rig.get_camera_mode_label() == "CHASE CLOSE", "CHASE_CLOSE label must match")
+	_check(is_equal_approx(rig.global_position.z - vehicle.global_position.z, 4.0), "CHASE_CLOSE must load closer distance (4.0 m)")
+	_check(is_equal_approx(rig.global_position.y - vehicle.global_position.y, 1.8), "CHASE_CLOSE must load lower height (1.8 m)")
+	rig.toggle_camera_mode()
+	_check(rig.camera_mode == RallyChaseCameraRig.Mode.BONNET, "CHASE_CLOSE must toggle to bonnet")
 	_check(rig.global_position.is_equal_approx(vehicle.global_transform * rig.bonnet_offset_metres), "Bonnet must use its original mount")
 	var registry := preload("res://data/vehicles/registry.json")
 	for key: String in registry.data.vehicles:

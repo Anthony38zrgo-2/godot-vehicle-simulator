@@ -679,11 +679,10 @@ func update(
 	var cut_scale := clampf(1.0 - 0.65 * limiter_cut_val - (0.12 if limiter_active else 0.0), 0.25, 1.0)
 	var crackle_boost := 1.0 + clampf(exhaust_crackle_s * 1.5, 0.0, 0.18)
 
-	# Normalización continua de view_engine_gain (evita salto escalón de 5 dB al transicionar desde CHASE_ENGINE_BOOST = 4.4668x)
+	# Normalización continua de view_engine_gain manteniendo la proporción Chase vs Capó (+1 dB)
 	var eff_view_eng := clampf(view_engine_gain, 0.0, 0.65)
 	if view_engine_gain > 0.65:
-		var t_boost := clampf((view_engine_gain - 0.65) / (2.39 - 0.65), 0.0, 1.0)
-		eff_view_eng = lerpf(0.65, 0.55, t_boost)
+		eff_view_eng = clampf(0.55 * (view_engine_gain / 2.388643), 0.55, 0.72)
 	var eff_view_exh := clampf(view_exhaust_gain, 0.0, 1.2)
 
 	var cam_comp_idle_eng := 1.0

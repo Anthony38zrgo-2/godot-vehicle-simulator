@@ -110,7 +110,7 @@ func run() -> void:
 	check_audio(vehicle)
 	var rig = session.camera_rig
 	rig.camera_mode = rig.Mode.CHASE
-	for expected in [rig.Mode.BONNET, rig.Mode.CHASE]:
+	for expected in [rig.Mode.CHASE_CLOSE, rig.Mode.BONNET, rig.Mode.CHASE]:
 		rig.toggle_camera_mode()
 		check(rig.camera_mode == expected, "PSX Fulvia skips cockpit view")
 	rig.camera_mode = rig.Mode.COCKPIT

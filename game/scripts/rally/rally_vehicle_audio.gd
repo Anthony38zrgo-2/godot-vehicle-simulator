@@ -72,6 +72,7 @@ const BACKFIRE_SAMPLE_PATHS := [
 # bus; audio_mixer.json ("backfire_cabin") gives that bus its low-pass filter.
 const BACKFIRE_CABIN_BUS := "backfire_cabin"
 const BACKFIRE_CABIN_VOLUME_DB := -6.0
+const BACKFIRE_BONNET_VOLUME_DB := -11.5 # -1.5 dB vs chase (-10.0 dB), matching bonnet exhaust trim.
 # Probabilidad de pop al soltar, por marcha (CMR2: mas probable en cortas).
 const BACKFIRE_GEAR_PROB := [0.5, 0.9, 0.65, 0.4, 0.2]
 const BACKFIRE_VOLUME_DB := -10.0
@@ -105,12 +106,34 @@ const SCRAPE_GAIN_SCALE := 0.31622776601683794 # -10.0 dB
 const ENGINE_GAIN_BOOST := 0.95 # 3.0041637771599605 * 0.31622776601683794 (-10 dB)
 const ENGINE_LAYER_TRIM := 1.41253754 # +3 dB for engine and exhaust loops.
 const WHINE_MIX_GAIN := 0.05525919 # 0.62 reduced by 21 dB.
-const CHASE_ENGINE_BOOST := 4.46683592 # +13 dB for engine loops only (+8 dB over previous +5 dB).
-# Balance por camara (estilo CMR2: fuera/dentro conmutan el peso motor/escape).
-# Chase trasera: el escape manda; capo (encima del motor): se contiene el motor.
+const CHASE_ENGINE_BOOST := 4.46683592 # +13 dB for engine loops (calibrated on chase baseline).
+# Balance por camara: Chase (0) es la referencia; Capo (1) aplica un matiz de morro
+# (+1.0 dB motor, -1.5 dB escape, +0.5 dB whine) manteniendo sonoridad global equilibrada.
 const CHASE_LEVEL_RATIO := 0.89125094 # -1 dB relative to cockpit.
-const VIEW_ENGINE_GAIN := [0.6 * CHASE_LEVEL_RATIO, 0.6, 0.6]
-const VIEW_EXHAUST_GAIN := [0.8 * CHASE_LEVEL_RATIO, 0.8, 0.8]
+const BONNET_ENGINE_RATIO := 1.04712855 # +0.4 dB nominal -> ~+1.0 dB measured in bonnet (accounts for near-field downmix).
+const BONNET_EXHAUST_RATIO := 0.84139514 # -1.5 dB vs chase.
+const BONNET_WHINE_RATIO := 1.05925373 # +0.5 dB vs chase.
+const BONNET_SURFACE_GAIN := 1.0 # 0.0 dB nominal -> ~-0.5 dB measured in bonnet.
+const BONNET_WHEEL_CONTACT_GAIN := 1.05925373 # +0.5 dB vs chase after 3D proximity compensation.
+const BONNET_WHEEL_DAMAGE_GAIN := 1.0 # 0.0 dB vs chase after 3D proximity compensation.
+const VIEW_ENGINE_GAIN := [
+	0.6 * CHASE_LEVEL_RATIO * CHASE_ENGINE_BOOST,
+	0.6 * CHASE_LEVEL_RATIO * CHASE_ENGINE_BOOST * BONNET_ENGINE_RATIO,
+	0.6,
+	0.6 * CHASE_LEVEL_RATIO * CHASE_ENGINE_BOOST,
+]
+const VIEW_EXHAUST_GAIN := [
+	0.8 * CHASE_LEVEL_RATIO,
+	0.8 * CHASE_LEVEL_RATIO * BONNET_EXHAUST_RATIO,
+	0.8,
+	0.8 * CHASE_LEVEL_RATIO,
+]
+const VIEW_WHINE_GAIN := [
+	0.6 * CHASE_LEVEL_RATIO,
+	0.6 * CHASE_LEVEL_RATIO * BONNET_WHINE_RATIO,
+	0.6,
+	0.6 * CHASE_LEVEL_RATIO,
+]
 
 const IMPACT_SMALL_PATHS := [
 	"res://sounds/banks/commons/impact_small_1.wav",
@@ -491,6 +514,7 @@ func build_impact_players() -> void:
 		land_player.position = LAND_POSITION
 		routing.route(land_player, IMPACT_LAND_PATHS[i].get_file().get_basename(), false, "impacts")
 		land_player.volume_db = (LAND_VOLUME_DB[i] if i < LAND_VOLUME_DB.size() else -11.0) + linear_to_db(0.75 * 0.75)
+		land_player.set_meta("base_volume_db", land_player.volume_db)
 		land_player.unit_size = 10.0
 		land_player.max_distance = 160.0
 		land_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -516,6 +540,7 @@ func build_impact_tier(
 			continue
 		routing.route(player, path.get_file().get_basename(), false, "impacts")
 		player.volume_db = volume_db
+		player.set_meta("base_volume_db", volume_db)
 		player.unit_size = unit_size
 		player.max_distance = maximum_distance
 		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -690,7 +715,7 @@ func _update_continuous_audio(packet: Dictionary, delta: float, wheel_samples: A
 			float(vehicle.body_contact_audio.get("scrape_power_w", 0.0)) / 15000.0,
 			0.0,
 			1.0,
-		)
+		) * bonnet_proximity_compensation(scrape_player)
 		scrape_player.volume_linear = lerpf(scrape_player.volume_linear, gain, smoothing)
 		scrape_player.stream_paused = scrape_player.volume_linear < 0.00001
 
@@ -735,14 +760,31 @@ func update_cockpit_audio(delta: float) -> void:
 		effect.cutoff_hz = lerpf(20500.0, cutoff, cockpit_audio_blend)
 
 
-func update_view_balance() -> void:
+func _camera_mode() -> int:
 	if camera_rig == null and vehicle != null and vehicle.get_parent() != null:
 		camera_rig = vehicle.get_parent().get_node_or_null("RallyCameraRig")
-	var mode := int(camera_rig.get("camera_mode")) if camera_rig != null else 0
-	mode = clampi(mode, 0, VIEW_ENGINE_GAIN.size() - 1)
-	view_whine_gain = VIEW_ENGINE_GAIN[mode]
-	view_engine_gain = view_whine_gain * (CHASE_ENGINE_BOOST if mode == 0 else 1.0)
+	return clampi(int(camera_rig.get("camera_mode")), 0, VIEW_ENGINE_GAIN.size() - 1) if camera_rig != null else 0
+
+
+func update_view_balance() -> void:
+	var mode := _camera_mode()
+	view_whine_gain = VIEW_WHINE_GAIN[mode]
+	view_engine_gain = VIEW_ENGINE_GAIN[mode]
 	view_exhaust_gain = VIEW_EXHAUST_GAIN[mode]
+
+
+func _chase_reference_position() -> Vector3:
+	var dist := 6.2
+	var height := 2.45
+	if camera_rig != null:
+		var chase_cfg: Variant = camera_rig.get("_chase")
+		if chase_cfg is Dictionary and chase_cfg.has("framing"):
+			dist = float(chase_cfg["framing"].get("distance_m", dist))
+			height = float(chase_cfg["framing"].get("height_m", height))
+		else:
+			dist = float(camera_rig.get("chase_distance_metres"))
+			height = float(camera_rig.get("chase_height_metres"))
+	return vehicle.global_transform * Vector3(0.0, height, dist)
 
 
 func camera_distance_compensation(player: AudioStreamPlayer3D) -> float:
@@ -750,7 +792,22 @@ func camera_distance_compensation(player: AudioStreamPlayer3D) -> float:
 	if listener == null or camera_rig == null:
 		return 1.0
 	var distance_ratio := listener.global_position.distance_to(player.global_position) / player.unit_size
+	var mode := _camera_mode()
+	if mode == 1 or mode == 3:
+		return maxf(distance_ratio, 0.01)
 	return maxf(db_to_linear(-player.max_db), distance_ratio)
+
+
+func bonnet_proximity_compensation(player: AudioStreamPlayer3D) -> float:
+	var mode := _camera_mode()
+	if (mode != 1 and mode != 3) or vehicle == null or camera_rig == null:
+		return 1.0
+	var listener := get_viewport().get_camera_3d()
+	if listener == null:
+		return 1.0
+	var d_now := listener.global_position.distance_to(player.global_position)
+	var d_chase := _chase_reference_position().distance_to(player.global_position)
+	return clampf(d_now / maxf(d_chase, 0.1), 0.05, 1.0)
 
 
 func update_layer(voices: Array[SampleVoice], revolutions: float, volume_smoothing: float) -> void:
@@ -851,6 +908,7 @@ func is_onboard_or_bonnet_camera() -> bool:
 
 
 const SHIFT_CABIN_OFFSET_DB := -8.0
+const SHIFT_BONNET_OFFSET_DB := 5.0 # Paridad medida (~0.0 dB) con chase en vista de capo.
 const SHIFT_CHASE_OFFSET_DB := 6.0
 
 
@@ -859,8 +917,9 @@ func play_extra_shift(players: Array[AudioStreamPlayer3D], sequence: int, ascend
 		return
 	var player := players[(sequence - 1) % players.size()]
 	player.pitch_scale = shift_random_pitch(ascending)
-	var camera_offset_db := SHIFT_CABIN_OFFSET_DB if is_onboard_or_bonnet_camera() else SHIFT_CHASE_OFFSET_DB
-	player.volume_db = -20.0 + camera_offset_db + linear_to_db(0.75 * 0.85 * 0.85 * maxf(clunk_scale, 0.001))
+	var mode := _camera_mode()
+	var camera_offset_db := SHIFT_CABIN_OFFSET_DB if mode == 2 else (SHIFT_BONNET_OFFSET_DB if mode == 1 else SHIFT_CHASE_OFFSET_DB)
+	player.volume_db = -20.0 + camera_offset_db + linear_to_db(0.75 * 0.85 * 0.85 * maxf(clunk_scale, 0.001) * bonnet_proximity_compensation(player))
 	player.play()
 
 
@@ -874,14 +933,16 @@ func play_backfire_event(target_gear: int) -> void:
 		return
 	backfire_rng_state = _next_rng_state(backfire_rng_state)
 
-	var is_cabin := is_onboard_or_bonnet_camera()
+	var mode := _camera_mode()
+	var is_cabin := mode == 1 or mode == 2
 	var player: AudioStreamPlayer3D = null
 	if is_cabin and not backfire_cabin_players.is_empty():
 		player = backfire_cabin_players[int((backfire_rng_state >> 33) % backfire_cabin_players.size())]
-		player.volume_db = BACKFIRE_CABIN_VOLUME_DB
+		var bf_db := BACKFIRE_BONNET_VOLUME_DB + linear_to_db(bonnet_proximity_compensation(player)) if mode == 1 else BACKFIRE_CABIN_VOLUME_DB
+		player.volume_db = bf_db
 	elif not backfire_players.is_empty():
 		player = backfire_players[int((backfire_rng_state >> 33) % backfire_players.size())]
-		player.volume_db = BACKFIRE_VOLUME_DB
+		player.volume_db = BACKFIRE_VOLUME_DB + linear_to_db(bonnet_proximity_compensation(player))
 	else:
 		return
 
@@ -923,10 +984,12 @@ func update_surface_audio(packet: Dictionary, delta: float) -> void:
 			var selected := strongest if surface_map[surface].has(strongest) else "skid"
 			if role == selected:
 				target = float(roles.get(strongest, 0.0)) * 0.135
-		target *= SURFACE_GAIN * lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend)
+		var player: AudioStreamPlayer3D = surface_players[key]
+		var cam_mode := _camera_mode()
+		var surface_cam_gain := BONNET_SURFACE_GAIN * bonnet_proximity_compensation(player) if cam_mode == 1 else (bonnet_proximity_compensation(player) if cam_mode == 3 else lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend))
+		target *= SURFACE_GAIN * surface_cam_gain
 		if surface == "wood_bridge":
 			target *= cockpit_audio_blend if parts[1].ends_with("_interior") else 1.0 - cockpit_audio_blend
-		var player: AudioStreamPlayer3D = surface_players[key]
 		player.volume_linear = SurfaceMixer.smooth(player.volume_linear, target, delta, 0.08)
 		player.pitch_scale = SurfaceMixer.smooth(player.pitch_scale, float(state.roll_pitch if role == "roll" else state.slip_pitch), delta, 0.12)
 		player.stream_paused = player.volume_linear < 0.00001
@@ -985,12 +1048,15 @@ func update_wheel_damage_audio(wheels: Array, delta: float, wheel_samples: Array
 		total_gain += gain.x + gain.y
 
 	var mix_gain := WHEEL_DAMAGE_GAIN_BUDGET / maxf(total_gain, WHEEL_DAMAGE_GAIN_BUDGET)
-	mix_gain *= lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend)
+	var is_bonnet := _camera_mode() == 1
+	mix_gain *= BONNET_WHEEL_DAMAGE_GAIN if is_bonnet else lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend)
+	var target_pan := 1.2 if is_bonnet else 2.0
 	for effect in wheel_damage_players.size():
 		for i in mini(targets.size(), wheel_damage_players[effect].size()):
 			var player: AudioStreamPlayer3D = wheel_damage_players[effect][i]
 			player.global_position = wheel_samples[i]["H"]
-			var target := targets[i][effect] * mix_gain
+			player.panning_strength = target_pan
+			var target := targets[i][effect] * mix_gain * bonnet_proximity_compensation(player)
 			player.volume_linear = SurfaceMixer.smooth(player.volume_linear, target, delta, 0.08)
 			player.pitch_scale = SurfaceMixer.smooth(player.pitch_scale, pitches[i], delta, 0.12)
 			if player.volume_linear >= 0.0001:
@@ -1133,7 +1199,8 @@ func update_sand_impacts(state: Dictionary, speed_kph: float, delta: float) -> v
 		sand_impact_player.stream = sand_impact_streams[v_idx]
 	var presence := smoothstep(12.0, 70.0, speed_kph) * sand_share * float(state.load_factor)
 	var amp_jitter := randf_range(0.48, 1.18)
-	sand_impact_player.volume_linear = 0.094875 * presence * amp_jitter * lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend)
+	var sand_mode := _camera_mode()
+	sand_impact_player.volume_linear = 0.094875 * presence * amp_jitter * (bonnet_proximity_compensation(sand_impact_player) if (sand_mode == 1 or sand_mode == 3) else lerpf(1.0, db_to_linear(-2.0), cockpit_audio_blend))
 	sand_impact_player.pitch_scale = randf_range(0.84, 1.28)
 	sand_impact_player.play()
 	# Exponential-like irregular spacing so gravel/sand body hits never sound periodic
@@ -1175,6 +1242,7 @@ func play_landing(_other_body: Node) -> void:
 	elif fall >= LAND_MID_MS:
 		index = 1
 	var player := land_players[clampi(index, 0, land_players.size() - 1)]
+	player.volume_db = float(player.get_meta("base_volume_db", player.volume_db)) + linear_to_db(bonnet_proximity_compensation(player))
 	player.pitch_scale = 0.97 + float(impact_index % 3) * 0.015
 	player.play()
 	impact_index += 1
@@ -1204,6 +1272,7 @@ func play_impact(_other_body: Node) -> void:
 		clampf(local.y, -IMPACT_POSITION_CLAMP.y, IMPACT_POSITION_CLAMP.y),
 		clampf(local.z, -IMPACT_POSITION_CLAMP.z, IMPACT_POSITION_CLAMP.z),
 	)
+	player.volume_db = float(player.get_meta("base_volume_db", player.volume_db)) + linear_to_db(bonnet_proximity_compensation(player))
 	player.pitch_scale = 0.98 + float(impact_index % 3) * 0.02
 	player.play()
 	impact_cooldown = impact_cooldown_seconds
@@ -1359,7 +1428,7 @@ func update_limiter_audio(smoothing: float) -> void:
 	var rpm := float(acoustic.get("rpm", 0.0))
 	limiter_player.volume_linear = lerpf(
 		limiter_player.volume_linear,
-		cut * LIMITER_GAIN * view_exhaust_gain * ENGINE_GAIN_BOOST,
+		cut * LIMITER_GAIN * view_exhaust_gain * ENGINE_GAIN_BOOST * bonnet_proximity_compensation(limiter_player),
 		smoothing,
 	)
 	limiter_player.pitch_scale = clampf(rpm / LIMITER_NATIVE_RPM, 0.30, 1.0)
@@ -1492,7 +1561,9 @@ func update_tyre_contacts(delta: float, wheel_samples: Array[Dictionary]) -> voi
 		if not vehicle.simulation.suspension_model.contact_active[i] or impact < 0.6 or tyre_contact_cooldowns[i] > 0.0:
 			continue
 		var strength := clampf((impact - 0.6) / 3.4, 0.0, 1.0)
-		player.volume_linear = lerpf(0.09375, 1.3125, strength) * TYRE_CONTACT_GAIN_SCALE
+		var contact_mode := _camera_mode()
+		var contact_cam_gain := (BONNET_WHEEL_CONTACT_GAIN if contact_mode == 1 else 1.0) * bonnet_proximity_compensation(player)
+		player.volume_linear = lerpf(0.09375, 1.3125, strength) * TYRE_CONTACT_GAIN_SCALE * contact_cam_gain
 		tyre_contact_filters[i].cutoff_hz = lerpf(900.0, 4800.0, strength)
 		player.play()
 		tyre_contact_cooldowns[i] = 0.12
@@ -1558,7 +1629,9 @@ func update_watersplash(delta: float, wheel_samples: Array[Dictionary]) -> void:
 		var stream_index := 0 if (strength < 0.5 or watersplash_streams.size() == 1) else 1
 		player.stream = watersplash_streams[stream_index]
 		player.pitch_scale = randf_range(0.94, 1.06)
-		player.volume_linear = lerpf(0.25, 1.25, strength) * WATERSPLASH_GAIN_SCALE * lerpf(1.0, db_to_linear(-4.0), cockpit_audio_blend)
+		var splash_mode := _camera_mode()
+		var splash_cam_gain := BONNET_WHEEL_CONTACT_GAIN * bonnet_proximity_compensation(player) if splash_mode == 1 else (bonnet_proximity_compensation(player) if splash_mode == 3 else lerpf(1.0, db_to_linear(-4.0), cockpit_audio_blend))
+		player.volume_linear = lerpf(0.25, 1.25, strength) * WATERSPLASH_GAIN_SCALE * splash_cam_gain
 		if watersplash_filter != null:
 			watersplash_filter.cutoff_hz = lerpf(1100.0, 6500.0, strength)
 		player.play()
@@ -1600,7 +1673,9 @@ func update_rain_ambience(delta: float) -> void:
 		# Soft low-end curve + higher floor: light rain must not lose body to the
 		# high-pass (the source has ~half its energy below 1 kHz).
 		var loudness := pow(rain_ambience_intensity, 0.55)
-		target_gain = lerpf(0.18, 0.85, loudness) * RAIN_AMBIENCE_GAIN_SCALE * lerpf(1.0, db_to_linear(-4.0), cockpit_audio_blend)
+		var rain_mode := _camera_mode()
+		var rain_cam_gain := bonnet_proximity_compensation(rain_ambience_player) if (rain_mode == 1 or rain_mode == 3) else lerpf(1.0, db_to_linear(-4.0), cockpit_audio_blend)
+		target_gain = lerpf(0.18, 0.85, loudness) * RAIN_AMBIENCE_GAIN_SCALE * rain_cam_gain
 	rain_ambience_player.volume_linear = target_gain
 	rain_ambience_player.stream_paused = target_gain < 0.0001
 	if rain_ambience_hpf != null:

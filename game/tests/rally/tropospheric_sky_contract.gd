@@ -85,6 +85,7 @@ func run() -> void:
 		await capture_cases(sky, cases, mode)
 		scene.camera_rig.toggle_camera_mode()
 		scene.camera_rig.toggle_camera_mode()
+		scene.camera_rig.toggle_camera_mode()
 		assert(scene.camera_rig.get_camera_mode_label() == "COCKPIT")
 		scene.camera_rig.camera.make_current()
 		await capture_cases(sky, cases, mode + "_cockpit")
