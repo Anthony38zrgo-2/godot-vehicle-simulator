@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "channels": {
+    "master": {
+      "bus": "Master",
+      "vehicle": false,
+      "sample": "res://sounds/ui/Beeps.mactiv63.wav"
+    },
+    "music": {
+      "bus": "Music",
+      "vehicle": false,
+      "sample": "res://sounds/music/menu/the_course.mp3"
+    },
+    "ui": {
+      "bus": "Interface",
+      "vehicle": false,
+      "sample": "res://sounds/ui/ClicksSmall.aclick3.wav"
+    },
+    "copilot": {
+      "bus": "Copilot",
+      "vehicle": false,
+      "sample": "res://sounds/banks/pacenotes/cmr2/es/turn.wav"
+    },
+    "rain": {
+      "bus": "Mix_rain",
+      "vehicle": false,
+      "sample": "res://sounds/banks/commons/rain_ambience_loop.wav"
+    },
+    "engine": {
+      "bus": "Mix_engine",
+      "vehicle": true,
+      "sample": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FE_4k1.wav"
+    },
+    "exhaust": {
+      "bus": "Mix_exhaust",
+      "vehicle": true,
+      "sample": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FX_4k1.wav"
+    },
+    "transmission": {
+      "bus": "Mix_transmission",
+      "vehicle": true,
+      "sample": "res://sounds/banks/commons/f2002_gearup.wav"
+    },
+    "tyres": {
+      "bus": "Mix_tyres",
+      "vehicle": true,
+      "sample": "res://sounds/banks/commons/tyre_contact.wav"
+    },
+    "rolling": {
+      "bus": "Mix_rolling",
+      "vehicle": true,
+      "sample": "res://sounds/banks/surfaces/artofrally/gravel.wav"
+    },
+    "impacts": {
+      "bus": "Mix_impacts",
+      "vehicle": true,
+      "sample": "res://sounds/banks/commons/impact_small_1.wav"
+    },
+    "damage": {
+      "bus": "Mix_damage",
+      "vehicle": true,
+      "sample": "res://sounds/banks/commons/bad_brakes.wav"
+    }
+  },
+  "presets": {
+    "original": {},
+    "simulation": {
+      "music": 50,
+      "ui": 65,
+      "copilot": 90,
+      "rain": 85,
+      "impacts": 90
+    },
+    "competition": {
+      "music": 30,
+      "ui": 60,
+      "engine": [
+        70,
+        80
+      ],
+      "exhaust": [
+        70,
+        65
+      ],
+      "transmission": 75,
+      "rolling": 85,
+      "rain": 60,
+      "impacts": 75
+    },
+    "night": {
+      "master": 65,
+      "music": 45,
+      "engine": 65,
+      "exhaust": 45,
+      "impacts": 40,
+      "transmission": 60,
+      "rain": 55
+    }
+  }
+}

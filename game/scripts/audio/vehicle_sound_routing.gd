@@ -62,7 +62,7 @@ func settings(key: String) -> Dictionary:
 func loop_for(key: String) -> Dictionary:
 	return loops.get(key, {})
 
-func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false) -> void:
+func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false, group := "engine") -> void:
 	var sound := settings(key)
 	var bus := bus_prefix + key
 	var index := AudioServer.get_bus_index(bus)
@@ -70,7 +70,8 @@ func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false) ->
 		index = AudioServer.bus_count
 		AudioServer.add_bus(index)
 		AudioServer.set_bus_name(index, bus)
-		AudioServer.set_bus_send(index, "Vehicle")
+		var parent := "Mix_" + group
+		AudioServer.set_bus_send(index, parent if AudioServer.get_bus_index(parent) >= 0 else "Vehicle")
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(sound.get("volume", 1.0)), 0.0001)))
 		if engine_eq:
 			var presence := AudioEffectEQ10.new()

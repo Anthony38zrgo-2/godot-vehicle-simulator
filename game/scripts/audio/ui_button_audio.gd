@@ -8,6 +8,7 @@ const REPAIR_SELECTION := preload("res://sounds/ui/Beeps.mactiv63.wav")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	bus = "Interface"
 	volume_db = -5.0
 	# Extracted from Unreal Tournament's Activates.uax (ClicksSmall.aclick3).
 	get_tree().node_added.connect(_connect_button)

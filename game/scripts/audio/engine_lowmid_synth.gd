@@ -317,7 +317,7 @@ func _setup_bus(owner: Node3D) -> void:
 		idx = AudioServer.bus_count
 		AudioServer.add_bus(idx)
 		AudioServer.set_bus_name(idx, synth_bus)
-	AudioServer.set_bus_send(idx, parent_bus)
+	AudioServer.set_bus_send(idx, "Mix_engine" if AudioServer.get_bus_index("Mix_engine") >= 0 else parent_bus)
 	AudioServer.set_bus_volume_db(idx, 0.0)
 
 

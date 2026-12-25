@@ -254,7 +254,13 @@ func sync_view(data: Dictionary, field_resolver: Callable, format_cb: Callable) 
 		_sync_classic(data)
 
 
+func _mark_selection(button: Button, selected: bool) -> void:
+	if selected and not button.disabled:
+		button.add_theme_stylebox_override("normal", button.get_theme_stylebox("focus"))
+
+
 func _sync_classic(data: Dictionary) -> void:
+	var selected := str(data.get("selected_path", ""))
 	for child in _classic_compounds_grid.get_children():
 		child.queue_free()
 	var can_service := bool(data.get("can_service", true))
@@ -274,6 +280,7 @@ func _sync_classic(data: Dictionary) -> void:
 		btn.disabled = not can_service
 		btn.focus_mode = Control.FOCUS_NONE
 		_Theme.apply_tone_button(btn, "gold" if all_same else "chrome", 12, 10, 6)
+		_mark_selection(btn, selected == "compound:" + cid)
 		var t_cid := cid
 		btn.pressed.connect(func() -> void: all_compound_selected.emit(t_cid))
 		_classic_compounds_grid.add_child(btn)
@@ -283,11 +290,13 @@ func _sync_classic(data: Dictionary) -> void:
 	_classic_new_tires_btn.disabled = not bool(data.get("may_service", true))
 	_Theme.apply_tone_button(_classic_new_tires_btn, "gold" if new_tires else "chrome", 12, 10, 4)
 
+	_mark_selection(_classic_new_tires_btn, selected == "service")
 	var spares := int(data.get("draft_spare_wheels", 1))
 	for s in _classic_spare_btns.size():
 		var b := _classic_spare_btns[s]
 		b.disabled = not bool(data.get("may_service", true))
 		_Theme.apply_tone_button(b, "gold" if spares == s else "chrome", 12, 8, 4)
+		_mark_selection(b, selected == "spares" and spares == s)
 
 	for child in _classic_corners_grid.get_children():
 		child.queue_free()
@@ -326,6 +335,7 @@ func _sync_classic(data: Dictionary) -> void:
 		c_btn.disabled = not can_service
 		c_btn.focus_mode = Control.FOCUS_NONE
 		_Theme.apply_tone_button(c_btn, "chrome", 12, 8, 5)
+		_mark_selection(c_btn, selected == "mounted:%d" % i)
 		var t_corner: String = code
 		c_btn.pressed.connect(func() -> void: corner_compound_cycled.emit(t_corner))
 		v.add_child(c_btn)

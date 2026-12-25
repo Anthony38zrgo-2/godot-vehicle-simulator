@@ -30,6 +30,10 @@ var header_tabs_sep: ColorRect
 var header_tabs_hbox: HBoxContainer
 var badge_top: Label
 var badge_bottom: Label
+var inventory_nav: HBoxContainer
+var options_button: Button
+var options_screen: ColorRect
+var options_view: Control
 var close_button: Button
 var ambient_temp_label: Label
 var track_temp_label: Label
@@ -68,6 +72,7 @@ func _ready() -> void:
 	layer = 100
 
 	wheel_action_sound = AudioStreamPlayer.new()
+	wheel_action_sound.bus = "Interface"
 	wheel_action_sound.volume_db = -5.0
 	wheel_action_sound.stream = preload("res://sounds/rally_service/ClicksSmall.mclick2.wav")
 	add_child(wheel_action_sound)
@@ -103,6 +108,7 @@ func _ready() -> void:
 	modal.add_theme_stylebox_override("panel", _Theme.make_flat_panel("bg_shell", "border_card", 1))
 	modal.hide()
 	var pause_sound := AudioStreamPlayer.new()
+	pause_sound.bus = "Interface"
 	pause_sound.volume_db = -5.0
 	add_child(pause_sound)
 	modal.visibility_changed.connect(func() -> void:
@@ -174,6 +180,13 @@ func _build_modal_skeleton() -> void:
 	temp_hbox.add_child(temp_sep)
 	track_temp_label = _add_header_temp_item(temp_hbox, _I18n.t("pause.track"))
 
+	options_button = Button.new()
+	options_button.text = _I18n.t("options.title")
+	options_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_Theme.apply_tone_button(options_button, "chrome", 17, 16, 8)
+	options_button.pressed.connect(_open_options)
+	header_hbox.add_child(options_button)
+
 	close_button = Button.new()
 	close_button.text = "X"
 	close_button.custom_minimum_size = Vector2(40, 40)
@@ -212,6 +225,7 @@ func _build_modal_skeleton() -> void:
 	content_panel.add_child(content_margin)
 
 	var content_scroll := ScrollContainer.new()
+	content_scroll.follow_focus = true
 	content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content_margin.add_child(content_scroll)
@@ -255,7 +269,42 @@ func _hide_workshop_tabs() -> void:
 		header_tabs_hbox.visible = false
 
 
+func _open_options() -> void:
+	if options_screen == null:
+		options_screen = ColorRect.new()
+		options_screen.name = "PauseOptionsScreen"
+		options_screen.color = _Tokens.get_color("bg_shell")
+		options_screen.theme = screen.theme
+		add_child(options_screen)
+		options_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var margin := MarginContainer.new()
+		options_screen.add_child(margin)
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		for edge in ["left", "right", "top", "bottom"]:
+			margin.add_theme_constant_override("margin_" + edge, 40)
+		options_view = preload("res://ui/screens/main_menu/options_view.tscn").instantiate()
+		margin.add_child(options_view)
+		options_view.back_requested.connect(_close_options)
+	screen.hide()
+	options_screen.show()
+	options_view.show()
+	options_view.show_sound()
+
+
+func _close_options() -> void:
+	options_screen.hide()
+	options_button.text = _I18n.t("options.title")
+	screen.show()
+	options_button.grab_focus()
+
+
 func _input(event: InputEvent) -> void:
+	if options_screen != null and options_screen.visible:
+		# Give popup menus and rebinding capture first refusal.
+		if event.is_action_pressed("ui_cancel") and not options_view.sound.preset.get_popup().visible and not options_view.language_option.get_popup().visible:
+			_close_options()
+			get_viewport().set_input_as_handled()
+		return
 	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed(InputBindings.UI_BACK_TO_MENU)) and not event.is_echo():
 		if modal.visible:
 			if current_view == "inventory":
@@ -265,7 +314,7 @@ func _input(event: InputEvent) -> void:
 						return
 			toggle()
 			get_viewport().set_input_as_handled()
-		elif allowed():
+		elif allowed() and (event.is_action_pressed(InputBindings.UI_BACK_TO_MENU) or event is InputEventAction):
 			toggle()
 			get_viewport().set_input_as_handled()
 
@@ -638,6 +687,7 @@ func show_inventory() -> void:
 	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_theme_constant_override("separation", 10)
 	content.add_child(nav)
+	inventory_nav = nav
 	if opened_from_results:
 		button("Volver a resultados", toggle, nav)
 	else:

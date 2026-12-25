@@ -278,7 +278,7 @@ func _build_ui_tree() -> void:
 
 	_profile_btn = Button.new()
 	_profile_btn.custom_minimum_size = Vector2(290, 54)
-	_profile_btn.focus_mode = Control.FOCUS_NONE
+	_profile_btn.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(_profile_btn, "chrome", 13, 12, 6)
 	_profile_btn.pressed.connect(func() -> void:
 		profile_dropdown_open = not profile_dropdown_open
@@ -290,7 +290,7 @@ func _build_ui_tree() -> void:
 
 	_save_btn = Button.new()
 	_save_btn.custom_minimum_size = Vector2(138, 54)
-	_save_btn.focus_mode = Control.FOCUS_NONE
+	_save_btn.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(_save_btn, "chrome", 13, 10, 6)
 	_save_btn.pressed.connect(func() -> void: _run_button("save"))
 	header_h.add_child(_save_btn)
@@ -412,7 +412,7 @@ func _build_ui_tree() -> void:
 	cancel_button.name = "CancelButton"
 	cancel_button.text = _I18n.t("garage.back_to_tires")
 	cancel_button.custom_minimum_size = Vector2(276, 46)
-	cancel_button.focus_mode = Control.FOCUS_NONE
+	cancel_button.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(cancel_button, "chrome", 14, 16, 8)
 	cancel_button.pressed.connect(func() -> void: _run_button("cancel"))
 	foot_h.add_child(cancel_button)
@@ -429,7 +429,7 @@ func _build_ui_tree() -> void:
 	reset_button.name = "ResetButton"
 	reset_button.text = _I18n.t("garage.back_to_stock")
 	reset_button.custom_minimum_size = Vector2(168, 46)
-	reset_button.focus_mode = Control.FOCUS_NONE
+	reset_button.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(reset_button, "chrome", 14, 14, 8)
 	reset_button.pressed.connect(func() -> void: _run_button("reset"))
 	foot_h.add_child(reset_button)
@@ -438,7 +438,7 @@ func _build_ui_tree() -> void:
 	apply_button.name = "ApplyButton"
 	apply_button.text = _I18n.t("garage.run_stage").replace(" ▶", "")
 	apply_button.custom_minimum_size = Vector2(156, 46)
-	apply_button.focus_mode = Control.FOCUS_NONE
+	apply_button.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(apply_button, "gold", 15, 16, 8)
 	apply_button.pressed.connect(func() -> void: _run_button("apply"))
 	foot_h.add_child(apply_button)
@@ -483,7 +483,7 @@ func _build_overlays() -> void:
 		pb.text = _I18n.t("garage.preset_" + pid, {}, str(preset.get("title", "BASE")))
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.custom_minimum_size = Vector2(0, 38)
-		pb.focus_mode = Control.FOCUS_NONE
+		pb.focus_mode = Control.FOCUS_ALL
 		_Theme.apply_tone_button(pb, "chrome", 11, 8, 4)
 		pb.pressed.connect(func() -> void:
 			_apply_surface_preset(pid)
@@ -495,7 +495,7 @@ func _build_overlays() -> void:
 	factory_btn.text = _I18n.t("garage.profiles_stock")
 	factory_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	factory_btn.custom_minimum_size = Vector2(0, 38)
-	factory_btn.focus_mode = Control.FOCUS_NONE
+	factory_btn.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(factory_btn, "chrome", 11, 8, 4)
 	factory_btn.pressed.connect(func() -> void:
 		profile_dropdown_open = false
@@ -512,7 +512,7 @@ func _build_overlays() -> void:
 	my_row.add_child(my_lbl)
 	var new_p_btn := Button.new()
 	new_p_btn.text = _I18n.t("garage.profiles_new")
-	new_p_btn.focus_mode = Control.FOCUS_NONE
+	new_p_btn.focus_mode = Control.FOCUS_ALL
 	_Theme.apply_tone_button(new_p_btn, "gold", 11, 10, 4)
 	new_p_btn.pressed.connect(func() -> void:
 		profile_dropdown_open = false
@@ -521,6 +521,7 @@ func _build_overlays() -> void:
 	my_row.add_child(new_p_btn)
 
 	var p_scroll := ScrollContainer.new()
+	p_scroll.follow_focus = true
 	p_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	pd_v.add_child(p_scroll)
@@ -956,7 +957,8 @@ func _refresh_footer_notice() -> void:
 		_notice_lbl.text = notice.to_upper()
 		_notice_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if notice_is_error else _Tokens.get_color("accent_rally"))
 	else:
-		_notice_lbl.text = ""
+		_notice_lbl.text = _I18n.t("garage.pad_hint") if visible else ""
+		_notice_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 
 
 func _rebuild_profile_list() -> void:
@@ -979,7 +981,7 @@ func _rebuild_profile_list() -> void:
 		load_b.text = str(row.get("name", "Reglaje"))
 		load_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		load_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		load_b.focus_mode = Control.FOCUS_NONE
+		load_b.focus_mode = Control.FOCUS_ALL
 		_Theme.apply_tone_button(load_b, "accent" if row_id == active_setup_id else "chrome", 11, 8, 4)
 		var idx: int = i
 		load_b.pressed.connect(func() -> void:
@@ -992,7 +994,7 @@ func _rebuild_profile_list() -> void:
 		h.add_child(load_b)
 		var upd_b := Button.new()
 		upd_b.text = _I18n.t("garage.btn_update")
-		upd_b.focus_mode = Control.FOCUS_NONE
+		upd_b.focus_mode = Control.FOCUS_ALL
 		_Theme.apply_tone_button(upd_b, "chrome", 10, 6, 4)
 		upd_b.pressed.connect(func() -> void:
 			selected_setup_index = idx
@@ -1004,7 +1006,7 @@ func _rebuild_profile_list() -> void:
 		h.add_child(upd_b)
 		var del_b := Button.new()
 		del_b.text = "×"
-		del_b.focus_mode = Control.FOCUS_NONE
+		del_b.focus_mode = Control.FOCUS_ALL
 		_Theme.apply_tone_button(del_b, "danger", 11, 6, 4)
 		del_b.pressed.connect(func() -> void:
 			selected_setup_index = idx
@@ -1206,11 +1208,15 @@ func _refresh_strategy_nav_paths() -> void:
 			_page_field_paths.append("spare:%d" % s)
 		for k in draft_stock_ids.size():
 			_page_field_paths.append("stock:%d" % k)
-	else:
+	elif _may_service_tires():
+		if compound_change_allowed:
+			for cid in _available_compound_ids():
+				_page_field_paths.append("compound:" + str(cid))
 		_page_field_paths.append("service")
 		_page_field_paths.append("spares")
-	for c in 4:
-		_page_field_paths.append("mounted:%d" % c)
+	if _is_pool_mode() or (_may_service_tires() and compound_change_allowed):
+		for c in 4:
+			_page_field_paths.append("mounted:%d" % c)
 	if not _page_field_paths.has(prev):
 		selected_field_path = _page_field_paths[0]
 
@@ -1218,6 +1224,9 @@ func _refresh_strategy_nav_paths() -> void:
 # =============================================================================
 # INPUT & NAVIGATION
 # =============================================================================
+
+var _menu_stick := preload("res://scripts/input/input_bindings.gd").MenuStick.new()
+
 
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -1229,6 +1238,7 @@ func _input(event: InputEvent) -> void:
 			vehicle.simulation.adjust_live_tire_pressure(5.0 if event.keycode == KEY_PAGEUP else -5.0)
 			get_viewport().set_input_as_handled()
 		return
+	event = _menu_stick.translate(event)
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey
 		if modal_mode == "name" and _modal_input.has_focus():
@@ -1251,6 +1261,11 @@ func _handle_key(event: InputEventKey) -> void:
 		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 			_run_modal("accept")
 		_sync_ui()
+		return
+	if event.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER] and (profile_dropdown_open or get_viewport().gui_get_focus_owner() != null):
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = {KEY_UP: JOY_BUTTON_DPAD_UP, KEY_DOWN: JOY_BUTTON_DPAD_DOWN, KEY_LEFT: JOY_BUTTON_DPAD_LEFT, KEY_RIGHT: JOY_BUTTON_DPAD_RIGHT}.get(event.keycode, JOY_BUTTON_A)
+		_handle_pad_button(pad)
 		return
 	if profile_dropdown_open and event.keycode == KEY_ESCAPE:
 		profile_dropdown_open = false
@@ -1278,13 +1293,117 @@ func _handle_key(event: InputEventKey) -> void:
 	_sync_ui()
 
 
+func _focus_tabs() -> void:
+	selected_field_path = ""
+	_tab_bar.get_tab_button(page).grab_focus()
+	_sync_ui()
+
+
+func _enter_fields(last := false) -> void:
+	var paths := _active_nav_paths()
+	if paths.is_empty():
+		apply_button.grab_focus()
+	else:
+		get_viewport().gui_release_focus()
+		selected_field_path = paths.back() if last else paths.front()
+	_sync_ui()
+
+
+func _profile_pad(key: int) -> void:
+	if key in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		profile_dropdown_open = false
+		_sync_ui()
+		_profile_btn.grab_focus()
+		return
+	var choices: Array[Button] = []
+	for node in _profile_dropdown_panel.find_children("*", "Button", true, false):
+		if node.is_visible_in_tree() and not node.disabled and not node.get_parent().is_queued_for_deletion():
+			choices.append(node)
+	if choices.is_empty():
+		return
+	var index := choices.find(get_viewport().gui_get_focus_owner())
+	if key == JOY_BUTTON_A and index >= 0:
+		choices[index].pressed.emit()
+		if modal_mode.is_empty():
+			_profile_btn.grab_focus()
+		return
+	if key in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT]:
+		index += 1
+	elif key in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT]:
+		index -= 1
+	choices[posmod(index, choices.size()) if key >= 0 else 0].grab_focus()
+
+
+func _pad_navigation(key: int) -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	var horizontal := int(key == JOY_BUTTON_DPAD_RIGHT) - int(key == JOY_BUTTON_DPAD_LEFT)
+	var vertical := int(key == JOY_BUTTON_DPAD_DOWN) - int(key == JOY_BUTTON_DPAD_UP)
+	var header := [_profile_btn, _save_btn]
+	var footer := [cancel_button, reset_button, apply_button]
+	if focus in header or focus in footer:
+		var row := header if focus in header else footer
+		if horizontal:
+			row[posmod(row.find(focus) + horizontal, row.size())].grab_focus()
+		elif vertical:
+			if focus in header and vertical < 0:
+				apply_button.grab_focus()
+			elif focus in footer and vertical > 0:
+				_profile_btn.grab_focus()
+			elif focus in footer and not _active_nav_paths().is_empty():
+				_enter_fields(true)
+			else:
+				_focus_tabs()
+		elif key == JOY_BUTTON_A:
+			focus.pressed.emit()
+			if profile_dropdown_open:
+				_profile_pad(-1)
+		else:
+			return false
+		return true
+	if focus == _tab_bar.get_tab_button(page) or page == 0:
+		if horizontal:
+			_set_page(page + horizontal)
+			_focus_tabs()
+		elif vertical < 0:
+			_profile_btn.grab_focus()
+		elif vertical > 0 or key == JOY_BUTTON_A:
+			_enter_fields()
+		else:
+			return false
+		return true
+	if vertical:
+		var paths := _active_nav_paths()
+		var next := paths.find(selected_field_path) + vertical
+		if next < 0:
+			_focus_tabs()
+			return true
+		if next >= paths.size():
+			selected_field_path = ""
+			apply_button.grab_focus()
+			_sync_ui()
+			return true
+	return false
+
+
 func _handle_pad_button(event: InputEventJoypadButton) -> void:
+	if profile_dropdown_open and modal_mode.is_empty():
+		_profile_pad(event.button_index)
+		return
 	if modal_mode != "":
 		if event.button_index == JOY_BUTTON_A:
 			_run_modal("accept")
 		elif event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
 			modal_mode = ""
 		_sync_ui()
+		return
+	if event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_set_page(page + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+		if page == 0:
+			_focus_tabs()
+		else:
+			_enter_fields()
+		return
+	if _pad_navigation(event.button_index):
 		return
 	match event.button_index:
 		JOY_BUTTON_Y: close_garage(true)
@@ -1301,8 +1420,6 @@ func _handle_pad_button(event: InputEventJoypadButton) -> void:
 		JOY_BUTTON_DPAD_DOWN: _navigate_selection(1)
 		JOY_BUTTON_DPAD_LEFT: _adjust_selected(-1.0)
 		JOY_BUTTON_DPAD_RIGHT: _adjust_selected(1.0)
-		JOY_BUTTON_LEFT_SHOULDER: _set_page(page - 1)
-		JOY_BUTTON_RIGHT_SHOULDER: _set_page(page + 1)
 	_sync_ui()
 
 
@@ -1326,6 +1443,9 @@ func _set_page(next_page: int, play_sound: bool = true) -> void:
 		_refresh_strategy_nav_paths()
 	if not _page_field_paths.has(selected_field_path):
 		selected_field_path = _page_field_paths[0] if not _page_field_paths.is_empty() else ""
+	if visible:
+		selected_field_path = ""
+		_tab_bar.get_tab_button(page).grab_focus()
 	_sync_ui()
 
 
@@ -1350,6 +1470,15 @@ func _active_nav_paths() -> Array[String]:
 
 
 func _adjust_selected(direction: float) -> void:
+	if page == 3 and selected_field_path == "spares":
+		_strategy_tab.spare_count_changed.emit(posmod(draft_spare_wheels + int(direction), 3))
+		return
+	if page == 3 and selected_field_path == "service":
+		_confirm_selection()
+		return
+	if page == 3 and ":" in selected_field_path:
+		_navigate_selection(int(direction))
+		return
 	if selected_field_path.is_empty() and not _page_field_paths.is_empty():
 		selected_field_path = _page_field_paths[0]
 	var effective_dir := -direction if (selected_field_path in INVERTED_FIELD_PATHS) else direction
@@ -1457,7 +1586,9 @@ func _apply_surface_preset(preset_id: String) -> void:
 
 
 func _confirm_selection() -> void:
-	if page == 3 and _is_pool_mode():
+	if page == 3 and selected_field_path == "fuel.initial_kg":
+		_fit_fuel_to_stage()
+	elif page == 3 and _is_pool_mode():
 		if selected_field_path.begins_with("mounted:"):
 			_pool_interact("mounted", int(selected_field_path.trim_prefix("mounted:")))
 		elif selected_field_path.begins_with("spare:"):
@@ -1465,7 +1596,12 @@ func _confirm_selection() -> void:
 		elif selected_field_path.begins_with("stock:"):
 			_pool_interact("stock", int(selected_field_path.trim_prefix("stock:")))
 	elif page == 3 and not _is_pool_mode():
-		if selected_field_path == "service" and _may_service_tires():
+		if selected_field_path.begins_with("compound:"):
+			_strategy_tab.all_compound_selected.emit(selected_field_path.trim_prefix("compound:"))
+		elif selected_field_path.begins_with("mounted:"):
+			var wheel := int(selected_field_path.trim_prefix("mounted:"))
+			_strategy_tab.corner_compound_cycled.emit(["FL", "FR", "RL", "RR"][wheel])
+		elif selected_field_path == "service" and _may_service_tires():
 			new_tires_service = not new_tires_service
 		elif selected_field_path == "spares" and _may_service_tires():
 			draft_spare_wheels = (draft_spare_wheels + 1) % 3

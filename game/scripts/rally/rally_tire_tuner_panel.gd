@@ -131,6 +131,10 @@ func _input(event: InputEvent) -> void:
 			return
 	if not is_open():
 		return
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_set_active_tab("all" if _active_tab == "filters" else "filters")
+		get_viewport().set_input_as_handled()
+		return
 	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed(InputBindings.UI_BACK_TO_MENU)) and not event.is_echo():
 		close_panel()
 		get_viewport().set_input_as_handled()
@@ -161,6 +165,7 @@ func _play_window_sound(opening: bool) -> void:
 
 func _build_ui() -> void:
 	_sound_player = AudioStreamPlayer.new()
+	_sound_player.bus = "Interface"
 	_sound_player.volume_db = -5.0
 	add_child(_sound_player)
 

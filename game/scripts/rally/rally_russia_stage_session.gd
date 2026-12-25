@@ -1617,6 +1617,11 @@ func continue_competition() -> void:
 	_close_event_stage(false, "")
 	await _advance_event_stage()
 
+func _leave_setup() -> void:
+	get_tree().paused = false
+	start_new_competition()
+
+
 func start_new_competition() -> void:
 	if not practice_mode:
 		if ResourceLoader.exists("res://scenes/rally/rally_maniac_menu.tscn"):
@@ -2574,6 +2579,7 @@ func _open_setup_window() -> void:
 				strat_screen.vehicle_name = str(vehicle.rally_profile.get("display_name", vehicle.name))
 			strat_layer.add_child(strat_screen)
 			add_child(strat_layer)
+			strat_screen.back_requested.connect(_leave_setup, CONNECT_DEFERRED)
 			strat_screen.strategy_confirmed.connect(func(initial_data: Dictionary) -> void:
 				_initial_tire_choice = initial_data.duplicate(true)
 				_apply_initial_tire_strategy(initial_data)
@@ -2592,6 +2598,7 @@ func _open_setup_window() -> void:
 			get_tree().paused = true
 			var service := preload("res://scripts/rally/rally_service_panel.gd").new()
 			add_child(service)
+			service.back_requested.connect(_leave_setup, CONNECT_DEFERRED)
 			service.confirmed.connect(_open_setup_window, CONNECT_DEFERRED)
 			service.open(vehicle, event_manager, window)
 			return

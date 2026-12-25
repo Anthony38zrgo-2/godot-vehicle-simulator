@@ -35,7 +35,18 @@ func run() -> void:
 	var vehicle = scene.get_node("FordEscortRS2000")
 	var audio = vehicle.get_node("VehicleAudio")
 	audio.set_physics_process(false)
-	check(audio.surface_players.size() == 12, "all 12 surface roles loaded")
+	# The bank also includes four wood-bridge roles for interior and exterior views.
+	var expected: Array[String] = []
+	for surface in audio.surface_map:
+		for role in audio.surface_map[surface]:
+			expected.append(str(surface) + ":" + str(role))
+	check(expected.size() == 16 and audio.surface_players.size() == expected.size(), "all 16 surface roles loaded")
+	for key in expected:
+		check(audio.surface_players.has(key), "Loaded " + key)
+		if audio.surface_players.has(key):
+			var bus := AudioServer.get_bus_index(audio.surface_players[key].bus)
+			var group := "Mix_rolling" if key.get_slice(":", 1).begins_with("roll") else "Mix_tyres"
+			check(bus >= 0 and AudioServer.get_bus_send(bus) == group, "Mixer route " + key)
 	var packet: Dictionary = {"wheels": wheels(["Gravel", "Gravel", "Grass", "Grass"], 0.5), "speed_kph": 60.0, "throttle": 1.0}
 	for step in 120:
 		audio.update_surface_audio(packet, 1.0 / 120.0)

@@ -101,7 +101,9 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 			var btn: Button = entry["btn"]
 			var val: float = entry["val"]
 			var active := is_equal_approx(cur, val)
-			var sb := _Tokens.get_flat_stylebox(Color("#2a2010") if active else c_well, c_accent if active else c_subtle, 1, r, 6, 4)
+			var focused := active and selected_path == path
+			var edge := _Tokens.get_color("border_focus") if focused else (c_accent if active else c_subtle)
+			var sb := _Tokens.get_flat_stylebox(Color("#2a2010") if active else c_well, edge, 2 if focused else 1, r, 6, 4)
 			for st in ["normal", "hover", "pressed", "focus"]:
 				btn.add_theme_stylebox_override(st, sb)
 			btn.add_theme_color_override("font_color", c_gold_hi if active else c_dim)

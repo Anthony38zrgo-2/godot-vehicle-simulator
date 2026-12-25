@@ -563,8 +563,8 @@ func _setup_buses(vid: String, eq: Dictionary, owner: Node3D = null) -> void:
 	engine_bus = "Rally:%s:%s:sweep_eng" % [vid, inst_tag]
 	exhaust_bus = "Rally:%s:%s:sweep_exh" % [vid, inst_tag]
 	var hpf_hz := clampf(float(eq.get("hpf_hz", 45.0)), 25.0, 260.0)
-	_eng_lpf_eff = _configure_single_bus(engine_bus, target_parent, hpf_hz, _eq_lpf_base_hz, eq.get("engine_bands_db", []))
-	_exh_lpf_eff = _configure_single_bus(exhaust_bus, target_parent, maxf(35.0, hpf_hz * 0.85), _eq_lpf_base_hz * 0.9, eq.get("exhaust_bands_db", []))
+	_eng_lpf_eff = _configure_single_bus(engine_bus, "Mix_engine" if AudioServer.get_bus_index("Mix_engine") >= 0 else target_parent, hpf_hz, _eq_lpf_base_hz, eq.get("engine_bands_db", []))
+	_exh_lpf_eff = _configure_single_bus(exhaust_bus, "Mix_exhaust" if AudioServer.get_bus_index("Mix_exhaust") >= 0 else target_parent, maxf(35.0, hpf_hz * 0.85), _eq_lpf_base_hz * 0.9, eq.get("exhaust_bands_db", []))
 
 
 func _configure_single_bus(bus_name: String, parent_bus: String, hpf_hz: float, lpf_hz: float, bands: Array) -> AudioEffectLowPassFilter:

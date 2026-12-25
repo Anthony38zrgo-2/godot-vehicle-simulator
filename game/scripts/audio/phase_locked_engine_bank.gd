@@ -130,7 +130,7 @@ func configure(
 		player.stream = stream
 		player.position = exhaust_position if is_exhaust else engine_position
 		var routing_key := str(entry.get("key", rel_file.get_basename()))
-		routing.route(player, routing_key, false)
+		routing.route(player, routing_key, false, "exhaust" if is_exhaust else "engine")
 		if is_exhaust and exhaust_lpf != null:
 			var bus_idx := AudioServer.get_bus_index(player.bus)
 			if bus_idx >= 0:

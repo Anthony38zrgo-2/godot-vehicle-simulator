@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7")
 
 InputBindings="*res://scripts/input/input_bindings.gd"
 VehicleAudioBus="*res://scripts/audio/ensure_vehicle_bus.gd"
+SoundSettings="*res://scripts/audio/sound_settings.gd"
 RallyMusic="*res://scripts/audio/rally_music_manager.gd"
 UIButtonAudio="*res://scripts/audio/ui_button_audio.gd"
 RallyLoadingOverlay="*res://scripts/rally/rally_loading_overlay.gd"

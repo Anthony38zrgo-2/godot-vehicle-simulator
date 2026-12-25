@@ -171,6 +171,9 @@ func _add_axle_pressure_bar(is_front: bool) -> void:
 			info.visible = not host.notice.is_empty()
 	)
 	hbox.add_child(slider_row)
+	slider_row.slider.focus_mode = Control.FOCUS_ALL
+	slider_row.slider.focus_entered.connect(slider_row.set_highlighted.bind(true))
+	slider_row.slider.focus_exited.connect(slider_row.set_highlighted.bind(false))
 	pressure_sliders[path] = slider_row
 
 	var cost_lbl := Label.new()
@@ -853,6 +856,9 @@ func _move_spatial(dir: Vector2) -> void:
 		if score < best_score:
 			best_score = score
 			best = b
+	if best == null and dir.y != 0:
+		_leave_board(dir.y < 0)
+		return
 	if best == null:
 		# Wrap around to the farthest button on the opposite side of dir.
 		var worst_proj := 1e12
@@ -867,9 +873,98 @@ func _move_spatial(dir: Vector2) -> void:
 		best.grab_focus()
 
 
+func _leave_board(up: bool) -> void:
+	var path := "garage.front_pressure" if up else "garage.rear_pressure"
+	if pressure_sliders.has(path):
+		pressure_sliders[path].slider.grab_focus()
+	elif up:
+		host.options_button.grab_focus()
+	else:
+		host.inventory_nav.get_child(0).grab_focus()
+
+
+func _panel_direction(event: InputEvent, focused: Control) -> bool:
+	var dx := int(event.is_action_pressed("ui_right")) - int(event.is_action_pressed("ui_left"))
+	var dy := int(event.is_action_pressed("ui_down")) - int(event.is_action_pressed("ui_up"))
+	if dx == 0 and dy == 0:
+		return false
+	for path in pressure_sliders:
+		var row = pressure_sliders[path]
+		if focused != row.slider:
+			continue
+		if dx != 0:
+			row.slider.value += dx * row.step_size
+		elif dy < 0 and path == "garage.front_pressure":
+			host.options_button.grab_focus()
+		elif dy > 0 and path == "garage.rear_pressure":
+			host.inventory_nav.get_child(0).grab_focus()
+		else:
+			_focus_slot()
+		return true
+	var header := [host.options_button, host.close_button]
+	var footer := []
+	for child in host.inventory_nav.get_children():
+		if child is Button and not child.disabled:
+			footer.append(child)
+	if not focused in header and not focused in footer:
+		return false
+	var actions := header if focused in header else footer
+	if dx != 0:
+		actions[posmod(actions.find(focused) + dx, actions.size())].grab_focus()
+	elif focused in header and dy < 0:
+		footer[0].grab_focus()
+	elif focused in footer and dy > 0:
+		host.options_button.grab_focus()
+	elif pressure_sliders.is_empty():
+		_focus_slot()
+	else:
+		_leave_board(dy > 0)
+	return true
+
+
+func _focus_slot() -> void:
+	for slot in buttons:
+		if slot.index == selected:
+			slot.grab_focus()
+			return
+	if not buttons.is_empty():
+		buttons[0].grab_focus()
+
+
+var _menu_stick := preload("res://scripts/input/input_bindings.gd").MenuStick.new()
+
+
 func _input(event: InputEvent) -> void:
-	if not host.modal.visible or host.current_view != "inventory":
+	if not host.modal.is_visible_in_tree() or host.current_view != "inventory":
 		return
+	if event.is_action_pressed(InputBindings.WORKSHOP_WHEELS):
+		_category("wheels")
+	elif event.is_action_pressed(InputBindings.WORKSHOP_REPAIRS):
+		_category("repairs")
+	elif event.is_action_pressed(InputBindings.WORKSHOP_QUICK_REPAIR):
+		if held in [7, 8]:
+			var best_target := SLOT_COOLING
+			var best_dmg := -1.0
+			for t in REPAIR_TARGETS:
+				var dmg := _repair_target_damage(t)
+				if dmg > best_dmg:
+					best_dmg = dmg
+					best_target = t
+			selected = best_target
+			activate()
+	else:
+		var nav := _menu_stick.translate(event)
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused != null and (not focused is Button or not buttons.has(focused)):
+			if is_instance_valid(host.inventory_nav) and _panel_direction(nav, focused):
+				get_viewport().set_input_as_handled()
+			return
+		_handle_navigation(nav)
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _handle_navigation(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).keycode:
 			KEY_LEFT:
@@ -886,8 +981,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
-			JOY_BUTTON_LEFT_SHOULDER: _category("wheels")
-			JOY_BUTTON_RIGHT_SHOULDER: _category("repairs")
 			JOY_BUTTON_A:
 				if not buttons.has(get_viewport().gui_get_focus_owner()): return
 				activate()
@@ -899,19 +992,9 @@ func _input(event: InputEvent) -> void:
 				_move_spatial(Vector2.DOWN)
 			JOY_BUTTON_DPAD_UP:
 				_move_spatial(Vector2.UP)
-			JOY_BUTTON_X:
-				if held in [7, 8]:
-					var best_target := SLOT_COOLING
-					var best_dmg := -1.0
-					for t in REPAIR_TARGETS:
-						var dmg := _repair_target_damage(t)
-						if dmg > best_dmg:
-							best_dmg = dmg
-							best_target = t
-					selected = best_target
-					activate()
 			_: return
 		get_viewport().set_input_as_handled()
+
 
 const HeldPreviewScript := preload("res://scripts/rally/rally_held_part_preview.gd")
 

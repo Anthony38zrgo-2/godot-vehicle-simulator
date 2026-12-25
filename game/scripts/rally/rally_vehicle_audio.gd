@@ -373,7 +373,7 @@ func build_sample_layer(
 		var player := AudioStreamPlayer3D.new()
 		player.stream = stream
 		player.position = local_position
-		routing.route(player, path_str.get_file().get_basename(), true)
+		routing.route(player, path_str.get_file().get_basename(), true, "exhaust" if is_exhaust else "engine")
 		player.volume_db = -80.0
 		player.unit_size = unit_size
 		player.max_distance = maximum_distance
@@ -413,7 +413,7 @@ func build_neutral_player() -> void:
 	neutral_player = AudioStreamPlayer3D.new()
 	neutral_player.stream = stream
 	neutral_player.position = SHIFT_EVENT_POSITION
-	routing.route(neutral_player, NEUTRAL_SAMPLE_PATH.get_file().get_basename())
+	routing.route(neutral_player, NEUTRAL_SAMPLE_PATH.get_file().get_basename(), false, "transmission")
 	neutral_player.volume_db = -11.0
 	neutral_player.unit_size = 12.0
 	neutral_player.max_distance = 80.0
@@ -471,7 +471,7 @@ func build_surface_players() -> void:
 			player.unit_size = 10.0
 			player.max_distance = 90.0
 			player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-			routing.route(player, "surface_" + str(surface) + "_" + str(role))
+			routing.route(player, "surface_" + str(surface) + "_" + str(role), false, "rolling" if str(role).begins_with("roll") else "tyres")
 			player.volume_linear = 0.0
 			add_child(player)
 			player.play()
@@ -489,7 +489,7 @@ func build_impact_players() -> void:
 		var land_player := AudioStreamPlayer3D.new()
 		land_player.stream = stream
 		land_player.position = LAND_POSITION
-		routing.route(land_player, IMPACT_LAND_PATHS[i].get_file().get_basename())
+		routing.route(land_player, IMPACT_LAND_PATHS[i].get_file().get_basename(), false, "impacts")
 		land_player.volume_db = (LAND_VOLUME_DB[i] if i < LAND_VOLUME_DB.size() else -11.0) + linear_to_db(0.75 * 0.75)
 		land_player.unit_size = 10.0
 		land_player.max_distance = 160.0
@@ -514,7 +514,7 @@ func build_impact_tier(
 		player.stream = load_event_stream(path, path.get_file().get_basename())
 		if player.stream == null:
 			continue
-		routing.route(player, path.get_file().get_basename())
+		routing.route(player, path.get_file().get_basename(), false, "impacts")
 		player.volume_db = volume_db
 		player.unit_size = unit_size
 		player.max_distance = maximum_distance
@@ -952,7 +952,7 @@ func build_wheel_damage_players() -> void:
 			player.max_distance = 45.0
 			player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 			player.volume_linear = 0.0
-			routing.route(player, sample)
+			routing.route(player, sample, false, "damage")
 			player.panning_strength = 2.0
 			add_child(player)
 			players.append(player)
@@ -1052,7 +1052,7 @@ func _build_sand_and_rain_impact_players() -> void:
 	sand_impact_player.unit_size = 8.0
 	sand_impact_player.max_distance = 45.0
 	sand_impact_player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-	routing.route(sand_impact_player, "surface_sand_body_impact")
+	routing.route(sand_impact_player, "surface_sand_body_impact", false, "rolling")
 	_ensure_bus_hpf(sand_impact_player.bus, 320.0)
 	add_child(sand_impact_player)
 
@@ -1111,7 +1111,7 @@ func _build_sand_and_rain_impact_players() -> void:
 		rp.unit_size = 5.0
 		rp.max_distance = 32.0
 		rp.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		routing.route(rp, "rain_impact")
+		routing.route(rp, "rain_impact", false, "rain")
 		_ensure_bus_hpf(rp.bus, 420.0)
 		add_child(rp)
 		rain_impact_players.append(rp)
@@ -1251,7 +1251,7 @@ func build_whine_voices() -> void:
 		var player := AudioStreamPlayer3D.new()
 		player.stream = stream
 		player.position = entry[1]
-		routing.route(player, str(entry[0]).get_file().get_basename())
+		routing.route(player, str(entry[0]).get_file().get_basename(), false, "transmission")
 		player.volume_linear = 0.0
 		player.unit_size = 12.0
 		player.max_distance = 80.0
@@ -1326,7 +1326,7 @@ func build_event_voice_pool(
 				continue
 			player.position = local_position
 			# bus_key keeps a second pool on its own filtered bus while sharing the sample.
-			routing.route(player, bus_key if not bus_key.is_empty() else voice_key)
+			routing.route(player, bus_key if not bus_key.is_empty() else voice_key, false, "transmission" if voice_key.begins_with("f2002_gear") else "exhaust")
 			player.volume_db = volume_db
 			player.unit_size = unit_size
 			player.max_distance = maximum_distance
@@ -1373,7 +1373,7 @@ func build_missgear_player() -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
 	player.position = SHIFT_EVENT_POSITION
-	routing.route(player, "missgear")
+	routing.route(player, "missgear", false, "transmission")
 	player.volume_linear = 0.0
 	player.unit_size = 12.0
 	player.max_distance = 80.0
@@ -1416,7 +1416,7 @@ func continuous_player(path: String) -> AudioStreamPlayer3D:
 		return null
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
-	routing.route(player, path.get_file().get_basename())
+	routing.route(player, path.get_file().get_basename(), false, "impacts")
 	player.volume_linear = 0.0
 	player.unit_size = 10.0
 	player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
@@ -1466,7 +1466,7 @@ func build_tyre_contact_players() -> void:
 		player.unit_size = 8.0
 		player.max_distance = 90.0
 		player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		routing.route(player, "tyre_contact_wheel_" + str(i))
+		routing.route(player, "tyre_contact_wheel_" + str(i), false, "tyres")
 		var filter := AudioEffectLowPassFilter.new()
 		filter.cutoff_hz = 900.0
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(player.bus), filter)
@@ -1518,7 +1518,7 @@ func build_watersplash_players() -> void:
 		player.unit_size = 8.0
 		player.max_distance = 90.0
 		player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		routing.route(player, "watersplash")
+		routing.route(player, "watersplash", false, "rolling")
 		if watersplash_filter == null:
 			var bus_idx := AudioServer.get_bus_index(player.bus)
 			if bus_idx >= 0:
@@ -1578,7 +1578,7 @@ func build_rain_ambience_player() -> void:
 	rain_ambience_player.max_distance = 120.0
 	rain_ambience_player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	rain_ambience_player.volume_linear = 0.0
-	routing.route(rain_ambience_player, "rain_ambience")
+	routing.route(rain_ambience_player, "rain_ambience", false, "rain")
 	var bus_idx := AudioServer.get_bus_index(rain_ambience_player.bus)
 	if bus_idx >= 0:
 		rain_ambience_hpf = AudioEffectHighPassFilter.new()

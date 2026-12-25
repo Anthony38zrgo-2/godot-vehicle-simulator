@@ -88,6 +88,9 @@ func get_camera_mode_label() -> String:
 
 
 func snap_to_target() -> void:
+	var mixer := get_node_or_null("/root/SoundSettings")
+	if mixer != null:
+		mixer.set_camera(camera_mode != Mode.CHASE)
 	if vehicle == null or camera == null:
 		return
 	if camera_mode == Mode.CHASE:

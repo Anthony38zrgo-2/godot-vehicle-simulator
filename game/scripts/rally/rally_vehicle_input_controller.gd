@@ -31,6 +31,9 @@ const ChassisHapticsScript := preload("res://scripts/input/chassis_haptics.gd")
 var vehicle: RallyEscortVehicle
 var spawn_position: Vector3 = Vector3.ZERO
 var spawn_yaw: float = 0.0
+var _reset_elapsed := 0.0
+var _reset_duration := 0.0
+var _reset_indicator: Control
 var controls_enabled: bool = true
 var throttle_release_value: float = 0.0
 var brake_release_value: float = 0.0
@@ -82,6 +85,8 @@ func set_spawn_pose(position: Vector3, yaw: float) -> void:
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
 	if not enabled:
+		_cancel_reset()
+	if not enabled:
 		chassis_haptics.reset()
 		trigger_haptics.stop()
 	if not enabled and vehicle != null:
@@ -98,6 +103,8 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_cancel_reset()
 	if what == NOTIFICATION_PAUSED:
 		chassis_haptics.reset()
 		trigger_haptics.stop()
@@ -111,12 +118,25 @@ func _clear_gamepad_steering() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if controls_enabled and vehicle != null and event.is_action_pressed(action_toggle_headlights):
+	# Only unconsumed presses belong to the car. B/Y also close pause and garage.
+	if not controls_enabled or vehicle == null or get_tree().paused:
+		return
+	if _reset_duration > 0.0 and event.is_action_released(action_reset_vehicle):
+		_cancel_reset()
+		return
+	if process_reset_control(event):
+		get_viewport().set_input_as_handled()
+	elif _pressed(event, action_toggle_camera):
+		camera_mode_toggle_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif _pressed(event, action_toggle_headlights):
 		vehicle.toggle_headlights()
 		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
+	if _reset_duration > 0.0:
+		_tick_reset(delta, Input.is_action_pressed(action_reset_vehicle))
 	if vehicle == null:
 		return
 	if not get_tree().paused and Input.is_action_just_pressed(action_toggle_garage):
@@ -135,8 +155,6 @@ func _physics_process(delta: float) -> void:
 	var clutch_value := clampf(action_strength(action_clutch) + handbrake_value, 0.0, 1.0)
 	process_transmission_controls()
 	process_assistance_controls()
-	process_reset_control()
-	process_camera_control()
 	var next_gear := resolve_manual_gear_request()
 	var connected_pads := Input.get_connected_joypads()
 	vehicle.throttle_input = throttle_value
@@ -329,14 +347,50 @@ func process_assistance_controls() -> void:
 		emit_assistance_state(vehicle.toggle_driving_assistance("countersteer"))
 
 
-func process_reset_control() -> void:
-	if Input.is_action_just_pressed(action_reset_vehicle):
+func _pressed(event: InputEvent, action: String) -> bool:
+	if event is InputEventJoypadMotion:
+		return Input.is_action_just_pressed_by_event(action, event)
+	return event.is_action_pressed(action)
+
+
+func process_reset_control(event: InputEvent = null) -> bool:
+	var requested := _pressed(event, action_reset_vehicle) if event else Input.is_action_just_pressed(action_reset_vehicle)
+	if not requested:
+		return false
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		var bindings := get_node("/root/InputBindings")
+		_reset_duration = bindings.hold_seconds.get(action_reset_vehicle, 0.0)
+		if _reset_duration > 0.0:
+			if _reset_indicator == null:
+				var layer := CanvasLayer.new()
+				layer.layer = 24
+				add_child(layer)
+				_reset_indicator = preload("res://scripts/rally/reset_hold_indicator.gd").new()
+				layer.add_child(_reset_indicator)
+			_reset_indicator.call("update_hold", _reset_elapsed, _reset_duration, event)
+			return true
+	_cancel_reset()
+	vehicle_reset_requested.emit()
+	return true
+
+
+func _tick_reset(delta: float, held: bool) -> void:
+	if not held or not controls_enabled or get_tree().paused:
+		_cancel_reset()
+		return
+	_reset_elapsed += delta
+	if _reset_elapsed >= _reset_duration or is_equal_approx(_reset_elapsed, _reset_duration):
+		_cancel_reset()
 		vehicle_reset_requested.emit()
+	else:
+		_reset_indicator.call("update_hold", _reset_elapsed, _reset_duration)
 
 
-func process_camera_control() -> void:
-	if Input.is_action_just_pressed(action_toggle_camera):
-		camera_mode_toggle_requested.emit()
+func _cancel_reset() -> void:
+	_reset_duration = 0.0
+	_reset_elapsed = 0.0
+	if is_instance_valid(_reset_indicator):
+		_reset_indicator.hide()
 
 
 func resolve_manual_gear_request() -> int:

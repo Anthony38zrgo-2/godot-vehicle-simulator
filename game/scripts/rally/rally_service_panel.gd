@@ -1,5 +1,6 @@
 extends CanvasLayer
 signal confirmed
+signal back_requested
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
@@ -569,6 +570,17 @@ func _refresh() -> void:
 	if not save_error.is_empty():
 		summary.text += "\n" + save_error
 	summary.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if excess > 0 or not save_error.is_empty() else _Tokens.get_color("status_success"))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or is_queued_for_deletion():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
+	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y and not commit.disabled:
+		get_viewport().set_input_as_handled()
+		_commit()
 
 
 func _commit() -> void:

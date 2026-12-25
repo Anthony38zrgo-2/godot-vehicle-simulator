@@ -2,6 +2,7 @@ extends Control
 class_name RallyTireStrategyScreen
 ## Selección inicial de los 10 neumáticos del evento.
 
+signal back_requested
 signal strategy_confirmed(initial_inventory_data: Dictionary)
 
 const StrategyBoard3DScript := preload("res://scripts/rally/rally_strategy_screen_3d_board.gd")
@@ -328,8 +329,16 @@ func _activate_focused() -> void:
 	_sync_all()
 
 
+var _menu_stick := preload("res://scripts/input/input_bindings.gd").MenuStick.new()
+
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _confirmed:
+		return
+	event = _menu_stick.translate(event)
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey

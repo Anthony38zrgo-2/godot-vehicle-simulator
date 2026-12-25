@@ -10,6 +10,14 @@ const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 signal language_changed(locale_id: String)
 signal back_requested
 
+var general_tab: Button
+var controls_tab: Button
+var sound_tab := Button.new()
+var sound := preload("res://ui/screens/main_menu/sound_view.gd").new()
+var tabs: Array[Button] = []
+var active_tab := 0
+var general_panel := VBoxContainer.new()
+var controls := preload("res://ui/screens/main_menu/controls_view.gd").new()
 var title_label: Label
 var section_label: Label
 var language_label: Label
@@ -49,24 +57,37 @@ func _ensure_nodes() -> void:
 	title_label.add_theme_font_size_override("font_size", 24)
 	title_label.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	header_row.add_child(title_label)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 32)
+	add_child(body)
 
-	var top_spacer := Control.new()
-	top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top_spacer.custom_minimum_size = Vector2(0, 12)
-	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top_spacer)
+	var sidebar := VBoxContainer.new()
+	sidebar.add_theme_constant_override("separation", 8)
+	body.add_child(sidebar)
+	general_tab = Button.new()
+	controls_tab = Button.new()
+	tabs = [general_tab, controls_tab, sound_tab]
+	for tab in tabs:
+		sidebar.add_child(tab)
+		tab.custom_minimum_size = Vector2(204, 46)
+		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tab.focus_entered.connect(_select_tab.bind(tabs.find(tab), false))
+		tab.pressed.connect(_select_tab.bind(tabs.find(tab)))
 
-	# Centered single-column editorial form (no nested card sprawl)
-	var center_hbox := HBoxContainer.new()
-	center_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(center_hbox)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size.x = 1
+	divider.color = _Tokens.get_color("border_subtle")
+	divider.mouse_filter = MOUSE_FILTER_IGNORE
+	body.add_child(divider)
 
+	body.add_child(general_panel)
+	general_panel.custom_minimum_size.x = 840
 	var form_col := VBoxContainer.new()
-	form_col.custom_minimum_size = Vector2(560, 0)
-	form_col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	form_col.size_flags_horizontal = SIZE_EXPAND_FILL
 	form_col.add_theme_constant_override("separation", 14)
-	center_hbox.add_child(form_col)
+	general_panel.add_child(form_col)
 
 	section_label = Label.new()
 	section_label.name = "SectionGeneral"
@@ -130,10 +151,12 @@ func _ensure_nodes() -> void:
 	status_label.text = ""
 	form_col.add_child(status_label)
 
-	var bottom_spacer := Control.new()
-	bottom_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bottom_spacer)
+	controls.custom_minimum_size.x = 840
+	body.add_child(controls)
+	controls.hide()
+	sound.custom_minimum_size.x = 840
+	body.add_child(sound)
+	sound.hide()
 
 	var bottom_bar := HBoxContainer.new()
 	bottom_bar.add_theme_constant_override("separation", 16)
@@ -153,7 +176,7 @@ func _ensure_nodes() -> void:
 	bottom_bar.add_child(bar_spacer)
 
 	refresh_translations()
-	wire_focus()
+	_select_tab(0, false)
 
 
 func _populate_languages() -> void:
@@ -190,6 +213,11 @@ func _on_locale_changed(_locale_id: String) -> void:
 func refresh_translations() -> void:
 	if not _built:
 		return
+	general_tab.text = _I18n.t("options.section_general")
+	controls_tab.text = _I18n.t("controls.title")
+	controls.refresh()
+	sound_tab.text = _I18n.t("sound.title").to_upper()
+	sound.refresh()
 	if title_label != null:
 		title_label.text = _I18n.t("options.title").to_upper()
 	if section_label != null:
@@ -210,14 +238,55 @@ func refresh_translations() -> void:
 
 
 func clear_status() -> void:
+	_select_tab(0, false)
 	if status_label != null:
 		status_label.text = ""
 
 
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not controls.pending.is_empty() or language_option.get_popup().visible or sound.preset.get_popup().visible:
+		return
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var step := 1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1
+		_select_tab(wrapi(active_tab + step, 0, tabs.size()))
+		get_viewport().set_input_as_handled()
+
+
+func show_sound() -> void:
+	_select_tab(2)
+
+
+func _select_tab(index: int, focus := true) -> void:
+	active_tab = index
+	general_panel.visible = index == 0
+	controls.visible = index == 1
+	sound.visible = index == 2
+	for i in tabs.size():
+		_Theme.apply_tone_button(tabs[i], "accent" if i == index else "muted", 16)
+	wire_focus()
+	if focus:
+		_entry().grab_focus.call_deferred()
+
+
+func _entry() -> Control:
+	if sound.visible:
+		return sound.preset
+	return controls.keys[0] if controls.visible else language_option
+
+
 func wire_focus() -> void:
-	if language_option != null and btn_back != null:
-		_Focus.wire_vertical_cycle([language_option, btn_back])
+	_Focus.wire_vertical_cycle(tabs + [btn_back])
+	for tab in tabs:
+		tab.focus_neighbor_right = tab.get_path_to(_entry())
+	if sound.visible:
+		sound.wire_focus(sound_tab, btn_back)
+	elif controls.visible:
+		controls.wire_focus(controls_tab, btn_back)
+	else:
+		language_option.focus_neighbor_left = language_option.get_path_to(general_tab)
+		language_option.focus_neighbor_top = language_option.get_path_to(general_tab)
+		language_option.focus_neighbor_bottom = language_option.get_path_to(btn_back)
 
 
 func get_default_focus_control() -> Control:
-	return language_option
+	return tabs[active_tab]
