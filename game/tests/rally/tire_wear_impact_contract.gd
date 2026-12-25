@@ -102,10 +102,36 @@ func _test_neutral_compound_and_isolation() -> void:
 	var slow := float(cfg.slow_leak_per_second)
 	var fast := float(cfg.fast_leak_per_second)
 
-	# 1) Unconfigured compound (asphalt_dry) ignores wear for puncture/cut thresholds.
-	var v_asp := _fresh_vehicle("asphalt_dry", 1.0)
-	check(is_zero_approx(_hit_tread(v_asp, 7.40, 0.0)), "asphalt_dry at 100% wear keeps 7.5 m/s base threshold")
-	v_asp.free()
+	# 1) Unconfigured compound (keys stripped) ignores wear for puncture/cut thresholds.
+	var v_neutral := _fresh_vehicle("asphalt_dry", 1.0)
+	for key: String in ["wear_puncture_threshold_loss", "wear_cut_threshold_loss", "wear_sidewall_vulnerability_scale"]:
+		v_neutral.simulation.thermal_model.wheel_compounds[0].erase(key)
+	check(is_zero_approx(_hit_tread(v_neutral, 7.40, 0.0)), "Unconfigured compound at 100% wear keeps 7.5 m/s base threshold")
+	v_neutral.free()
+
+	# 1b) Every catalog compound declares valid wear puncture keys and drops threshold at w=1.0.
+	var catalog := RallyTireCompound.load_catalog()
+	var definitions: Dictionary = catalog.get("compounds", {})
+	check(definitions.size() >= 8, "Expected all catalog compounds loaded")
+	for cid: String in definitions:
+		var def: Dictionary = definitions[cid]
+		var p_loss := float(def.get("wear_puncture_threshold_loss", 0.0))
+		var c_loss := float(def.get("wear_cut_threshold_loss", 0.0))
+		var sw_scale := float(def.get("wear_sidewall_vulnerability_scale", -1.0))
+		check(p_loss > 0.0 and p_loss <= 0.5, "%s declares valid wear_puncture_threshold_loss (%.2f)" % [cid, p_loss])
+		check(c_loss > 0.0 and c_loss <= 0.5, "%s declares valid wear_cut_threshold_loss (%.2f)" % [cid, c_loss])
+		check(sw_scale >= 0.0 and sw_scale <= 1.0, "%s declares valid wear_sidewall_vulnerability_scale (%.2f)" % [cid, sw_scale])
+		var expected_p := float(cfg.puncture_speed_m_s) * (1.0 - p_loss)
+		var expected_c := float(cfg.cut_speed_m_s) * (1.0 - c_loss)
+		var v_under := _fresh_vehicle(cid, 1.0)
+		check(is_zero_approx(_hit_tread(v_under, expected_p - 0.05, 0.0)), "%s w=1.0 below puncture (%.2f) stays intact" % [cid, expected_p - 0.05])
+		v_under.free()
+		var v_over := _fresh_vehicle(cid, 1.0)
+		check(is_equal_approx(_hit_tread(v_over, expected_p + 0.05, 0.0), slow), "%s w=1.0 above puncture (%.2f) opens slow leak" % [cid, expected_p + 0.05])
+		v_over.free()
+		var v_cut := _fresh_vehicle(cid, 1.0)
+		check(is_equal_approx(_hit_tread(v_cut, expected_c + 0.05, 0.0), fast), "%s w=1.0 above cut (%.2f) opens fast leak" % [cid, expected_c + 0.05])
+		v_cut.free()
 
 	# 2) Bumper-only hit (bumper > direct) never punctures even at 100% wear.
 	var v_bumper := _fresh_vehicle("gravel_normal", 1.0)

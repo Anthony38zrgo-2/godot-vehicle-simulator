@@ -45,9 +45,12 @@ func _snapshot_summary(tm: VehicleThermalModel, extra: String = "") -> String:
 
 
 func _test_neutral_and_zero_wear_parity() -> void:
-	# 1) Unconfigured compound (asphalt_dry) must be completely invariant to wear_fraction thermally.
+	# 1) Unconfigured compound (keys stripped) must be completely invariant to wear_fraction thermally.
 	var a0 := _make_model("asphalt_dry", 0.0, 65.0, 60.0, 58.0)
 	var a1 := _make_model("asphalt_dry", 1.0, 65.0, 60.0, 58.0)
+	for key: String in ["wear_tread_capacity_loss", "wear_block_bending_loss", "wear_tread_carcass_conductance_gain"]:
+		a0.wheel_compounds[0].erase(key)
+		a1.wheel_compounds[0].erase(key)
 	for _step in 600:
 		a0.advance_tire(0, 1200.0, 0.0, 25.0, 1.0 / 60.0, 0.02, 0.0, 1.5, "Road", 2600.0, 2800.0, 90.0, 25.0, 0.28, 0.0, 0.0, 25.0, 18.0, false)
 		a1.advance_tire(0, 1200.0, 0.0, 25.0, 1.0 / 60.0, 0.02, 0.0, 1.5, "Road", 2600.0, 2800.0, 90.0, 25.0, 0.28, 0.0, 0.0, 25.0, 18.0, false)
@@ -57,7 +60,27 @@ func _test_neutral_and_zero_wear_parity() -> void:
 	check(is_equal_approx(float(a0.tire_states[0].carcass_c), float(a1.tire_states[0].carcass_c)), "Unconfigured compound carcass_c invariant to wear")
 	check(is_equal_approx(float(a0.tire_states[0].gas_c), float(a1.tire_states[0].gas_c)), "Unconfigured compound gas_c invariant to wear")
 
-	# 2) gravel_normal with w=0.0 must match gravel_normal with zeroed wear-thermal coefficients.
+	# 2) Every catalog compound must declare wear-thermal keys, preserve w=0 parity, and cool faster at w=1.0.
+	var catalog := RallyTireCompound.load_catalog()
+	var definitions: Dictionary = catalog.get("compounds", {})
+	check(definitions.size() >= 8, "Expected all catalog compounds loaded")
+	for cid: String in definitions:
+		var def: Dictionary = definitions[cid]
+		var kc := float(def.get("wear_tread_capacity_loss", 0.0))
+		var kp := float(def.get("wear_block_bending_loss", 0.0))
+		var kg := float(def.get("wear_tread_carcass_conductance_gain", 0.0))
+		check(kc > 0.0 and kc <= 0.85, "%s declares valid wear_tread_capacity_loss (%.2f)" % [cid, kc])
+		check(kp > 0.0 and kp <= 1.0, "%s declares valid wear_block_bending_loss (%.2f)" % [cid, kp])
+		check(kg > 0.0 and kg <= 2.0, "%s declares valid wear_tread_carcass_conductance_gain (%.2f)" % [cid, kg])
+
+		var m0 := _make_model(cid, 0.0, 85.0, 60.0, 58.0)
+		var m1 := _make_model(cid, 1.0, 85.0, 60.0, 58.0)
+		for _step in 600:
+			m0.advance_tire(0, 0.0, 0.0, 26.0, 1.0 / 60.0, 0.0, 0.0, 0.0, "Gravel", 2500.0, 0.0, 92.0, 26.0, 0.28, 0.0, 0.0, 20.0, 18.0, false)
+			m1.advance_tire(0, 0.0, 0.0, 26.0, 1.0 / 60.0, 0.0, 0.0, 0.0, "Gravel", 2500.0, 0.0, 92.0, 26.0, 0.28, 0.0, 0.0, 20.0, 18.0, false)
+		check(float(m1.tire_states[0].tread_c) < float(m0.tire_states[0].tread_c), "%s worn tread cools faster (%.2f < %.2f)" % [cid, float(m1.tire_states[0].tread_c), float(m0.tire_states[0].tread_c)])
+
+	# 3) gravel_normal with w=0.0 must match gravel_normal with zeroed wear-thermal coefficients.
 	var g0 := _make_model("gravel_normal", 0.0, 55.0, 50.0, 48.0)
 	var g_disabled := _make_model("gravel_normal", 0.0, 55.0, 50.0, 48.0)
 	g_disabled.wheel_compounds[0]["wear_tread_capacity_loss"] = 0.0
