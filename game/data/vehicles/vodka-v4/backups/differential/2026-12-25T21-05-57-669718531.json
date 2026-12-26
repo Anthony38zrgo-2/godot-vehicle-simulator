@@ -1,0 +1,20 @@
+{
+  "source": "res://data/vehicles/vodka-v4/powertrain.json",
+  "blocks": {
+    "differential": {
+      "pressure_tau_s": 0.01,
+      "release_tau_s": 0.01,
+      "lock_stiffness_nm_per_rad": 2000.0,
+      "lock_damping_ratio": 1.0,
+      "type": "clutch_lsd",
+      "preload_nm": 15.0,
+      "clutches": 4.0,
+      "clutch_friction_coefficient": 0.1,
+      "coast_friction_coefficient": 0.1,
+      "ramp_gain": 0.36,
+      "power_ramp_angle_deg": 50.0,
+      "coast_ramp_angle_deg": 80.0,
+      "preset_id": ""
+    }
+  }
+}

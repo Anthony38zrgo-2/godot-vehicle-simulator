@@ -255,6 +255,7 @@ var _water_wheel_positions: PackedVector3Array = PackedVector3Array()
 # filtrado temporal sigue haciendo falta para evitar retraso duplicado.
 var tandem_cam_enabled := false
 var tandem_cam_patch_scale := 1.0
+var powertrain_source_path := ""
 var active_profile_id: String = ""
 
 
@@ -265,6 +266,7 @@ func configure(asset_document: Dictionary, manifest_path: String = PROFILE_PATH)
 	if not bool(loaded.get("ok", false)):
 		return loaded
 	profile = loaded["manifest"]
+	powertrain_source_path = manifest_path.get_base_dir().path_join(str(profile.domains.powertrain).replace("\\", "/"))
 	domains = loaded["domains"]
 	tire_sources = loaded["tire_sources"]
 	var mass_result := mass_model.configure(domains, asset_manifest)
@@ -3597,3 +3599,15 @@ func _solve_contact_wheel(
 		mud_factor,
 		unsprung_rig.s_defl[index],
 	)
+
+# Apply only validated differential data. Full configure() resets the drivetrain.
+func apply_differential_calibration(blocks: Dictionary, values: Dictionary) -> void:
+	for key in blocks:
+		setup_design_powertrain[key] = blocks[key].duplicate(true)
+		domains.powertrain.powertrain[key] = blocks[key].duplicate(true)
+	var defaults := RallySetupCatalog.defaults(domains)
+	for key: String in defaults:
+		if key.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX) or key in ["garage.lsd", RallySetupCatalog.LSD_PRESET_PATH]:
+			setup_design_values[key] = defaults[key]
+			setup_values[key] = defaults[key]
+	powertrain_model.apply_validated_differentials(values)

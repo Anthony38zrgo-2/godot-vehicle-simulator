@@ -1,0 +1,60 @@
+{
+  "entries": [
+    {
+      "file": "2026-12-25T21-29-50-2102725716.json",
+      "label": "2026-12-25 21:29:50 · rear blend_band_fraction: auto → 0.1"
+    },
+    {
+      "file": "2026-12-25T21-16-06-1278527918.json",
+      "label": "2026-12-25 21:16:06 · rear lock_stiffness_nm_per_rad: 2100.0 → 2050.0"
+    },
+    {
+      "file": "2026-12-25T21-10-58-970433569.json",
+      "label": "2026-12-25 21:10:58 · rear lock_stiffness_nm_per_rad: 2000.0 → 2100.0"
+    },
+    {
+      "file": "2026-12-25T21-10-38-951174795.json",
+      "label": "2026-12-25 21:10:38 · rear pressure_tau_s: 0.009 → 0.01, rear release_tau_s: 0.009 → 0.01"
+    },
+    {
+      "file": "2026-12-25T21-09-39-891528669.json",
+      "label": "2026-12-25 21:09:39 · rear pressure_tau_s: 0.01 → 0.009, rear release_tau_s: 0.01 → 0.009, rear lock_stiffness_nm_per_rad: 1800.0 → 2000.0, rear lock_damping_ratio: 0.9 → 0.95"
+    },
+    {
+      "file": "2026-12-25T21-08-54-846850189.json",
+      "label": "2026-12-25 21:08:54 · rear lock_stiffness_nm_per_rad: 3000.0 → 1800.0"
+    },
+    {
+      "file": "2026-12-25T21-08-24-816469257.json",
+      "label": "2026-12-25 21:08:24 · rear lock_stiffness_nm_per_rad: 2000.0 → 3000.0, rear lock_damping_ratio: 0.95 → 0.9"
+    },
+    {
+      "file": "2026-12-25T21-06-42-715129226.json",
+      "label": "2026-12-25 21:06:42 · rear lock_damping_ratio: 1.5 → 0.95"
+    },
+    {
+      "file": "2026-12-25T21-05-57-669718531.json",
+      "label": "2026-12-25 21:05:57 · rear lock_damping_ratio: 1.0 → 1.5"
+    },
+    {
+      "file": "2026-12-25T21-04-20-573201373.json",
+      "label": "2026-12-25 21:04:20 · rear lock_damping_ratio: 0.5 → 1.0"
+    },
+    {
+      "file": "2026-12-25T21-03-28-520732807.json",
+      "label": "2026-12-25 21:03:28 · rear lock_damping_ratio: 0.9 → 0.5"
+    },
+    {
+      "file": "2026-12-25T21-00-44-357259802.json",
+      "label": "2026-12-25 21:00:44 · rear pressure_tau_s: 0.015 → 0.01, rear release_tau_s: 0.015 → 0.01"
+    },
+    {
+      "file": "2026-12-25T20-58-37-229719345.json",
+      "label": "2026-12-25 20:58:37 · rear lock_stiffness_nm_per_rad: 2500.0 → 2000.0, rear lock_damping_ratio: 0.8 → 0.9"
+    },
+    {
+      "file": "baseline.json",
+      "label": "2026-12-25 20:58:37 · Inicial"
+    }
+  ]
+}

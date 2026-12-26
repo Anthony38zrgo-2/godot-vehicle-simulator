@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "parameters": [
+    {
+      "id": "preload_nm",
+      "field": "preload",
+      "label": "Precarga",
+      "unit": "Nm",
+      "min": 0.0,
+      "max": 100.0,
+      "step": 1.0,
+      "description": "Par inicial de bloqueo.",
+      "group": "MECÁNICA"
+    },
+    {
+      "id": "power_ramp_angle_deg",
+      "field": "power_ramp",
+      "label": "Rampa de aceleración",
+      "unit": "°",
+      "min": 30.0,
+      "max": 90.0,
+      "step": 1.0,
+      "description": "Ángulo de rampa bajo tracción.",
+      "group": "MECÁNICA"
+    },
+    {
+      "id": "coast_ramp_angle_deg",
+      "field": "coast_ramp",
+      "label": "Rampa de retención",
+      "unit": "°",
+      "min": 30.0,
+      "max": 90.0,
+      "step": 1.0,
+      "description": "Ángulo de rampa al retener.",
+      "group": "MECÁNICA"
+    },
+    {
+      "id": "clutches",
+      "field": "clutches",
+      "label": "Superficies de fricción",
+      "unit": "",
+      "min": 2.0,
+      "max": 6.0,
+      "step": 1.0,
+      "description": "Cantidad de superficies activas.",
+      "group": "MECÁNICA"
+    },
+    {
+      "id": "ramp_gain",
+      "field": "ramp_gain",
+      "label": "Ganancia de rampas",
+      "unit": "",
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.01,
+      "description": "Multiplicador de la acción de las rampas.",
+      "group": "MECÁNICA"
+    },
+    {
+      "id": "lock_stiffness_nm_per_rad",
+      "field": "lock_stiffness",
+      "label": "Rigidez del bloqueo",
+      "unit": "Nm/rad",
+      "min": 0.0,
+      "max": 200000.0,
+      "step": 1.0,
+      "description": "Par por radián de torsión.",
+      "group": "BLOQUEO"
+    },
+    {
+      "id": "lock_damping_ratio",
+      "field": "lock_damping_ratio",
+      "label": "Amortiguación",
+      "unit": "",
+      "min": 0.05,
+      "max": 3.0,
+      "step": 0.01,
+      "description": "Relación de amortiguamiento del bloqueo.",
+      "group": "BLOQUEO"
+    },
+    {
+      "id": "pressure_tau_s",
+      "field": "pressure_tau",
+      "label": "Tiempo de actuación",
+      "unit": "s",
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.001,
+      "description": "Constante de tiempo al aumentar presión.",
+      "group": "BLOQUEO"
+    },
+    {
+      "id": "release_tau_s",
+      "field": "release_tau",
+      "label": "Tiempo de liberación",
+      "unit": "s",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.001,
+      "description": "Constante de tiempo al reducir presión.",
+      "group": "BLOQUEO"
+    },
+    {
+      "id": "blend_band_fraction",
+      "field": "blend_band_fraction",
+      "label": "Transición relativa",
+      "unit": "",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.001,
+      "description": "Fracción para suavizar el cambio entre tracción y retención.",
+      "group": "TRANSICIÓN Y FRICCIÓN"
+    },
+    {
+      "id": "blend_band_nm",
+      "field": "blend_band_nm",
+      "label": "Transición absoluta",
+      "unit": "Nm",
+      "min": 0.0,
+      "max": 5000.0,
+      "step": 1.0,
+      "description": "Banda de par para suavizar la transición.",
+      "group": "TRANSICIÓN Y FRICCIÓN"
+    },
+    {
+      "id": "static_friction_factor",
+      "field": "static_friction_factor",
+      "label": "Fricción estática",
+      "unit": "",
+      "min": 0.2,
+      "max": 1.5,
+      "step": 0.01,
+      "description": "Factor aplicado a la fricción estática.",
+      "group": "TRANSICIÓN Y FRICCIÓN"
+    },
+    {
+      "id": "slip_reference_rad_s",
+      "field": "slip_reference",
+      "label": "Deslizamiento de referencia",
+      "unit": "rad/s",
+      "min": 0.05,
+      "max": 50.0,
+      "step": 0.01,
+      "description": "Diferencia de velocidad angular de referencia.",
+      "group": "TRANSICIÓN Y FRICCIÓN"
+    }
+  ]
+}

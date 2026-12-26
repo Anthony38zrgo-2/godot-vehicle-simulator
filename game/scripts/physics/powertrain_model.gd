@@ -570,15 +570,7 @@ func configure(domains: Dictionary) -> Dictionary:
 	chassis_reaction_snubber_stiffness_factor = float(values["chassis_reaction_snubber_stiffness_factor"])
 	chassis_reaction_transaxle_pitch_fraction = float(values["chassis_reaction_transaxle_pitch_fraction"])
 	reset_compliance()
-	_apply_staged_differential(values["front_differential"], "front")
-	_apply_staged_differential(values["rear_differential"], "rear")
-	if front_torque_split >= 1.0:
-		_apply_staged_differential(values["front_differential"], "")
-	else:
-		_apply_staged_differential(values["rear_differential"], "")
-	base_differential_power_ratio = float(values["base_power_ratio"])
-	base_differential_coast_ratio = float(values["base_coast_ratio"])
-	differential_slip_transition_threshold_rad_s = float(values["slip_transition_threshold"])
+	apply_validated_differentials(values)
 	gear_ratios.clear()
 	for ratio in values["gear_ratios"]:
 		gear_ratios.append(float(ratio))
@@ -3685,3 +3677,16 @@ func _evaluate_torque_curve(normalized_rpm: float) -> float:
 			)
 			return lerpf(first_point.y, second_point.y, fraction)
 	return torque_curve[last_index].y
+
+
+func apply_validated_differentials(values: Dictionary) -> void:
+	_apply_staged_differential(values["front_differential"], "front")
+	_apply_staged_differential(values["rear_differential"], "rear")
+	if front_torque_split >= 1.0:
+		_apply_staged_differential(values["front_differential"], "")
+	else:
+		_apply_staged_differential(values["rear_differential"], "")
+	base_differential_power_ratio = float(values["base_power_ratio"])
+	base_differential_coast_ratio = float(values["base_coast_ratio"])
+	differential_slip_transition_threshold_rad_s = float(values["slip_transition_threshold"])
+	invalidate_rust_config()

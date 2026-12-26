@@ -35,6 +35,9 @@ var _tab_hint_label: Label
 
 var _specs: Array[Dictionary] = []
 var _filter_specs: Array[Dictionary] = []
+var _lsd := preload("res://scripts/rally/differential_tuner_view.gd").new()
+var _tire_controls: Array[Control] = []
+var _history_toggle: Button
 var _views: Dictionary = {}
 var _rows_by_param: Dictionary = {"front": {}, "rear": {}}
 var _active_tab: String = "filters"
@@ -103,6 +106,8 @@ func open_panel() -> void:
 	_sync_pause_audio_and_pacenotes(true)
 	_reload_from_disk_into_ui()
 	_refresh_history_ui()
+	_lsd.reload(_active_simulation())
+	_set_active_tab(_active_tab)
 	_overlay_root.show()
 	_refresh_curves()
 	_play_window_sound(true)
@@ -132,7 +137,9 @@ func _input(event: InputEvent) -> void:
 	if not is_open():
 		return
 	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-		_set_active_tab("all" if _active_tab == "filters" else "filters")
+		var tabs := _views.keys()
+		var direction := 1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1
+		_set_active_tab(tabs[posmod(tabs.find(_active_tab) + direction, tabs.size())])
 		get_viewport().set_input_as_handled()
 		return
 	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed(InputBindings.UI_BACK_TO_MENU)) and not event.is_echo():
@@ -224,6 +231,17 @@ func _build_ui() -> void:
 	root_vbox.add_child(_create_tab_view("filters", _filter_specs))
 	root_vbox.add_child(_create_tab_view("all", _specs))
 
+	_lsd.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(_lsd)
+	_lsd.summary.connect(func(title: String, pending: bool) -> void:
+		if _active_tab == "lsd":
+			_header_subtitle.text = title
+			_header_subtitle.tooltip_text = title
+			_apply_button.disabled = not pending
+	)
+	_lsd.status.connect(func(message: String, failed: bool) -> void:
+		_set_status(message, RallyUITheme.STATUS_DANGER if failed else RallyUITheme.STATUS_SUCCESS)
+	)
 	root_vbox.add_child(_build_footer_panel())
 
 
@@ -250,6 +268,11 @@ func _build_tab_bar() -> PanelContainer:
 		_set_active_tab("all")
 	)
 	hbox.add_child(btn_all)
+
+	var btn_lsd := Button.new()
+	btn_lsd.text = "DIFERENCIAL LSD"
+	btn_lsd.pressed.connect(_set_active_tab.bind("lsd"))
+	hbox.add_child(btn_lsd)
 
 	var surface_picker := OptionButton.new()
 	for surface in SURFACES:
@@ -296,6 +319,8 @@ func _build_tab_bar() -> PanelContainer:
 
 	_views["filters"] = {"button": btn_filters, "rows": {"front": [], "rear": []}}
 	_views["all"] = {"button": btn_all, "rows": {"front": [], "rear": []}}
+	_views["lsd"] = {"button": btn_lsd, "root": _lsd}
+	_tire_controls = [surface_picker, mode_picker, wheel_picker, _search_edit, _history_toggle]
 	return panel
 
 
@@ -326,6 +351,17 @@ func _set_active_tab(tab_key: String) -> void:
 				RallyUITheme.style_selected_button(btn as Button, 12, 16, 6)
 			else:
 				RallyUITheme.style_chrome_button(btn as Button, 12, 16, 6)
+	for control in _tire_controls:
+		control.visible = tab_key != "lsd"
+	_history_panel.visible = tab_key != "lsd" and _history_toggle.button_pressed
+	if tab_key == "lsd":
+		_tab_hint_label.text = "Perfil del vehículo"
+		_lsd.update_summary()
+		_set_status("Al guardar se sustituyen los ajustes del diferencial del garaje.", RallyUITheme.TEXT_MUTED)
+		return
+	if is_open() or not _routes.is_empty():
+		_update_header_summary()
+		_set_status("Solo se guardan los campos de neumáticos editados.", RallyUITheme.TEXT_MUTED)
 	if _tab_hint_label != null:
 		_tab_hint_label.text = "Curvas puras en seco" if tab_key == "filters" else "Coeficientes por eje y superficie"
 	_refresh_curves()
@@ -359,7 +395,7 @@ func _build_header_panel() -> PanelContainer:
 	hbox.add_child(title_vbox)
 
 	var title := Label.new()
-	title.text = "AJUSTE DE NEUMÁTICOS EN TIEMPO REAL"
+	title.text = "CALIBRACIÓN FÍSICA EN TIEMPO REAL"
 	_set_label_style(title, 18, RallyUITheme.TEXT_WHITE, RallyUITheme.FONT_TITLE)
 	title_vbox.add_child(title)
 
@@ -380,6 +416,7 @@ func _build_header_panel() -> PanelContainer:
 	hbox.add_child(_search_edit)
 
 	var history_toggle := Button.new()
+	_history_toggle = history_toggle
 	history_toggle.text = "Historial"
 	history_toggle.toggle_mode = true
 	history_toggle.toggled.connect(func(expanded: bool) -> void:
@@ -1228,11 +1265,18 @@ func _on_create_manual_backup_pressed() -> void:
 
 
 func _on_discard_pressed() -> void:
+	if _active_tab == "lsd":
+		_lsd.reload(_active_simulation())
+		_set_status("Perfil LSD recargado desde disco.", RallyUITheme.TEXT_MUTED)
+		return
 	_reload_from_disk_into_ui()
 	_set_status("Cambios descartados. Se muestran los valores activos.", RallyUITheme.TEXT_MUTED)
 
 
 func _on_apply_pressed() -> void:
+	if _active_tab == "lsd":
+		_lsd.apply(_active_simulation())
+		return
 	var validation := _collect_validated_values()
 	if not bool(validation.get("ok", false)):
 		_set_status(str(validation.get("error", "Error de validación")), RallyUITheme.STATUS_DANGER)
