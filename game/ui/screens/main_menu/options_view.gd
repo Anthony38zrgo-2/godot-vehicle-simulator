@@ -14,6 +14,8 @@ var general_tab: Button
 var controls_tab: Button
 var sound_tab := Button.new()
 var sound := preload("res://ui/screens/main_menu/sound_view.gd").new()
+var camera_tab := Button.new()
+var camera := preload("res://ui/screens/main_menu/camera_view.gd").new()
 var tabs: Array[Button] = []
 var active_tab := 0
 var general_panel := VBoxContainer.new()
@@ -68,7 +70,7 @@ func _ensure_nodes() -> void:
 	body.add_child(sidebar)
 	general_tab = Button.new()
 	controls_tab = Button.new()
-	tabs = [general_tab, controls_tab, sound_tab]
+	tabs = [general_tab, controls_tab, sound_tab, camera_tab]
 	for tab in tabs:
 		sidebar.add_child(tab)
 		tab.custom_minimum_size = Vector2(204, 46)
@@ -157,6 +159,9 @@ func _ensure_nodes() -> void:
 	sound.custom_minimum_size.x = 840
 	body.add_child(sound)
 	sound.hide()
+	camera.custom_minimum_size.x = 840
+	body.add_child(camera)
+	camera.hide()
 
 	var bottom_bar := HBoxContainer.new()
 	bottom_bar.add_theme_constant_override("separation", 16)
@@ -218,6 +223,8 @@ func refresh_translations() -> void:
 	controls.refresh()
 	sound_tab.text = _I18n.t("sound.title").to_upper()
 	sound.refresh()
+	camera_tab.text = _I18n.t("camera.title").to_upper()
+	camera.refresh()
 	if title_label != null:
 		title_label.text = _I18n.t("options.title").to_upper()
 	if section_label != null:
@@ -256,11 +263,16 @@ func show_sound() -> void:
 	_select_tab(2)
 
 
+func show_camera() -> void:
+	_select_tab(3)
+
+
 func _select_tab(index: int, focus := true) -> void:
 	active_tab = index
 	general_panel.visible = index == 0
 	controls.visible = index == 1
 	sound.visible = index == 2
+	camera.visible = index == 3
 	for i in tabs.size():
 		_Theme.apply_tone_button(tabs[i], "accent" if i == index else "muted", 16)
 	wire_focus()
@@ -269,6 +281,8 @@ func _select_tab(index: int, focus := true) -> void:
 
 
 func _entry() -> Control:
+	if camera.visible:
+		return camera.first_focus()
 	if sound.visible:
 		return sound.preset
 	return controls.keys[0] if controls.visible else language_option
@@ -278,7 +292,9 @@ func wire_focus() -> void:
 	_Focus.wire_vertical_cycle(tabs + [btn_back])
 	for tab in tabs:
 		tab.focus_neighbor_right = tab.get_path_to(_entry())
-	if sound.visible:
+	if camera.visible:
+		camera.wire_focus(camera_tab, btn_back)
+	elif sound.visible:
 		sound.wire_focus(sound_tab, btn_back)
 	elif controls.visible:
 		controls.wire_focus(controls_tab, btn_back)

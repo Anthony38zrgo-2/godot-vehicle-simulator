@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "min_chase_separation_m": 0.5,
+  "cameras": {
+    "chase": {
+      "params": {
+        "distance_offset_m": {
+          "default": 0.0,
+          "min": -0.8,
+          "max": 1.0,
+          "step": 0.1,
+          "unit": "m",
+          "signed": true
+        },
+        "height_offset_m": {
+          "default": 0.0,
+          "min": -0.35,
+          "max": 0.45,
+          "step": 0.05,
+          "unit": "m",
+          "signed": true
+        },
+        "fov_deg": {
+          "default": 68.0,
+          "min": 62.0,
+          "max": 78.0,
+          "step": 1.0,
+          "unit": "°",
+          "signed": false
+        },
+        "follow_stiffness_pct": {
+          "default": 0.0,
+          "min": -25.0,
+          "max": 25.0,
+          "step": 5.0,
+          "unit": "%",
+          "signed": true
+        }
+      }
+    },
+    "chase_close": {
+      "params": {
+        "distance_offset_m": {
+          "default": 0.0,
+          "min": -0.5,
+          "max": 0.7,
+          "step": 0.1,
+          "unit": "m",
+          "signed": true
+        },
+        "height_offset_m": {
+          "default": 0.0,
+          "min": -0.25,
+          "max": 0.3,
+          "step": 0.05,
+          "unit": "m",
+          "signed": true
+        },
+        "fov_deg": {
+          "default": 68.0,
+          "min": 62.0,
+          "max": 78.0,
+          "step": 1.0,
+          "unit": "°",
+          "signed": false
+        },
+        "follow_stiffness_pct": {
+          "default": 0.0,
+          "min": -25.0,
+          "max": 25.0,
+          "step": 5.0,
+          "unit": "%",
+          "signed": true
+        }
+      }
+    },
+    "bonnet": {
+      "params": {
+        "height_offset_m": {
+          "default": 0.0,
+          "min": -0.08,
+          "max": 0.16,
+          "step": 0.01,
+          "unit": "m",
+          "signed": true
+        },
+        "forward_offset_m": {
+          "default": 0.0,
+          "min": -0.18,
+          "max": 0.18,
+          "step": 0.02,
+          "unit": "m",
+          "signed": true
+        },
+        "pitch_offset_deg": {
+          "default": 0.0,
+          "min": -4.0,
+          "max": 3.0,
+          "step": 0.5,
+          "unit": "°",
+          "signed": true
+        },
+        "fov_deg": {
+          "default": 68.0,
+          "min": 62.0,
+          "max": 78.0,
+          "step": 1.0,
+          "unit": "°",
+          "signed": false
+        }
+      }
+    }
+  }
+}

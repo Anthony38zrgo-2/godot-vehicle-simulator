@@ -14,6 +14,7 @@ var vehicle: RallyEscortVehicle
 var retro_hud: RetroHudDisplay
 var driving_controls: Control
 var partial_banner: Control
+var puncture_banner: PartialDeltaBannerScript
 var telemetry_path: String = ""
 var session_state: Dictionary = {}
 var formula_panels: Control
@@ -36,6 +37,10 @@ func _ready() -> void:
 	partial_banner = PartialDeltaBannerScript.new()
 	partial_banner.name = "PartialDeltaBanner"
 	add_child(partial_banner)
+	puncture_banner = PartialDeltaBannerScript.new()
+	puncture_banner.name = "PunctureBanner"
+	puncture_banner.monitor_punctures(partial_banner)
+	add_child(puncture_banner)
 	competition_panel = preload("res://scripts/rally/rally_competition_panel.gd").new()
 	competition_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(competition_panel)
@@ -183,6 +188,7 @@ func update_thermal_readout() -> void:
 	}
 	if formula_panels != null:
 		formula_panels.call("present", published, tire_config)
+		puncture_banner.update_wheels(published.get("wheels", []))
 	var factor := minf(size.x / 1920.0, size.y / 1080.0)
 	if retro_hud != null:
 		retro_hud.set_anchors_preset(Control.PRESET_TOP_LEFT)

@@ -15,6 +15,7 @@
     "brake": "FRENO",
     "brake_remaining": "F%d%%",
     "blown": "DEST.",
+    "puncture": "PINCHAZO",
     "flat": "PINCH.",
     "leak": "FUGA",
     "rim": "ARO",
@@ -119,6 +120,25 @@
     "confirm": "Confirmar",
     "error": "No se pudo guardar",
     "hint": "Capó incluye cabina"
+  },
+  "camera": {
+    "title": "Cámara",
+    "chase": "Tercera persona",
+    "chase_close": "Tercera persona cercana",
+    "bonnet": "Capó",
+    "distance_offset_m": "Distancia",
+    "height_offset_m": "Altura",
+    "forward_offset_m": "Adelanto / Retroceso",
+    "pitch_offset_deg": "Inclinación",
+    "fov_deg": "Campo de visión (FOV)",
+    "follow_stiffness_pct": "Rigidez de seguimiento",
+    "restore_short": "Restaurar",
+    "confirm": "Confirmar",
+    "restore_hint": "Restaurar {camera} a valores por defecto",
+    "confirm_hint": "Pulsa de nuevo para restaurar {camera}",
+    "restored": "{camera} restaurada a valores por defecto",
+    "error": "No se pudo guardar la cámara",
+    "hint": "Ajustes ligeros por cámara · Se guardan automáticamente"
   },
   "controls": {
     "hold_reset": "RESTABLECER COCHE",

@@ -260,18 +260,21 @@ static func cooling_damage_ratio(damage: Dictionary, engine: Dictionary) -> floa
 	return clampf(float(damage.get("radiator", engine.get("radiator_damage", 0.0))), 0.0, 1.0)
 
 
+static func is_punctured(wheel: Dictionary) -> bool:
+	return (
+		float(wheel.get("carcass_failure", 0.0)) >= 1.0
+		or float(wheel.get("leak_per_second", 0.0)) > 0.0
+		or float(wheel.get("pressure_loss_fraction", 0.0)) > 0.85
+	)
+
+
 func _wheel_icon_color(wheels: Array) -> Color:
 	var has_rim := false
 	for wheel_var in wheels:
 		if not (wheel_var is Dictionary):
 			continue
 		var wheel: Dictionary = wheel_var
-		var is_puncture := (
-			float(wheel.get("carcass_failure", 0.0)) >= 1.0
-			or float(wheel.get("leak_per_second", 0.0)) > 0.0
-			or float(wheel.get("pressure_loss_fraction", 0.0)) > 0.85
-		)
-		if is_puncture:
+		if is_punctured(wheel):
 			return DAMAGE_COLOR_RED
 		if float(wheel.get("rim_deformation", 0.0)) > 0.005:
 			has_rim = true

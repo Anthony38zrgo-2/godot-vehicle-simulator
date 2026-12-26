@@ -2,10 +2,10 @@
   "tires": {
     "front": {
       "contact_patch": 0.2,
-      "radius": 0.30564,
+      "radius": 0.319,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 17,
-      "width": 0.25687,
+      "width": 0.1765,
       "nominal_section_width_m": 0.1765,
       "rolling_radius_m": 0.31274,
       "pressure_kpa": 165.5,
@@ -13,10 +13,10 @@
     },
     "rear": {
       "contact_patch": 0.2,
-      "radius": 0.30564,
+      "radius": 0.319,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 17,
-      "width": 0.25687,
+      "width": 0.1765,
       "nominal_section_width_m": 0.1765,
       "rolling_radius_m": 0.31274,
       "pressure_kpa": 165.5,

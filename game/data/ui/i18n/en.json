@@ -15,6 +15,7 @@
     "brake": "BRAKE",
     "brake_remaining": "B%d%%",
     "blown": "BLOWN",
+    "puncture": "PUNCTURE",
     "flat": "FLAT",
     "leak": "LEAK",
     "rim": "RIM",
@@ -119,6 +120,25 @@
     "confirm": "Confirm",
     "error": "Could not save",
     "hint": "Bonnet includes cockpit"
+  },
+  "camera": {
+    "title": "Camera",
+    "chase": "Third person",
+    "chase_close": "Close third person",
+    "bonnet": "Bonnet",
+    "distance_offset_m": "Distance",
+    "height_offset_m": "Height",
+    "forward_offset_m": "Forward / Back",
+    "pitch_offset_deg": "Pitch",
+    "fov_deg": "Field of view (FOV)",
+    "follow_stiffness_pct": "Follow stiffness",
+    "restore_short": "Restore",
+    "confirm": "Confirm",
+    "restore_hint": "Restore {camera} to defaults",
+    "confirm_hint": "Press again to restore {camera}",
+    "restored": "{camera} restored to defaults",
+    "error": "Could not save camera settings",
+    "hint": "Light per-camera adjustments · Saved automatically"
   },
   "controls": {
     "hold_reset": "RESET CAR",

@@ -725,7 +725,7 @@
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
           "damping_ratio": 0.7,
-          "damping_contact_ramp_m": 0.018,
+          "damping_contact_ramp_m": 0.024,
           "rim_stop_start_sidewall_fraction": 0.6,
           "rim_stop_stiffness_n_m": 300000.0
         }
@@ -839,7 +839,7 @@
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
           "damping_ratio": 0.7,
-          "damping_contact_ramp_m": 0.018,
+          "damping_contact_ramp_m": 0.024,
           "rim_stop_start_sidewall_fraction": 0.6,
           "rim_stop_stiffness_n_m": 300000.0
         }
@@ -941,7 +941,7 @@
         "slip_loss_tau_s": 0.05,
         "slip_recovery_tau_s": 0.2,
         "surface_transition_tau_s": 0.085,
-        "load_sensitivity_per_newton": 1.65e-05,
+        "load_sensitivity_per_newton": 1.95e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
         "contact_patch_load_gain": 0.454,
@@ -991,7 +991,7 @@
         "slip_loss_tau_s": 0.05,
         "slip_recovery_tau_s": 0.2,
         "surface_transition_tau_s": 0.085,
-        "load_sensitivity_per_newton": 1.65e-05,
+        "load_sensitivity_per_newton": 1.95e-05,
         "load_sensitivity_axle_mult": 4.0,
         "relaxation_length_scale": 0.7499999999999999,
         "contact_patch_load_gain": 0.454,

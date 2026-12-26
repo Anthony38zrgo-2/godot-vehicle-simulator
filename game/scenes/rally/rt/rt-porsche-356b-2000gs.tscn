@@ -59,24 +59,28 @@ script = ExtResource("vfx")
 [node name="WheelVisual" type="Node3D" parent="WheelFrontLeft"]
 
 [node name="WheelMesh" parent="WheelFrontLeft/WheelVisual" instance=ExtResource("front_left")]
+scale = Vector3(1.000000051, 1.038217323, 1.038217323)
 
 [node name="WheelFrontRight" type="Node3D" parent="."]
 
 [node name="WheelVisual" type="Node3D" parent="WheelFrontRight"]
 
 [node name="WheelMesh" parent="WheelFrontRight/WheelVisual" instance=ExtResource("front_right")]
+scale = Vector3(1.000000051, 1.038207324, 1.038207324)
 
 [node name="WheelRearLeft" type="Node3D" parent="."]
 
 [node name="WheelVisual" type="Node3D" parent="WheelRearLeft"]
 
 [node name="WheelMesh" parent="WheelRearLeft/WheelVisual" instance=ExtResource("rear_left")]
+scale = Vector3(0.999999960, 1.038094386, 1.038094386)
 
 [node name="WheelRearRight" type="Node3D" parent="."]
 
 [node name="WheelVisual" type="Node3D" parent="WheelRearRight"]
 
 [node name="WheelMesh" parent="WheelRearRight/WheelVisual" instance=ExtResource("rear_right")]
+scale = Vector3(1.000000051, 1.038104382, 1.038104382)
 
 [node name="VehicleAudio" type="Node3D" parent="."]
 script = ExtResource("audio")

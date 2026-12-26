@@ -11,14 +11,18 @@ const Cmr2Style := preload("res://scripts/rally/cmr2_hud_style.gd")
 const DISPLAY_DURATION_S := 3.0
 const FADE_OUT_S := 0.40
 const BOX_SIZE := Vector2(292.0, 68.0)
-const CENTER_Y_RATIO := 0.48
+const CENTER_Y_RATIO := 0.78
 const BACKGROUND_ALPHA := 0.72
 const PENALTY_COLOR := Color("#eab308")
 
+var split_banner: Control
+var _punctured_mask := 0
 var sector_index: int = 0
 var delta_ms: Variant = null
 var formatted_text: String:
 	get:
+		if split_banner != null:
+			return _I18n.t("hud.puncture")
 		if is_penalty:
 			var seconds := roundi(float(maxi(0, int(delta_ms))) / 1000.0)
 			return _I18n.t("hud.penalty", {"seconds": seconds})
@@ -36,7 +40,7 @@ func _exit_tree() -> void:
 
 
 func _on_locale_changed(_locale: String) -> void:
-	if is_penalty:
+	if is_penalty or split_banner != null:
 		queue_redraw()
 
 
@@ -44,6 +48,25 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+
+
+func monitor_punctures(other_banner: Control) -> void:
+	split_banner = other_banner
+	split_banner.visibility_changed.connect(queue_redraw)
+
+
+func update_wheels(wheels: Array) -> void:
+	if wheels.is_empty():
+		return
+	var mask := 0
+	for i in wheels.size():
+		if wheels[i] is Dictionary and preload("res://scripts/rally/formula_hud_panels.gd").is_punctured(wheels[i]):
+			mask |= 1 << i
+	if (mask & ~_punctured_mask) != 0:
+		remaining_seconds = DISPLAY_DURATION_S
+		visible = true
+		queue_redraw()
+	_punctured_mask = mask
 
 
 func show_delta(index: int, next_delta_ms: Variant, duration_seconds: float = DISPLAY_DURATION_S) -> void:
@@ -66,7 +89,9 @@ func show_penalty(penalty_ms: int, duration_seconds: float = DISPLAY_DURATION_S)
 
 func box_color() -> Color:
 	var base := Cmr2Style.PANEL_BG
-	if is_penalty:
+	if split_banner != null:
+		base = Color("#dc1010")
+	elif is_penalty:
 		base = PENALTY_COLOR
 	elif delta_ms != null and (delta_ms is int or delta_ms is float):
 		base = Cmr2Style.AHEAD_COLOR if int(delta_ms) <= 0 else Cmr2Style.BEHIND_COLOR
@@ -97,13 +122,15 @@ func _draw() -> void:
 		box_w,
 		box_h
 	)
+	if split_banner != null and split_banner.visible:
+		rect.position.y += roundf(box_h + 8.0 * factor)
 	var bg := box_color()
 	bg.a *= fade
 	var border := Color(1.0, 1.0, 1.0, 0.34 * fade)
 	Cmr2Style.draw_panel(self, rect, bg, border)
 
 	var fg := Color(1.0, 1.0, 1.0, 0.94 * fade)
-	if is_penalty:
+	if is_penalty or split_banner != null:
 		var font_px := maxi(14, int(roundf(28.0 * factor)))
 		Cmr2Style.draw_box_text(self, rect, formatted_text, font_px, fg, true, HORIZONTAL_ALIGNMENT_CENTER)
 	else:

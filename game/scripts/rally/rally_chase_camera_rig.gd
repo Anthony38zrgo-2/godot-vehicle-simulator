@@ -28,6 +28,8 @@ var vehicle: RallyEscortVehicle
 var camera: Camera3D
 var camera_mode: int = 0
 var _look_yaw := 0.0
+var _chase_base: Dictionary
+var _chase_close_base: Dictionary
 var _chase: Dictionary
 var _chase_close: Dictionary
 var _follow_angles := Vector3.ZERO
@@ -35,6 +37,10 @@ var _ground_lift := 0.0
 var _required_ground_lift := 0.0
 var _bonnet_mount: Vector3
 var _has_calibrated_bonnet := false
+var _bonnet_height_offset_m := 0.0
+var _bonnet_forward_offset_m := 0.0
+var _bonnet_pitch_offset_deg := 0.0
+var _bonnet_fov_deg := 68.0
 
 
 func _ready() -> void:
@@ -53,7 +59,22 @@ func _ready() -> void:
 	_resolve_vehicle_eye()
 	_resolve_bonnet_mount()
 	_load_chase_profile()
+	var cam_settings := get_node_or_null("/root/CameraSettings")
+	if cam_settings != null and cam_settings.has_signal("changed") and not cam_settings.changed.is_connected(_on_camera_settings_changed):
+		cam_settings.changed.connect(_on_camera_settings_changed)
 	snap_to_target()
+
+
+func _exit_tree() -> void:
+	var cam_settings := get_node_or_null("/root/CameraSettings")
+	if cam_settings != null and cam_settings.has_signal("changed") and cam_settings.changed.is_connected(_on_camera_settings_changed):
+		cam_settings.changed.disconnect(_on_camera_settings_changed)
+
+
+func _on_camera_settings_changed() -> void:
+	_apply_camera_settings()
+	if vehicle != null and camera != null:
+		_update_camera_transform(vehicle.global_position)
 
 
 func set_vehicle(target_vehicle: RallyEscortVehicle) -> void:
@@ -230,15 +251,19 @@ func _update_camera_transform(anchor: Vector3) -> void:
 		return
 	global_position = calculate_desired_position()
 	look_at(calculate_look_target(), Vector3.UP)
-	camera.fov = base_field_of_view_degrees
+	camera.fov = _bonnet_fov_deg
 	camera.near = BONNET_NEAR_METRES if _has_calibrated_bonnet else 0.25
+
+
+func _effective_bonnet_mount() -> Vector3:
+	return _bonnet_mount + Vector3(0.0, _bonnet_height_offset_m, -_bonnet_forward_offset_m)
 
 
 func calculate_desired_position() -> Vector3:
 	if camera_mode == Mode.COCKPIT:
 		return vehicle.global_transform * cockpit_eye_offset_metres
 	if camera_mode == Mode.BONNET:
-		return vehicle.global_transform * _bonnet_mount
+		return vehicle.global_transform * _effective_bonnet_mount()
 	return vehicle.global_position + _chase_position_offset()
 
 
@@ -251,10 +276,13 @@ func calculate_look_target() -> Vector3:
 	if camera_mode == Mode.COCKPIT:
 		return calculate_desired_position() - global_basis.z * 12.0
 	if camera_mode == Mode.BONNET:
-		var direction := Vector3(0.0, 0.95, -bonnet_look_ahead_metres) - _bonnet_mount
+		var mount := _effective_bonnet_mount()
+		var direction := Vector3(0.0, 0.95 + _bonnet_height_offset_m, -bonnet_look_ahead_metres) - mount
 		if _has_calibrated_bonnet:
-			direction = Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(BONNET_PITCH_DEGREES))
-		return vehicle.global_transform * (_bonnet_mount + direction.rotated(Vector3.UP, _look_yaw))
+			direction = Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(BONNET_PITCH_DEGREES + _bonnet_pitch_offset_deg))
+		elif not is_zero_approx(_bonnet_pitch_offset_deg):
+			direction = direction.rotated(Vector3.RIGHT, deg_to_rad(_bonnet_pitch_offset_deg))
+		return vehicle.global_transform * (mount + direction.rotated(Vector3.UP, _look_yaw))
 	return vehicle.global_position + _chase_target_offset()
 
 
@@ -264,19 +292,48 @@ func _chase_target_offset() -> Vector3:
 
 
 func _load_chase_profile() -> void:
-	_chase = _default_chase_dict()
-	_merge_chase_profile(_chase, CHASE_PROFILE)
-	_chase_close = _chase.duplicate(true)
+	_chase_base = _default_chase_dict()
+	_merge_chase_profile(_chase_base, CHASE_PROFILE)
+	_chase_close_base = _chase_base.duplicate(true)
 	if FileAccess.file_exists(CHASE_CLOSE_PROFILE):
-		_merge_chase_profile(_chase_close, CHASE_CLOSE_PROFILE)
+		_merge_chase_profile(_chase_close_base, CHASE_CLOSE_PROFILE)
 	if not vehicle.rally_profile_path.is_empty():
 		var override_dir := vehicle.rally_profile_path.get_base_dir()
 		var override_path := override_dir.path_join("chase_camera.json")
 		if FileAccess.file_exists(override_path):
-			_merge_chase_profile(_chase, override_path)
+			_merge_chase_profile(_chase_base, override_path)
 		var close_override_path := override_dir.path_join("chase_close_camera.json")
 		if FileAccess.file_exists(close_override_path):
-			_merge_chase_profile(_chase_close, close_override_path)
+			_merge_chase_profile(_chase_close_base, close_override_path)
+	_apply_camera_settings()
+
+
+func _apply_camera_settings() -> void:
+	_chase = _chase_base.duplicate(true)
+	_chase_close = _chase_close_base.duplicate(true)
+	_bonnet_height_offset_m = 0.0
+	_bonnet_forward_offset_m = 0.0
+	_bonnet_pitch_offset_deg = 0.0
+	_bonnet_fov_deg = base_field_of_view_degrees
+	var cfg := get_node_or_null("/root/CameraSettings")
+	if cfg == null:
+		return
+	for pair in [["chase", _chase], ["chase_close", _chase_close]]:
+		var cid: String = pair[0]
+		var target_profile: Dictionary = pair[1]
+		target_profile.framing.distance_m = maxf(0.1, float(target_profile.framing.distance_m) + float(cfg.call("get_value", cid, "distance_offset_m")))
+		target_profile.framing.height_m = float(target_profile.framing.height_m) + float(cfg.call("get_value", cid, "height_offset_m"))
+		target_profile.framing.fov_deg = float(cfg.call("get_value", cid, "fov_deg"))
+		var stiff := maxf(0.5, 1.0 + float(cfg.call("get_value", cid, "follow_stiffness_pct")) / 100.0)
+		target_profile.follow.yaw_response_s = float(target_profile.follow.yaw_response_s) / stiff
+		target_profile.follow.pitch_response_s = float(target_profile.follow.pitch_response_s) / stiff
+		target_profile.follow.roll_response_s = float(target_profile.follow.roll_response_s) / stiff
+	if float(_chase.framing.distance_m) < float(_chase_close.framing.distance_m) + 0.5:
+		_chase_close.framing.distance_m = maxf(0.1, float(_chase.framing.distance_m) - 0.5)
+	_bonnet_height_offset_m = float(cfg.call("get_value", "bonnet", "height_offset_m"))
+	_bonnet_forward_offset_m = float(cfg.call("get_value", "bonnet", "forward_offset_m"))
+	_bonnet_pitch_offset_deg = float(cfg.call("get_value", "bonnet", "pitch_offset_deg"))
+	_bonnet_fov_deg = float(cfg.call("get_value", "bonnet", "fov_deg"))
 
 
 func _default_chase_dict() -> Dictionary:
