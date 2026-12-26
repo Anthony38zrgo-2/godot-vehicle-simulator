@@ -11,8 +11,10 @@ const Cmr2PacenoteHud = preload("res://scripts/rally/cmr2_pacenote_hud.gd")
 const SeamlessVehicleLoop = preload("res://scripts/audio/seamless_vehicle_loop.gd")
 
 # Orchestrates CMR2 pacenote detection, queues, speech and HUD integration.
-const PROVENANCE_PATH := "res://sounds/banks/pacenotes/cmr2/es/provenance.json"
+const I18n = preload("res://scripts/ui/services/ui_localization_service.gd")
 const ES_SOUNDS_DIR := "res://sounds/banks/pacenotes/cmr2/es/"
+const EN_SOUNDS_DIR := "res://sounds/banks/pacenotes/cmr2/en/"
+var voice_locale := ""
 const TICK_RATE_HZ := 25.0
 const SECONDS_PER_TICK := 1.0 / TICK_RATE_HZ
 
@@ -34,8 +36,17 @@ var route_points: Array[Vector3] = []
 var route_distances: Array[float] = []
 var off_route: bool = false
 
-func _ready() -> void:
+func _enter_tree() -> void:
+	I18n.subscribe(_on_locale_changed)
 	_setup_audio()
+	_load_sound_bank()
+
+func _exit_tree() -> void:
+	I18n.unsubscribe(_on_locale_changed)
+
+func _on_locale_changed(_locale: String) -> void:
+	speech_queue.clear(audio_player)
+	audio_player.stream = null
 	_load_sound_bank()
 
 func configure(stage_data_path: String, reverse_points: Array = []) -> bool:
@@ -113,25 +124,41 @@ func _setup_audio() -> void:
 		add_child(audio_player)
 
 func _load_sound_bank() -> void:
-	if not FileAccess.file_exists(PROVENANCE_PATH):
-		push_error("CMR2 speech provenance missing: " + PROVENANCE_PATH)
-		return
-	var file := FileAccess.open(PROVENANCE_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary:
-		return
-	var doc: Dictionary = parsed
-	for item in doc.get("samples", []):
+	voice_locale = ""
+	var locale := I18n.get_locale()
+	if locale == "en":
+		sound_bank = _read_bank(EN_SOUNDS_DIR)
+		if not sound_bank.is_empty():
+			voice_locale = "en"
+			return
+		push_warning("English copilot unavailable in %s. Using Spanish." % EN_SOUNDS_DIR)
+	sound_bank = _read_bank(ES_SOUNDS_DIR)
+	if sound_bank.is_empty():
+		push_error("Spanish copilot bank incomplete")
+	else:
+		voice_locale = "es"
+
+func _read_bank(folder: String) -> Dictionary:
+	var manifest := folder.path_join("provenance.json")
+	if not FileAccess.file_exists(manifest):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest))
+	if not parsed is Dictionary or not parsed.get("samples") is Array:
+		return {}
+	var samples: Array = parsed["samples"]
+	var bank := {}
+	for item in samples:
 		if not item is Dictionary:
-			continue
+			return {}
 		var slot := int(item.get("slot", -1))
 		var filename := str(item.get("file", ""))
-		var wav_path := ES_SOUNDS_DIR + filename
-		var stream := SeamlessVehicleLoop.load_pcm(wav_path, false)
-		if stream != null:
-			sound_bank[slot] = stream
+		if slot < 0 or slot >= 59 or bank.has(slot):
+			return {}
+		var stream := SeamlessVehicleLoop.load_pcm(folder.path_join(filename), false)
+		if stream == null or stream.get_length() <= 0.0:
+			return {}
+		bank[slot] = stream
+	return bank if bank.size() == 59 else {}
 
 func advance(position: Vector3, dt: float) -> void:
 	if not active:

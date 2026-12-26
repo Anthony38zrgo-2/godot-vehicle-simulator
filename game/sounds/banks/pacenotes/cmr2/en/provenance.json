@@ -1,0 +1,447 @@
+{
+  "source": "Colin McRae Rally 2.0 / Extracted/codriver__englishspeech",
+  "placeholder": true,
+  "samples": [
+    {
+      "slot": 0,
+      "file": "one.wav",
+      "sha256": "ca99a5b2d1de2b206a3a2c77c6468cb3862e992285546393157c89ab80496647",
+      "original_sha256": "a2e922b52541e15b21d97064551312207722c7a0f1b8fe8802bcca15ea01ff82",
+      "remaster_gain_db": 2.604
+    },
+    {
+      "slot": 1,
+      "file": "two.wav",
+      "sha256": "2b5c819fe4df20e3fff44f912441a0ffc6c796de5bff2059b6d0bb9bc42fa339",
+      "original_sha256": "7b5e92c443fef6fc8ea9ea58121e86aa1d0e32e2597e8939f72eb76bda6240c9",
+      "remaster_gain_db": 1.964
+    },
+    {
+      "slot": 2,
+      "file": "three.wav",
+      "sha256": "1f849d80fead41136c132825a47821390f8a7378c0a4735699a46eaa3ddb3a56",
+      "original_sha256": "064bcacd98efcbe79fddc1643dc018e3f765d48ac04886e04972dd5258240f2a",
+      "remaster_gain_db": 3.075
+    },
+    {
+      "slot": 3,
+      "file": "four.wav",
+      "sha256": "4d725416221742b1a50ac4d8f60bac35d4349e8f2827d899319c7bc060fb3087",
+      "original_sha256": "07f0dba12c6c830fbfa903cc9107610296b781285166503dd77291286e5286c3",
+      "remaster_gain_db": 3.116
+    },
+    {
+      "slot": 4,
+      "file": "five.wav",
+      "sha256": "3302a373c7ca99d3c13c4224572c21ca60a489627df0cdaaf716a1d7619f86f7",
+      "original_sha256": "30ee81dfe2d74875f66cb01cb85fa22b03c9cd70100d5f01be3744ce26d347f5",
+      "remaster_gain_db": 6.085
+    },
+    {
+      "slot": 5,
+      "file": "six.wav",
+      "sha256": "2d88b733eed19e34d6ef2270ed2fc0753811b7060f0fa7aa7968073a72fd6f25",
+      "original_sha256": "f314dec2ae35a11ea7fd470f0ad45a55e2c495130f6a2fa096d4325b80c6f346",
+      "remaster_gain_db": 3.268
+    },
+    {
+      "slot": 6,
+      "file": "openhairpin.wav",
+      "sha256": "d870f5b487e9bd4d97f5c713160540261386f6c1b9555930cc4f1b489921e326",
+      "original_sha256": "1ab932b99333f93ba28b15c53d2afe5bac4f6f60c944cd59c86b9081eb298d2c",
+      "remaster_gain_db": 2.755
+    },
+    {
+      "slot": 7,
+      "file": "hairpin.wav",
+      "sha256": "b4701aff5fcb969bb5049a484c7cfc3eae562d7b2cb17bddc79b4a1c0ec534c4",
+      "original_sha256": "93efed1cb0fb4bdb6351bf7c2816052aed1af46758c6d273504485f194a35967",
+      "remaster_gain_db": 2.604
+    },
+    {
+      "slot": 8,
+      "file": "left.wav",
+      "sha256": "65c740a0d7873d169a9b23bac1e5d873fe3909581b7126eeec8050c11ebb9bb9",
+      "original_sha256": "4ab443e44b2b0052ff503f4412853211c493c8f1c07c8fbc37adcf3e36eac7d2",
+      "remaster_gain_db": 1.96
+    },
+    {
+      "slot": 9,
+      "file": "right.wav",
+      "sha256": "93cc0e024764d192b4f82d1f6ece3940609e109a9814bec1c855cea7f9ccd173",
+      "original_sha256": "95d291d147a2bafd7c135ad81f0305f54d36c003dce82f7e3f200081705a4444",
+      "remaster_gain_db": 2.643
+    },
+    {
+      "slot": 10,
+      "file": "long.wav",
+      "sha256": "11009614007783d414807e7b167bcc9e468cf273857702a7324a04aef7f2e110",
+      "original_sha256": "e85fcc6faaf24529d8694d841065f8ae182c52c2e8b17eedcf63d4891205dad7",
+      "remaster_gain_db": 3.801
+    },
+    {
+      "slot": 11,
+      "file": "opens.wav",
+      "sha256": "ca950b04f26010ad5b0fd1979c6718b9147d412159d1ad465e0ea592e0b17f2a",
+      "original_sha256": "def582ff02649d1bbb6a2e922bf951efd7832f8851ea2ed0a26dbead63033eee",
+      "remaster_gain_db": 3.249
+    },
+    {
+      "slot": 12,
+      "file": "tightens.wav",
+      "sha256": "fccc555776d326ca083711f1830580c6e4fad7829d0f42fd3ecf062eba81d1b3",
+      "original_sha256": "9d6b91dc38197ae6697c0d230956199c41d2ed71761de218d38f30e1bb4d8e23",
+      "remaster_gain_db": 2.317
+    },
+    {
+      "slot": 13,
+      "file": "go.wav",
+      "sha256": "ef44681646770ee2722cab712224ab799c8073e61457143858fe8db9b4652de2",
+      "original_sha256": "e0e2514bb7ede07c041757c5e364ccd7f2a60e03491235222ada8b60a0821647",
+      "remaster_gain_db": 3.092
+    },
+    {
+      "slot": 14,
+      "file": "and.wav",
+      "sha256": "dcd1cf4f33c1bbf33ef16fc66d51c7212003bc3d6c6259a5a2fa0752d4c48f0a",
+      "original_sha256": "3830d51032bf0cc4b37cbea382f7555dd46b105fd3f2e1e84335a72368d2662f",
+      "remaster_gain_db": 2.842
+    },
+    {
+      "slot": 15,
+      "file": "into.wav",
+      "sha256": "ffe9cd815494ac106c492e924092c37aaeb2fb973c4380e85969b121e57d993e",
+      "original_sha256": "914856cc8fe095fcabe9db9cc7af1e70a1634107375f319957cc0927037c47e9",
+      "remaster_gain_db": 2.492
+    },
+    {
+      "slot": 16,
+      "file": "30.wav",
+      "sha256": "d82749dbb015901310cb072844403776c8d1631836fa53ce61755005bc313c0b",
+      "original_sha256": "385a114fda6a2a704236f0d77b88b34b6d2501ba0059a24eccf65d65ab16a031",
+      "remaster_gain_db": 1.307
+    },
+    {
+      "slot": 17,
+      "file": "50.wav",
+      "sha256": "f64735d7a899f2dd3b72b9f017ed549ffbde7e773fbabdbc3efebe15e8b812b2",
+      "original_sha256": "11128bcbcb3fa968d0ae14beb5a47628f22c9f57c440ea90a4ed9e2f374eba62",
+      "remaster_gain_db": 2.588
+    },
+    {
+      "slot": 18,
+      "file": "70.wav",
+      "sha256": "ef50e786272cd1ff3df369b4a55326d9fa03d46a0b4c4de917ada9e869313d45",
+      "original_sha256": "85351129640f54f20a1d3ea0a439e9b703a325f4c87ab58a79a97aaef10c1f5a",
+      "remaster_gain_db": 2.692
+    },
+    {
+      "slot": 19,
+      "file": "100.wav",
+      "sha256": "de9d620c753ec06067e9fbc8f9f14b1db9790e92c7117dd9a27e7325f5d2ad1e",
+      "original_sha256": "c5c92fd79df879a34753672dfda1770a1d4015c45299f3aa74940483b667c3b2",
+      "remaster_gain_db": 2.844
+    },
+    {
+      "slot": 20,
+      "file": "120.wav",
+      "sha256": "869efe8fcedb48b180358f8a2bc872255077b6cfab6e94ccb0f686a16ba40f9d",
+      "original_sha256": "4c74db93141ba0c751670694263b317a8e7e648ad1369c447223f3f65209ec2d",
+      "remaster_gain_db": 2.947
+    },
+    {
+      "slot": 21,
+      "file": "150.wav",
+      "sha256": "b189f9a8dbab5e5075777f04e8afca3e320cf44ad696aee5e5acac4e77f2e6fd",
+      "original_sha256": "d19e27b11a622dd30c0ab68dc695a59d9a1db3abe871bbb186b8c96e3e748ab5",
+      "remaster_gain_db": 3.273
+    },
+    {
+      "slot": 22,
+      "file": "200.wav",
+      "sha256": "e7300aff8e41070445b078649cce8440607f69f6ef2135a8f6bf5646e9458503",
+      "original_sha256": "8ada06b4cabc787d54950c3f64352e5532ebe7e16bcfa2e96db26c70570533ee",
+      "remaster_gain_db": 2.88
+    },
+    {
+      "slot": 23,
+      "file": "over.wav",
+      "sha256": "daf626ddcb14707c76be799c33c44ac16d2ea41024286854af6fb4ecc0536614",
+      "original_sha256": "13f94a6babfc2817cfcd7d0b4a4ee3fb48f0029d19e08484d2e06d0d813a1ca0",
+      "remaster_gain_db": 3.374
+    },
+    {
+      "slot": 24,
+      "file": "crest.wav",
+      "sha256": "fa80d99192520e4e1c972d0c1d6d42d85c580aae6b628eb562690d0f33d86d55",
+      "original_sha256": "b7b1af04dc53868514d38bdff230a789efc0a0cbe2ce400e08764c71a9032570",
+      "remaster_gain_db": 2.63
+    },
+    {
+      "slot": 25,
+      "file": "jump.wav",
+      "sha256": "0ee2e4fcea524100b982829cb6b9ab94cb77a2ad29ebc3c4d944858d9aec620c",
+      "original_sha256": "8dd2d29b1d2e2caffeed4d0eb095b4f97a91e8ba4d2c3c68f924d49094b8601d",
+      "remaster_gain_db": 2.721
+    },
+    {
+      "slot": 26,
+      "file": "care.wav",
+      "sha256": "2e1d6ae5518e97cb3b05936724283c371e5520341302abba6f6bf6c064db45fd",
+      "original_sha256": "68b529ee5ff1483025fbc546ff00901fbdcb4138441977724428275b0bca65b3",
+      "remaster_gain_db": 2.315
+    },
+    {
+      "slot": 27,
+      "file": "caution.wav",
+      "sha256": "00cf9c3f17d75e1ee49ef75dae5bab27a3a2c34d2457ebbc2ff85945b7c1a567",
+      "original_sha256": "9f67cac474a07b591efe5c996c29b3964bca7bcf8950a53567494dd9fec31c90",
+      "remaster_gain_db": 2.141
+    },
+    {
+      "slot": 28,
+      "file": "long.wav",
+      "sha256": "11009614007783d414807e7b167bcc9e468cf273857702a7324a04aef7f2e110",
+      "original_sha256": "e85fcc6faaf24529d8694d841065f8ae182c52c2e8b17eedcf63d4891205dad7",
+      "remaster_gain_db": 3.801
+    },
+    {
+      "slot": 29,
+      "file": "turn.wav",
+      "sha256": "f218abd277c467575ca502b9b81f0fc0571b743b92135a2813f5c8bc3b7e8534",
+      "original_sha256": "42798e3539dcd0ba49040ebb44c9f870f2d51f88fb22a8b9efeb8299f2b765b5",
+      "remaster_gain_db": 3.763
+    },
+    {
+      "slot": 30,
+      "file": "narrows.wav",
+      "sha256": "42d7cfa3588cdddf5e3b95183947c47618a34ee795c7f7a88944ee69c9d64de1",
+      "original_sha256": "2ef40afce68e573118a83bd8222b5ee3e86e9ad38f7ea925ce9263162b0c69d8",
+      "remaster_gain_db": 3.022
+    },
+    {
+      "slot": 31,
+      "file": "through.wav",
+      "sha256": "e88b9b980845bf9012a81f597b91628831178e3d1decf80bae8a8c963b02d0fe",
+      "original_sha256": "3f6d4a6ad4b8e1f5d1ab85da5c78b647e31092a1193673ae796d954de80d5629",
+      "remaster_gain_db": 2.948
+    },
+    {
+      "slot": 32,
+      "file": "logs.wav",
+      "sha256": "9239cba6a5e4f0c34b316136de15c73801bea1b49a9002ab1c44c523ce4ef72c",
+      "original_sha256": "dcba5225d5d00b8073270b5abf3b35d6bc3f10d1239c8e107fc8c1f2142e859c",
+      "remaster_gain_db": 1.884
+    },
+    {
+      "slot": 33,
+      "file": "gate.wav",
+      "sha256": "789b39f96fb34734022ce5e25a854c70affeda5acae424c29bb48c2f1d0a5c58",
+      "original_sha256": "7b52ed2d799bcf758e6fbe5d59066a113baa0448f1d3c07c3f9ba7ef20f701c4",
+      "remaster_gain_db": 0.243
+    },
+    {
+      "slot": 34,
+      "file": "bridge.wav",
+      "sha256": "277d782758cfc64e652db86d52a99b18bf35738fe0d09397da1e3244986cbdfe",
+      "original_sha256": "3ed991392e9031b5479acbf5b473417f810925799d3f1b2b2df556b6441e1349",
+      "remaster_gain_db": 3.362
+    },
+    {
+      "slot": 35,
+      "file": "rocks.wav",
+      "sha256": "435f3eae7d07ae100e67d56a157457b08fc62113fb2ea7324dde683b5addfcc7",
+      "original_sha256": "a7bd51b3b2c794cc48a73e89b2f80495b063e8c9e152658242028520dff80607",
+      "remaster_gain_db": 2.572
+    },
+    {
+      "slot": 36,
+      "file": "post.wav",
+      "sha256": "f5caf1455d1f308ddf551515149f7a50f79f169534c05837c11ed28c6daeac72",
+      "original_sha256": "910fb23b4db3859114986b6a2178962217f2cf8c63ee95d97e228b7fa8f9c5db",
+      "remaster_gain_db": 4.466
+    },
+    {
+      "slot": 37,
+      "file": "ditch.wav",
+      "sha256": "24a41792bbc97f522faa2c2003f581e3077a871482324e072e436a9cadf59bf1",
+      "original_sha256": "41e3fc766c58092771ccc9436fd63d96900d299e1a914ffc0ecba7e671dc7452",
+      "remaster_gain_db": 2.45
+    },
+    {
+      "slot": 38,
+      "file": "mud.wav",
+      "sha256": "c97246002ca666c9af4cf50976222f0a1c36035b5244262cb2fd396c69c73e45",
+      "original_sha256": "9e70fb6879f777bd23c63201ee2fc5594471f212bed3f80386cf2306978a0e0e",
+      "remaster_gain_db": 2.639
+    },
+    {
+      "slot": 39,
+      "file": "ruts.wav",
+      "sha256": "787da8420bb7f53f18dcacefc2f2e16a179f310c9959cfb608c0fb6e3380f226",
+      "original_sha256": "ed2c57daed3b6b4413aa6ec49876d603961b78d2a908b4eddc028055fc6fe44f",
+      "remaster_gain_db": 3.865
+    },
+    {
+      "slot": 40,
+      "file": "ice.wav",
+      "sha256": "198573a8294fbd2375f54dd7c2f285fd53719472779614eb47ac496f1f18672c",
+      "original_sha256": "4248c0540cab5330b8177ad8a7ac57b91ca79e1c3a8dcfc75806ed057d94f6a8",
+      "remaster_gain_db": 2.951
+    },
+    {
+      "slot": 41,
+      "file": "badcamber.wav",
+      "sha256": "cddc95449327cade6fea6d7ec1e7096fc52ebea0fb8168ffa21d58227363bd05",
+      "original_sha256": "a6edb297c4a7f6fc82b27ab653b62c0e0189cbc04088655728d7008a84c4e1bf",
+      "remaster_gain_db": 2.654
+    },
+    {
+      "slot": 42,
+      "file": "rough.wav",
+      "sha256": "0969d179d1bbb7760235a07ea6662f6780c29ce4167899076dcfc0dbd5858140",
+      "original_sha256": "792a28b40a33e197d703b9b8d72772c1df2a89ffd90853fa32a879ab2a40e963",
+      "remaster_gain_db": 2.724
+    },
+    {
+      "slot": 43,
+      "file": "slippy.wav",
+      "sha256": "86d77779e9a0e5a8e3bcc59c6ffc8f33c56ee07e79ca24e500d344c34137743f",
+      "original_sha256": "92e9f0a85de5af9a2e53417e9197f6b4ee0d695cf754836b7f8e293e28ef9243",
+      "remaster_gain_db": 2.719
+    },
+    {
+      "slot": 44,
+      "file": "inside.wav",
+      "sha256": "bf2bebf3c7d31096877b8ce802769de826a0a6ec294a105bc5541aaf57a18176",
+      "original_sha256": "36eba0bf3f1aa185199a8d8ea18763f9b71fe4cdab288b1cb1d4d8afe0fafff0",
+      "remaster_gain_db": 3.286
+    },
+    {
+      "slot": 45,
+      "file": "outside.wav",
+      "sha256": "b24c1ebae2bc744f9fd23eae129dfbb36ab572f1bf01ea1c67a14a8787e3f2ba",
+      "original_sha256": "6b785b493af6320c052430fb170e802649614f048cb217a78927e17102d07c2d",
+      "remaster_gain_db": 3.378
+    },
+    {
+      "slot": 46,
+      "file": "dontcut.wav",
+      "sha256": "444094720b7034790ce777660d259a5beace28e3b01c01ce5bc1e602db3aee1e",
+      "original_sha256": "e99695d356aec734014f0dcd9e477d99f243376d9b70cb14060c10d8a7121bf7",
+      "remaster_gain_db": 2.896
+    },
+    {
+      "slot": 47,
+      "file": "ok.wav",
+      "sha256": "b43328bee336ca4c22da9a5924522fe7879e7f47d791500153cb4d779b0372fd",
+      "original_sha256": "d1cdb3d3e89599976f2e449ed7f746b5935d02822783f22bafd4b8070a3a49ad",
+      "remaster_gain_db": 1.77
+    },
+    {
+      "slot": 48,
+      "file": "stop_ditch.wav",
+      "sha256": "5546aab4b3b1053eb249d454c52b1a186abef9a131ea0404d3cdd7056d2c817a",
+      "original_sha256": "803a02108ada8c8384a55ea456ea0e0882da3eb5ae9f53fddd47142d7b86f085",
+      "remaster_gain_db": 2.136
+    },
+    {
+      "slot": 49,
+      "file": "onto_tarmac.wav",
+      "sha256": "cea273d3896f96a47b9eb37e8e8992167a7ae771556b0c815db5b3ac8d1fc102",
+      "original_sha256": "8375b9e4e57ce84a06e53b9f4c810f8b4861584f2f382327c55800f647f2d4b6",
+      "remaster_gain_db": 2.748
+    },
+    {
+      "slot": 50,
+      "file": "onto_snow.wav",
+      "sha256": "eb25ddfe141dab38bfec4b1f098576879daa178f87f621bf2fb2ff4bb6bafcd3",
+      "original_sha256": "005a17f50f88f621d32dea5a37c4528a783a2cff06a2ee6a6c3120b9cbe96f3b",
+      "remaster_gain_db": 1.887
+    },
+    {
+      "slot": 51,
+      "file": "onto_gravel.wav",
+      "sha256": "c43e16a54cd928e3d3e2356ea5da34e14e7eba377dc0122d52657de8531e5e2e",
+      "original_sha256": "4a88beeae23762da2c1a324024ef27e1b23a3e30de245133a899c89f693e66d4",
+      "remaster_gain_db": 2.613
+    },
+    {
+      "slot": 52,
+      "file": "onto_mud.wav",
+      "sha256": "8ed53baecaee681551afe4e63c5b82eb7664961ceca01e8658b86e2ea37a5ca6",
+      "original_sha256": "e4beb5a5932e1c373b8a9e02cadcabcc85aa1c6289e3a61fb52565f67c4dad1a",
+      "remaster_gain_db": 1.906
+    },
+    {
+      "slot": 53,
+      "file": "onto_ice.wav",
+      "sha256": "6fe694b59e281cc6c52547855ff016c97600db9d1268506fc4a06cfeaae66b82",
+      "original_sha256": "e6369d21765810bca9da5212ca38bc81594113d7afa1d3ff8c13af182bbc59d8",
+      "remaster_gain_db": 2.505
+    },
+    {
+      "slot": 54,
+      "file": "jump_maybe.wav",
+      "sha256": "06a974c211ea9cc8a12d34e3814f0cc7f7cdf81f3eebb2188331b1fdd88b4db1",
+      "original_sha256": "b51eda4ddbc407f50eee6aafd1f45d6727da04e3c369e3c901785dfea15281d2",
+      "remaster_gain_db": 2.828
+    },
+    {
+      "slot": 55,
+      "file": "straight.wav",
+      "sha256": "daa4c829651b3c03fe85a628acb8f28b4b219172833a9c57c9a0a7007236d225",
+      "original_sha256": "32362b8cf858d7f571f2969ae42db9bf3e208807921e0dfc4105143085c1a5ce",
+      "remaster_gain_db": 2.613
+    },
+    {
+      "slot": 56,
+      "file": "countdown_3.wav",
+      "sha256": "315f2631dd1253475491d40a78d6a9362035c9f61fd033459c347e1d3a5ceb28",
+      "original_sha256": "75f0e0ed161d16c159b3bef0054694866b036b66600d47d1e1b5d0c503aaea76",
+      "remaster_gain_db": 3.032
+    },
+    {
+      "slot": 57,
+      "file": "countdown_2.wav",
+      "sha256": "ffd48c5de2e2f89d77765dbc4f96d2f62975487284aaa72ed60191498cd947e4",
+      "original_sha256": "3f2fa5cfde360e106f6cc97a85bd1e9ef712eb395d8be25429d3c72f5819e82e",
+      "remaster_gain_db": 2.727
+    },
+    {
+      "slot": 58,
+      "file": "countdown_1.wav",
+      "sha256": "8c78fe57c735959940407335d7cf41a4ae2c1b38c0afa38a21048161ae9f5a6d",
+      "original_sha256": "3ad586cd9da71bd67349318754dd1c862eff6d1aa259deb7fb6a57e8caaeb3e5",
+      "remaster_gain_db": 1.608
+    }
+  ],
+  "unused_samples": [
+    {
+      "file": "cut.wav",
+      "sha256": "ac6b35cc0e0b277a9e0da0aa7818a2c061f38d49f0e362466a822732eecfe402",
+      "original_sha256": "f4a5cf35969e030a8117ffc7671996ecad7d14ae9691ececd6092461c52963be",
+      "remaster_gain_db": 2.739
+    }
+  ],
+  "processing": {
+    "source": "original_sha256",
+    "eq": [
+      {
+        "hz": 1900,
+        "gain_db": -4.0,
+        "q": 0.8
+      },
+      {
+        "hz": 3200,
+        "gain_db": -1.5,
+        "q": 1.0
+      }
+    ],
+    "rms_target_dbfs": -16,
+    "peak_ceiling_dbfs": -1,
+    "max_gain_db": 12.0412,
+    "method": "causal biquad EQ, per-file RMS gain bounded by peak; no resampling or compression",
+    "tool": "tools/rally/remaster_cmr2_copilot.py"
+  }
+}

@@ -1,11 +1,11 @@
 class_name UILocalizationService
 extends RefCounted
-## Data-driven UI localization service (ESP default / ENG) backed by JSON dictionaries
+## Data-driven UI localization service (ENG default / ESP) backed by JSON dictionaries
 ## under res://data/ui/i18n/ and persisted in user://ui_settings.json.
 
 const I18N_DIR := "res://data/ui/i18n/"
 const SETTINGS_PATH := "user://ui_settings.json"
-const DEFAULT_LOCALE := "es"
+const DEFAULT_LOCALE := "en"
 const SUPPORTED_LOCALES: Array[Dictionary] = [
 	{"id": "es", "code": "ESP", "label": "ESP"},
 	{"id": "en", "code": "ENG", "label": "ENG"},
@@ -90,7 +90,7 @@ static func get_locale_code() -> String:
 	for entry in SUPPORTED_LOCALES:
 		if str(entry["id"]) == _current_locale:
 			return str(entry["code"])
-	return "ESP"
+	return "ENG"
 
 
 static func set_locale(locale_code: String, persist: bool = true) -> bool:
