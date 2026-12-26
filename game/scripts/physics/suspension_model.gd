@@ -651,12 +651,53 @@ static func default_elastokinematics(
 ## Barra estabilizadora: rigidez = wheel rate * ratio geométrico.
 static func arb_stiffness_n_per_m(wheel_rate_n_per_m: float, ratio: float) -> float:
 	return maxf(float(wheel_rate_n_per_m), 0.0) * float(ratio)
+
+
+# Saved garage positions run from stiff (1) to soft (5).
+const RIDE_PRESETS := ["stiff", "semi_stiff", "balanced", "semi_soft", "soft"]
+const RIDE_FIELDS := ["height_delta_mm", "spring_factor", "bump_damping_factor",
+	"rebound_damping_factor", "bump_stop_factor"]
+
+
+static func validate_ride_presets(doc: Dictionary) -> String:
+	if not doc.has("ride_presets"):
+		return "" # Legacy profiles retain the original garage scaling.
+	if not doc.ride_presets is Dictionary:
+		return "suspension.ride_presets must be an object"
+	for id in RIDE_PRESETS:
+		var preset: Variant = doc.ride_presets.get(id)
+		if not preset is Dictionary:
+			return "Missing suspension.ride_presets." + id
+		for side in ["", "front", "rear"]:
+			if side != "" and not preset.has(side):
+				continue
+			var row: Variant = preset if side == "" else preset[side]
+			if not row is Dictionary:
+				return "Invalid ride preset override: %s.%s" % [id, side]
+			for field in RIDE_FIELDS:
+				if side != "" and not row.has(field):
+					continue
+				var value: Variant = row.get(field)
+				var path := "suspension.ride_presets.%s.%s %s" % [id, field, side]
+				if not (value is float or value is int) or not is_finite(float(value)):
+					return "Invalid number: " + path
+				var height: bool = field == "height_delta_mm"
+				if not height and value <= 0.0:
+					return "Expected positive factor: " + path
+				if id == "balanced" and value != (0.0 if height else 1.0):
+					return "Balanced must preserve stock settings: " + path
+	return ""
+
+
 func configure(
 	domains: Dictionary,
 	chassis_geometry: Dictionary,
 	resolved_mass: Dictionary,
 ) -> Dictionary:
 	var suspension_doc: Dictionary = domains.get("suspension", { }).get("suspension", { })
+	var preset_error := validate_ride_presets(suspension_doc)
+	if not preset_error.is_empty():
+		return {"ok": false, "error": preset_error}
 	var physical: Dictionary = suspension_doc.get("geometry_physical", { })
 	var filters_doc: Dictionary = domains.get("suspension_filters", { }).get(
 		"suspension_filters",

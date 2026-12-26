@@ -1,5 +1,12 @@
 {
   "suspension": {
+    "ride_presets": {
+      "soft": {"height_delta_mm": 10, "spring_factor": 0.9, "bump_damping_factor": 0.96, "rebound_damping_factor": 0.97, "bump_stop_factor": 1.0},
+      "semi_soft": {"height_delta_mm": 5.0, "spring_factor": 0.95, "bump_damping_factor": 0.98, "rebound_damping_factor": 0.985, "bump_stop_factor": 1.0},
+      "balanced": {"height_delta_mm": 0, "spring_factor": 1.0, "bump_damping_factor": 1.0, "rebound_damping_factor": 1.0, "bump_stop_factor": 1.0},
+      "semi_stiff": {"height_delta_mm": -5.0, "spring_factor": 1.05, "bump_damping_factor": 1.02, "rebound_damping_factor": 1.015, "bump_stop_factor": 1.0},
+      "stiff": {"height_delta_mm": -10, "spring_factor": 1.1, "bump_damping_factor": 1.04, "rebound_damping_factor": 1.03, "bump_stop_factor": 1.0}
+    },
     "contact_shape_count": 1,
     "contact_query_type": "ShapeCast3D",
     "front": {

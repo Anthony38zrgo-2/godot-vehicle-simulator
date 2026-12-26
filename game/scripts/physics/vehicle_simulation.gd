@@ -695,16 +695,24 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	var suspension: Dictionary = domains.get("suspension", { }).get("suspension", { })
 	var stock_geometry: Dictionary = setup_design_suspension.get("geometry_physical", {})
 	var suspension_index := int(effective_values["garage.suspension"]) - 1
-	var spring_factor: float = RallySetupCatalog.SPRING_FACTORS[suspension_index]
-	var damping_factor := lerpf(1.05, 0.95, suspension_index / 4.0)
-	var stop_factor := lerpf(1.10, 0.90, suspension_index / 4.0)
-	var height_delta := (suspension_index - 2) * 0.006
+	var presets: Dictionary = setup_design_suspension.get("ride_presets", {})
+	var preset: Dictionary = presets.get(VehicleSuspensionModel.RIDE_PRESETS[suspension_index], {})
 	for axle_index in 2:
 		var axle := "front" if axle_index == 0 else "rear"
+		var ride := preset.merged(preset.get(axle, {}), true)
+		# Legacy scales are relative to the retuned spring. Authored factors
+		# multiply the original final rates independently, including the stop.
+		var spring_factor := float(ride.get("spring_factor", RallySetupCatalog.SPRING_FACTORS[suspension_index]))
+		var frequency_factor := sqrt(spring_factor)
+		var bump_factor := float(ride.get("bump_damping_factor", frequency_factor * lerpf(1.05, 0.95, suspension_index / 4.0)))
+		var rebound_factor := float(ride.get("rebound_damping_factor", frequency_factor))
+		var stop_factor := float(ride.get("bump_stop_factor", spring_factor * lerpf(1.10, 0.90, suspension_index / 4.0)))
+		var height_delta := float(ride.get("height_delta_mm", (suspension_index - 2) * 6.0)) * 0.001
 		var trim: Dictionary = suspension.get(axle, { })
 		var stock: Dictionary = setup_design_suspension[axle]
 		var stock_elements: Dictionary = stock_geometry.get(axle, {})
-		var bump_stop_mult := float(stock_elements.get("bump_stop_mult", 1.0)) * stop_factor
+		var bump_stop_mult := float(stock_elements.get("bump_stop_mult", 1.0))
+		var stock_wheel_rate := 0.0
 		for wheel_index in ([0, 1] if axle_index == 0 else [2, 3]):
 			var parameters: Dictionary = suspension_model.axle_parameters[wheel_index]
 			parameters.camber = float(trim.get("camber", 0.0))
@@ -714,20 +722,22 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 				-height_delta, -float(parameters.droop_m) * 0.25, float(parameters.bump_m) * 0.25
 			)
 			var reference_mass := float(parameters.frequency_reference_mass_kg)
-			var frequency := float(stock.ride_frequency_hz) * sqrt(spring_factor)
+			var frequency := float(stock.ride_frequency_hz)
 			var rates := VehicleSuspensionModel.corner_rates(
 				reference_mass,
 				frequency,
 				float(stock.get("damping_ratio", 0.65)),
-				float(stock.get("bump_damp_multiplier", 1.0)) * damping_factor,
+				float(stock.get("bump_damp_multiplier", 1.0)),
 				float(stock.get("rebound_damp_multiplier", 1.0)),
 				bump_stop_mult
 			)
-			parameters.ride_frequency_hz = frequency
-			parameters.spring_rate = float(rates["spring_rate"])
-			parameters.bump_damping = float(rates["bump_damping"])
-			parameters.rebound_damping = float(rates["rebound_damping"])
-			parameters.bump_stop_stiffness = float(rates["bump_stop_stiffness"])
+			if wheel_index == axle_index * 2:
+				stock_wheel_rate = float(rates["spring_rate"])
+			parameters.ride_frequency_hz = frequency * frequency_factor
+			parameters.spring_rate = float(rates["spring_rate"]) * spring_factor
+			parameters.bump_damping = float(rates["bump_damping"]) * bump_factor
+			parameters.rebound_damping = float(rates["rebound_damping"]) * rebound_factor
+			parameters.bump_stop_stiffness = float(rates["bump_stop_stiffness"]) * stop_factor
 			suspension_model.axle_parameters[wheel_index] = parameters
 		var stock_bar: Dictionary = stock_geometry.get(axle + "_arb", {})
 		var stock_ratio := float(stock_bar.get("ratio", 0.0))
@@ -735,8 +745,7 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 		var target_ratio := stock_ratio * float(RallySetupCatalog.ARB_FACTORS[arb_index])
 		if stock_ratio <= 0.0:
 			target_ratio = maxf(2.0 - arb_index, 0.0) * 0.05
-		var spring_rate := float(suspension_model.axle_parameters[axle_index * 2].spring_rate)
-		var stiffness := VehicleSuspensionModel.arb_stiffness_n_per_m(spring_rate / spring_factor, target_ratio)
+		var stiffness := VehicleSuspensionModel.arb_stiffness_n_per_m(stock_wheel_rate, target_ratio)
 		if axle_index == 0:
 			suspension_model.front_arb_stiffness_n_per_m = stiffness
 		else:
