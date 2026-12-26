@@ -7,6 +7,7 @@ render_mode fog_disabled, specular_disabled, depth_draw_opaque;
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
 #include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
 #include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
+#define DEM_LINEAR
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
@@ -40,6 +41,7 @@ void fragment() {
 	if (n.y < 0.0) {
 		n = -n;
 	}
+	float fp = dem_footprint(p);
 	float horizontal_distance = distance(world_point.xz, CAMERA_POSITION_WORLD.xz);
 	float edge_noise = simplex_noise2(p.xz * 0.020 + vec2(11.3, 57.9)) * 0.65
 		+ simplex_noise2(rotate2d(p.xz, 0.80, 0.60) * 0.054 + vec2(43.1, 17.4)) * 0.35;
@@ -54,14 +56,15 @@ void fragment() {
 	}
 
 	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70
-		+ simplex_noise2(p_tex.xz * 0.72) * 0.30;
-	vec3 near_cover = ground_cover_varied(p_tex, n, patch, 0.0) * terrain_macro_tone(p_tex.xz);
+		+ mix(0.5, simplex_noise2(p_tex.xz * 0.72), noise_octave_weight(0.72, fp)) * 0.30;
+	vec3 near_cover = ground_cover_varied(p_tex, n, patch, fp) * terrain_macro_tone(p_tex.xz);
 	vec4 gis = grass_coverage(p_tex);
 	vec3 dem_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
 	vec3 dem_base = grass_macro_color(dem_weights) * mix(0.90, 1.08, patch);
-	ALBEDO = mix(dem_base, near_cover, smoothstep(0.0, 0.45, coverage));
+	float exposed;
+	ALBEDO = dem_slope(mix(dem_base, near_cover, smoothstep(0.0, 0.45, coverage)), p, n, fp, exposed);
 
 	float view_dist = length(VERTEX);
-	ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, view_dist, 0.0);
+	ALBEDO = ticlio_winter_ground(ALBEDO, world_point, n, view_dist, 0.0);
 	ROUGHNESS = 0.95;
 }

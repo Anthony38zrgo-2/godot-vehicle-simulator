@@ -67,9 +67,16 @@ void fragment() {
 		vec3 affine_delta = clamp(wp_affine - p, vec3(-2.5), vec3(2.5));
 		p_tex = p + affine_delta * v_psx_affine_weight;
 	}
+	if (terrain_mode == 0) {
+		p_tex = mix(p, p_tex, smoothstep(0.64, 0.94, abs(normalize(world_normal).y)));
+	}
 	vec2 tex_uv = psx_resolve_uv(UV);
 	vec3 n = normalize(world_normal);
 	float fine = simplex_noise2(p_tex.xz * 0.72);
+	float fp = dem_footprint(p);
+	if (terrain_mode == 0) {
+		fine = mix(0.5, fine, noise_octave_weight(0.72, fp));
+	}
 	float patch = simplex_noise2(p_tex.xz * 0.048) * 0.70 + fine * 0.30;
 	vec3 zone = zone_layers(UV2.y);
 
@@ -85,7 +92,7 @@ void fragment() {
 		float gravel = smoothstep(0.0, 0.085 + fine * 0.030, edge);
 		ALBEDO = mix(zone_shoulder(p_tex, zone), zone_texture(tex_uv, 0.0, 4.0, zone), gravel);
 	} else {
-		vec3 cover = ground_cover_varied(p_tex, n, patch, 0.0);
+		vec3 cover = ground_cover_varied(p_tex, n, patch, terrain_mode == 0 ? fp : 0.0);
 		cover_luma_ref = luma_rec709(cover);
 		if (terrain_mode == 1) {
 			const mat2 ROT_S = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
@@ -130,8 +137,9 @@ void fragment() {
 			grass_surface_mask = grass;
 			ALBEDO = mix(verge_base, cover, grass);
 		} else {
-			grass_surface_mask = 1.0;
-			ALBEDO = cover;
+			float exposed;
+			ALBEDO = dem_slope(cover, p, n, fp, exposed);
+			grass_surface_mask = 1.0 - exposed;
 		}
 	}
 
@@ -281,7 +289,7 @@ void fragment() {
 		road_specular = wet_opt.z * 0.65 * snow_suppress * (1.0 - emergent_stones * 0.50) * (1.0 - dry_clay_cov * 0.45);
 	} else if (terrain_mode != 2) {
 		float ditch = terrain_mode == 1 ? 1.0 - smoothstep(0.24, 0.73, UV2.x) : 0.0;
-		ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, length(VERTEX), ditch);
+		ALBEDO = ticlio_winter_ground(ALBEDO, world_point, n, length(VERTEX), ditch);
 	}
 
 	EMISSION = road_emission;

@@ -3,6 +3,7 @@
 
 group_uniforms terrain_biome;
 uniform sampler2DArray terrain_palette : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray dem_palette : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_gis : filter_linear, repeat_disable;
 uniform vec4 grass_gis_bounds;
 uniform vec3 grass_dense_tone : source_color = vec3(0.6196, 0.5294, 0.3882);   // #9E8763
@@ -12,7 +13,11 @@ uniform vec3 grass_mineral_tone : source_color = vec3(0.5608, 0.4000, 0.3333); /
 group_uniforms;
 
 vec3 palette_layer(vec2 uv, float layer) {
+	#ifdef DEM_LINEAR
+	return texture(dem_palette, vec3(uv, layer)).rgb;
+#else
 	return texture(terrain_palette, vec3(uv, layer)).rgb;
+#endif
 }
 
 vec3 palette_mix(vec2 uv, float first, float count, float mask) {
@@ -126,4 +131,27 @@ vec3 cut_rock(vec3 p, vec3 n, vec3 zone) {
 	return zone_texture(p.zy / 2.5 + terrain_warp(p.zy) * 0.75, 14.0, 3.0, zone) * weights.x
 		+ zone_texture(p.xz / 2.5 + terrain_warp(p.xz) * 0.75, 14.0, 3.0, zone) * weights.y
 		+ zone_texture(p.xy / 2.5 + terrain_warp(p.xy) * 0.75, 14.0, 3.0, zone) * weights.z;
+}
+
+
+// World-space scree and bedrock. Use the full pixel footprint on cliffs.
+float dem_footprint(vec3 p) {
+	return max(length(dFdx(p)), length(dFdy(p)));
+}
+
+vec3 dem_stone(vec3 p, vec3 w, float layer) {
+	return texture(dem_palette, vec3(p.zy, layer)).rgb * w.x
+		+ texture(dem_palette, vec3(p.xz, layer)).rgb * w.y
+		+ texture(dem_palette, vec3(p.xy, layer)).rgb * w.z;
+}
+
+vec3 dem_slope(vec3 cover, vec3 p, vec3 n, float fp, out float exposed) {
+	float slope = 1.0 - abs(n.y);
+	exposed = smoothstep(0.0603, 0.3572, slope);
+	vec3 w = triplanar_weights(n);
+	vec3 scree = dem_stone(p / 3.6, w, 17.0);
+	vec3 rock = dem_stone(p / 10.0, w, 15.0);
+	float bands = sin(dot(p, vec3(0.14, 0.73, -0.19))) * noise_octave_weight(0.13, fp);
+	rock *= 1.0 + 0.10 * bands * smoothstep(0.3572, 0.658, slope);
+	return mix(cover, mix(scree, rock, smoothstep(0.181, 0.658, slope)), exposed);
 }

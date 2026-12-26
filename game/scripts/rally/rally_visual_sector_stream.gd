@@ -2,12 +2,16 @@ extends Node3D
 class_name RallyVisualSectorStream
 ## Streams pre-cut terrain meshes while the stage's simulation stays resident.
 
+const CDI_RELIEF_STAGES := {
+	"cdi_stage1": "ss01", "cdi_stage2": "ss02",
+	"cdi_stage3": "ss03", "cdi_stage4": "ss04",
+}
 const LOAD_RADIUS_M := 450.0
 const RELEASE_RADIUS_M := 690.0
-const RIDGE_LOAD_M := 750.0
-const RIDGE_RELEASE_M := 950.0
+const RIDGE_LOAD_M := 1300.0
+const RIDGE_RELEASE_M := 1500.0
 const RIDGE_HEIGHT_M := 30.0
-const RIDGE_LIMIT := 3
+const RIDGE_LIMIT := 8
 const RIDGE_REFRESH_S := 0.20
 const START_RADIUS_M := 150.0
 const LOOK_AHEAD_S := 3.0
@@ -20,8 +24,8 @@ const CDI_ASPHALT := preload("res://shaders/terrain/road_asphalt.gdshader")
 const SURFACE_PSX_SNAP_RESOLUTION := Vector2(320.0, 240.0)
 const SURFACE_PSX_SNAP_STRENGTH := 0.25
 const SURFACE_PSX_AFFINE_STRENGTH := 0.45
-const REGIONAL_PSX_SNAP_STRENGTH := 0.40
-const REGIONAL_PSX_AFFINE_STRENGTH := 0.45
+const REGIONAL_PSX_SNAP_STRENGTH := 0.0
+const REGIONAL_PSX_AFFINE_STRENGTH := 0.0
 const ShaderEnvironmentBus := preload("res://scripts/shaders/shader_environment_bus.gd")
 const ShaderPresetResolver := preload("res://scripts/shaders/shader_preset_resolver.gd")
 const ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_factory.gd")
@@ -41,10 +45,10 @@ const CDI_LAYERS := [
 
 var _vehicle: RigidBody3D
 var _sectors: Array[Dictionary] = []
-var _ticlio_stream := false
+var _corridor_id := ""
 var _ridge_timer := 0.0
 var _ridge_paths := {}
-var _ridge_only := {}
+var _corridor_tiles: Dictionary[String, Node3D] = {}
 var _pending := {}
 var _preparing := {}
 var _active := {}
@@ -59,6 +63,7 @@ var _in_initial_configure: bool = false
 var _sector_dir := ""
 var _cell_m := 256.0
 var terrain_palette: Texture2DArray
+var _cdi_relief: ArrayMesh
 var use_cdi_gravel_road := true
 var road_wetness: RallyTerrainWetness
 var _asphalt_material: ShaderMaterial
@@ -99,6 +104,11 @@ func load_cdi_palette(stage_dir: String) -> bool:
 	if ichu_color_seed == Vector2.ZERO and not stage_name.is_empty():
 		var h := hash(stage_name + "_ichu")
 		ichu_color_seed = Vector2(float(h & 0x3FF) * 0.73, float((h >> 10) & 0x3FF) * 0.73)
+	_cdi_relief = null
+	if CDI_RELIEF_STAGES.has(stage_name):
+		_cdi_relief = load("res://data/rally/%s_dem.res" % CDI_RELIEF_STAGES[stage_name]) as ArrayMesh
+		if _cdi_relief == null:
+			return false
 	if stage_name == "cdi_stage4":
 		ichu_biome_preset = "terrain.biome.ticlio_winter"
 	var mask_dir := stage_dir.path_join("puna_seca")
@@ -613,7 +623,7 @@ func grass_gis_at(point: Vector3) -> Color:
 func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m: float) -> bool:
 	_vehicle = vehicle
 	_sector_dir = index_path.get_base_dir()
-	_ticlio_stream = _sector_dir.get_base_dir().get_file() == "cdi_stage4"
+	_corridor_id = CDI_RELIEF_STAGES.get(_sector_dir.get_base_dir().get_file(), "")
 	_cell_m = cell_m
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_path))
 	if not data is Dictionary or data.get("sectors", []).is_empty():
@@ -628,10 +638,13 @@ func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m:
 			"path": index_path.get_base_dir().path_join(str(sector.file)),
 			"rect": Rect2(lower[0], lower[2], upper[0] - lower[0], upper[2] - lower[2]),
 		})
+	if not _corridor_id.is_empty() and not _install_cdi_corridor():
+		return false
+	var start_radius := LOAD_RADIUS_M if not _corridor_id.is_empty() else START_RADIUS_M
 	var start := Vector2(spawn.x, spawn.z)
 	var required: Array[String] = []
 	for sector in _sectors:
-		if _distance_sq(start, sector.rect) <= START_RADIUS_M * START_RADIUS_M:
+		if _distance_sq(start, sector.rect) <= start_radius * start_radius:
 			required.append(sector.path)
 	if required.is_empty():
 		push_error("No terrain sector covers the stage start")
@@ -647,6 +660,8 @@ func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m:
 				required.remove_at(i)
 		await get_tree().process_frame
 	_in_initial_configure = false
+	if not _corridor_id.is_empty():
+		_refresh_ridges(spawn, get_viewport().get_camera_3d())
 	_update_regional_lighting(0.0)
 	set_process(true)
 	print("RALLY_VISUAL_STREAM_READY active=", _active.size(), " total=", _sectors.size())
@@ -780,7 +795,7 @@ func _process(_delta: float) -> void:
 	var point := _vehicle.global_position
 	var effective_velocity := prediction_velocity_override if prediction_velocity_override_enabled else _vehicle.linear_velocity
 	var velocity := effective_velocity * LOOK_AHEAD_S
-	if _ticlio_stream:
+	if not _corridor_id.is_empty():
 		_ridge_timer -= _delta
 		if _ridge_timer <= 0.0:
 			_ridge_timer = RIDGE_REFRESH_S
@@ -885,7 +900,9 @@ func _update_regional_lighting(delta: float) -> void:
 		_light_refresh -= delta
 		if _light_refresh <= 0.0 or _lights.any(func(l: Node) -> bool: return not is_instance_valid(l)):
 			var scope := get_tree().current_scene if get_tree() != null else null
-			_lights = scope.find_children("*", "DirectionalLight3D", true, false) if scope != null else []
+			_lights.clear()
+			if scope != null:
+				_lights = scope.find_children("*", "DirectionalLight3D", true, false)
 			_light_refresh = 2.0
 		var my_world := get_world_3d()
 		for node in _lights:
@@ -933,33 +950,74 @@ func _ridge_in_view(bounds: AABB, planes: Array[Plane]) -> bool:
 	return true
 
 
+# The visual-only corridor stays resident. It never registers factories or
+# colliders, and cannot consume a loading slot needed by a full-detail tile.
+func _install_cdi_corridor() -> bool:
+	var packed := load("res://data/rally/%s_corridor.scn" % _corridor_id) as PackedScene
+	if packed == null:
+		return false
+	var corridor := packed.instantiate() as Node3D
+	for sector in _sectors:
+		var path: String = sector.path
+		var tile := corridor.get_node_or_null(path.get_file().get_basename()) as Node3D
+		if tile == null:
+			push_error("Missing CDI corridor tile: " + path)
+			corridor.free()
+			_corridor_tiles.clear()
+			return false
+		_corridor_tiles[path] = tile
+		for part: MeshInstance3D in tile.get_children():
+			var mesh := part.mesh as ArrayMesh
+			for surface in mesh.get_surface_count():
+				var key := mesh.surface_get_name(surface)
+				var mat: Material = _guardrail_materials.get(key)
+				if key == "ticlio_v_drainage":
+					mat = _drainage_material()
+				elif mat == null and terrain_palette != null:
+					mat = _terrain_blend_for(key)
+				part.set_surface_override_material(surface, mat)
+	add_child(corridor)
+	return true
+
+
+func _set_ridge_detail(path: String, enabled: bool) -> void:
+	var tile := _corridor_tiles[path]
+	if tile.has_node("Ridge"):
+		tile.get_node("Ridge").visible = enabled
+		tile.get_node("Far").visible = not enabled
+
+
 func _refresh_ridges(position_3d: Vector3, camera: Camera3D) -> void:
-	if camera == null:
-		_ridge_paths.clear()
-		return
-	var planes := camera.get_frustum()
+	var planes: Array[Plane] = []
+	if camera != null:
+		planes = camera.get_frustum()
 	var point := Vector2(position_3d.x, position_3d.z)
 	var ranked: Array[Dictionary] = []
 	for sector in _sectors:
 		var path: String = sector.path
+		if camera == null or _active.has(path) or not _corridor_tiles[path].has_node("Ridge"):
+			continue
 		var dist_sq := _distance_sq(point, sector.rect)
-		if dist_sq <= LOAD_RADIUS_M * LOAD_RADIUS_M or dist_sq > RIDGE_RELEASE_M * RIDGE_RELEASE_M or _failed.has(path):
-			continue
-		var resident := _active.has(path) or _pending.has(path) or _preparing.has(path)
-		if resident and not _ridge_only.has(path) and dist_sq <= RELEASE_RADIUS_M * RELEASE_RADIUS_M:
-			continue # Already retained by the normal streaming window.
 		var bounds: AABB = sector.bounds
-		var elevated := bounds.end.y >= position_3d.y + RIDGE_HEIGHT_M
-		var visible_ridge := elevated and dist_sq <= RIDGE_LOAD_M * RIDGE_LOAD_M and _ridge_in_view(bounds, planes)
-		if not visible_ridge and not (resident and (_ridge_paths.has(path) or elevated)):
+		var retained := _ridge_paths.has(path)
+		var radius := RIDGE_RELEASE_M if retained else RIDGE_LOAD_M
+		if dist_sq > radius * radius or bounds.end.y < position_3d.y + RIDGE_HEIGHT_M:
 			continue
-		# Prefer visible ridges, with a small margin against swapping at equal distances.
-		var score := sqrt(dist_sq) - (40.0 if resident else 0.0)
-		ranked.append({"path": path, "score": score if visible_ridge else score + RIDGE_RELEASE_M})
+		var in_view := _ridge_in_view(bounds, planes)
+		if in_view or retained:
+			var score := sqrt(dist_sq) - (40.0 if retained else 0.0)
+			ranked.append({"path": path, "score": score if in_view else score + RIDGE_RELEASE_M})
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score < b.score)
-	_ridge_paths.clear()
+	var selected := {}
 	for i in mini(RIDGE_LIMIT, ranked.size()):
-		_ridge_paths[ranked[i].path] = true
+		selected[ranked[i].path] = true
+	for path: String in _ridge_paths:
+		if not selected.has(path):
+			_set_ridge_detail(path, false)
+	for path: String in selected:
+		if not _ridge_paths.has(path):
+			_set_ridge_detail(path, true)
+	_ridge_paths = selected
 
 
 func _tick(point: Vector2, look_ahead: Vector2) -> void:
@@ -968,8 +1026,6 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 	if perf_telemetry_enabled:
 		_ensure_perf_frame()
 	var candidates: Array[Dictionary] = []
-	var ridge_candidate := ""
-	var ridge_distance := INF
 	var keep := {}
 	for sector in _sectors:
 		var here := _distance_sq(point, sector.rect)
@@ -981,18 +1037,6 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 		var already_requested := _active.has(path) or _preparing.has(path) or _pending.has(path) or _failed.has(path)
 		if nearby and not already_requested:
 			candidates.append({"path": path, "priority": minf(here, future + 10000.0)})
-		if not _ticlio_stream:
-			continue
-		if nearby:
-			_ridge_only.erase(path)
-		elif _ridge_paths.has(path) and here <= RIDGE_RELEASE_M * RIDGE_RELEASE_M:
-			keep[path] = true
-			if not already_requested and here <= RIDGE_LOAD_M * RIDGE_LOAD_M and here < ridge_distance:
-				ridge_candidate = path
-				ridge_distance = here
-		elif _ridge_only.has(path):
-			keep.erase(path)
-			_ridge_only.erase(path)
 
 	# 1. Retire sectors outside keep (decoupled from _active so quick reentry never collides).
 	var release_t0 := Time.get_ticks_usec() if perf_telemetry_enabled else 0
@@ -1000,6 +1044,8 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 		if not keep.has(path):
 			var node: Node3D = _active[path]
 			_active.erase(path)
+			if not _corridor_id.is_empty():
+				_corridor_tiles[path].show()
 			if is_instance_valid(node):
 				node.visible = false
 				_detach_objects(path, node)
@@ -1072,10 +1118,6 @@ func _tick(point: Vector2, look_ahead: Vector2) -> void:
 
 	# 5. Queue new background loads prioritized by distance/lookahead.
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)
-	# Only use an idle queue. Leave a request slot free for the road ahead.
-	if ridge_candidate != "" and candidates.is_empty() and _pending.is_empty() and _preparing.is_empty():
-		_ridge_only[ridge_candidate] = true
-		candidates.append({"path": ridge_candidate})
 	for candidate in candidates:
 		if _pending.size() >= MAX_REQUESTS:
 			break
@@ -1192,6 +1234,9 @@ func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> vo
 		if cursor >= factories.size():
 			var ready_node := state["instance"] as Node3D
 			if ready_node != null:
+				# The incoming tile stays hidden throughout preparation.
+				if not _corridor_id.is_empty():
+					_corridor_tiles[path].hide()
 				ready_node.visible = true
 			_active[path] = state["instance"]
 			_preparing.erase(path)
@@ -1212,8 +1257,60 @@ static func _count_subtree_nodes(root: Node) -> int:
 	return total
 
 
+# Imported DEM faces have split vertices. Weld only shading across material
+# boundaries, keeping sharp breaks (>45 degrees) and all positions intact.
+func _smooth_dem(source: ArrayMesh) -> ArrayMesh:
+	var surfaces: Array[Array] = []
+	var adjacent := {}
+	for i in source.get_surface_count():
+		var arrays := source.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		surfaces.append(arrays)
+		for j in points.size():
+			var key := Vector3i((points[j] * 100.0).round())
+			if not adjacent.has(key):
+				adjacent[key] = []
+			adjacent[key].append(normals[j])
+	var result := ArrayMesh.new()
+	for i in surfaces.size():
+		var arrays := surfaces[i]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for j in points.size():
+			var key := Vector3i((points[j] * 100.0).round())
+			var total := Vector3.ZERO
+			for other: Vector3 in adjacent[key]:
+				if normals[j].dot(other) >= 0.7071:
+					total += other
+			if not total.is_zero_approx():
+				normals[j] = total.normalized()
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		result.add_surface_from_arrays(source.surface_get_primitive_type(i), arrays)
+		result.surface_set_material(i, source.surface_get_material(i))
+	result.shadow_mesh = source.shadow_mesh
+	return result
+
+
+func _drainage_material() -> StandardMaterial3D:
+	if _ticlio_drainage_material == null:
+		_ticlio_drainage_material = StandardMaterial3D.new()
+		_ticlio_drainage_material.albedo_texture = load("res://assets/rally/cdi_stage4/cuneta_v.png") as Texture2D
+		_ticlio_drainage_material.albedo_color = Color(0.84, 0.82, 0.79)
+		_ticlio_drainage_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+		_ticlio_drainage_material.roughness = 0.95
+	return _ticlio_drainage_material
+
+
 func tune_materials(root: Node) -> void:
 	for terrain in root.find_children("*", "MeshInstance3D", true, false):
+		if _cdi_relief != null:
+			# A single indexed surface owns both distance ranges in CDI.
+			if terrain.name == "Rajuntay DEM fondo":
+				terrain.hide()
+				continue
+			if terrain.name == "Rajuntay Regional DEM":
+				terrain.mesh = _cdi_relief
 		if terrain.name == "Guardarrail":
 			for surface in terrain.mesh.get_surface_count():
 				var original: Material = terrain.mesh.surface_get_material(surface)
@@ -1223,16 +1320,12 @@ func tune_materials(root: Node) -> void:
 			continue
 		var blend := _terrain_blend_for(str(terrain.name)) if terrain_palette != null else null
 		if blend != null:
+			if terrain.name in ["Ladera DSM", "Rajuntay DEM fondo"] and terrain.mesh is ArrayMesh:
+				terrain.mesh = _smooth_dem(terrain.mesh)
 			for surface in terrain.mesh.get_surface_count():
 				var original: Material = terrain.mesh.surface_get_material(surface)
 				if original != null and original.resource_name == "ticlio_v_drainage":
-					if _ticlio_drainage_material == null:
-						_ticlio_drainage_material = StandardMaterial3D.new()
-						_ticlio_drainage_material.albedo_texture = load("res://assets/rally/cdi_stage4/cuneta_v.png") as Texture2D
-						_ticlio_drainage_material.albedo_color = Color(0.84, 0.82, 0.79)
-						_ticlio_drainage_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-						_ticlio_drainage_material.roughness = 0.95
-					terrain.set_surface_override_material(surface, _ticlio_drainage_material)
+					terrain.set_surface_override_material(surface, _drainage_material())
 				else:
 					terrain.set_surface_override_material(surface, blend)
 			continue
@@ -1286,9 +1379,16 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = CDI_REGIONAL if shader_mode == 4 else (CDI_BACKDROP if shader_mode == 3 else CDI_TERRAIN)
 	if shader_mode == 4:
+		material.set_shader_parameter("cdi_relief", _cdi_relief != null)
 		_apply_surface_psx_params(material, REGIONAL_PSX_SNAP_STRENGTH, REGIONAL_PSX_AFFINE_STRENGTH)
+	elif shader_mode == 3:
+		_apply_surface_psx_params(material, 0.05, 0.0)
+	elif shader_mode == 0:
+		_apply_surface_psx_params(material, 0.15, 0.10)
 	else:
 		_apply_surface_psx_params(material)
+	if shader_mode in [0, 3, 4]:
+		material.set_shader_parameter("dem_palette", terrain_palette)
 	material.set_shader_parameter("terrain_palette", terrain_palette)
 	material.set_shader_parameter("grass_gis", _grass_gis)
 	material.set_shader_parameter("grass_gis_bounds", _grass_gis_bounds)
