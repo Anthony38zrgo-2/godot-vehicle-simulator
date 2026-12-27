@@ -58,6 +58,7 @@ position = Vector3(0.458, 0.55, -1.71)
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("8_vfx")
+exhaust_tips = PackedVector3Array(-0.305, 0.274, 1.898)
 
 [node name="WheelFrontLeft" type="Node3D" parent="."]
 

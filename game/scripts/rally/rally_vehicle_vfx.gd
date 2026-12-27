@@ -66,7 +66,8 @@ const LANDING_DUST_TINTS := {
 @export_range(0.0, 1.5, 0.025) var intensity: float = 0.975
 @export var enabled: bool = true
 @export var soften_wheel_intersections: bool = true
-@export var exhaust_tip := Vector3(-0.43, 0.23, 1.95)
+## Outlet centers in vehicle-local coordinates, one per tailpipe.
+@export var exhaust_tips := PackedVector3Array([Vector3(-0.43, 0.23, 1.95)])
 
 var vehicle: RallyEscortVehicle
 var wheel_previous_surface: Array[String] = ["", "", "", ""]
@@ -129,6 +130,7 @@ func _ready() -> void:
 	add_child(tire_tracks)
 	wheel_particles = WHEEL_PARTICLES.new()
 	wheel_particles.name = "WheelParticles"
+	wheel_particles.backfire_anchor = self
 	add_child(wheel_particles)
 	vehicle.backfire_triggered.connect(emit_backfire)
 	vehicle.tyre_contact_impact.connect(emit_landing_dust)
@@ -443,20 +445,21 @@ func _update_exhaust() -> void:
 	if powertrain.engine_rpm < powertrain.idle_rpm * 1.15:
 		return
 	exhaust_ticks = 7
-	var tip := vehicle.to_global(exhaust_tip)
 	var velocity := vehicle.global_basis.z * 1.4 + Vector3.UP * 0.22
-	wheel_particles.emit_particle(WHEEL_PARTICLES.Kind.EXHAUST, TIRE_SMOKE, tip, velocity, tip - Vector3.UP, Vector3.UP)
+	for outlet in exhaust_tips:
+		var tip := vehicle.to_global(outlet)
+		wheel_particles.emit_particle(WHEEL_PARTICLES.Kind.EXHAUST, TIRE_SMOKE, tip, velocity, tip - Vector3.UP, Vector3.UP)
 
 
 func emit_backfire() -> void:
 	if not enabled or intensity <= 0.0 or vehicle.freeze:
 		return
-	var rearward := vehicle.global_basis.z
-	var tip := vehicle.to_global(exhaust_tip)
-	wheel_particles.emit_particle(
-		WHEEL_PARTICLES.Kind.BACKFIRE, BACKFIRE, tip + rearward * 0.13,
-		rearward, tip - Vector3.UP, Vector3.UP
-	)
+	# The flash batch follows the car. Keep its particles in local space.
+	for outlet in exhaust_tips:
+		wheel_particles.emit_particle(
+			WHEEL_PARTICLES.Kind.BACKFIRE, BACKFIRE, outlet + Vector3.BACK * 0.05,
+			Vector3.ZERO, outlet - Vector3.UP, Vector3.UP
+		)
 
 
 func update_wheel(index: int, wetness: float) -> void:

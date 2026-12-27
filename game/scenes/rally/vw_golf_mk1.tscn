@@ -43,7 +43,7 @@ glass_reflection_mask = ExtResource("glass_mask")
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("8_vfx")
-exhaust_tip = Vector3(-0.38, 0.20, 1.75)
+exhaust_tips = PackedVector3Array(-0.498, 0.256, 1.773)
 
 [node name="WheelFrontLeft" type="Node3D" parent="."]
 

@@ -367,6 +367,7 @@ class Particle:
 			particle.visual_dirty = true
 
 var particles: Array[Particle] = []
+var backfire_anchor: Node3D
 var batches: Dictionary = { }
 var batch_kinds: Dictionary = { }
 var active_slots: Array[int] = []
@@ -913,7 +914,7 @@ func _make_batch(texture: Texture2D, kind: Kind) -> void:
 		if texture.resource_path.begins_with("res://assets/vfx/cmr4/") or bool(texture.get_meta("proc_sprite", false)):
 			frames = 1.0
 		material.set_shader_parameter("sprite_frames", frames)
-		if kind == Kind.RAIN_SPLAT or texture.resource_path.ends_with("splat.png"):
+		if kind in [Kind.RAIN_SPLAT, Kind.BACKFIRE] or texture.resource_path.ends_with("splat.png"):
 			material.set_shader_parameter("body_exclusion_strength", 0.0)
 		_apply_material_style(material, kind)
 	else:
@@ -932,7 +933,10 @@ func _make_batch(texture: Texture2D, kind: Kind) -> void:
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = batch
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+	if kind == Kind.BACKFIRE and backfire_anchor != null:
+		backfire_anchor.add_child(instance)
+	else:
+		add_child(instance)
 	batches[texture] = batch
 	batch_kinds[texture] = kind
 	if _rust_core != null:

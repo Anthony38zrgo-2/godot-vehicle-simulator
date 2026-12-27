@@ -44,6 +44,7 @@ glass_full_surface = true
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("vfx")
+exhaust_tips = PackedVector3Array(0.001, 0.28, 1.585)
 
 [node name="WheelFrontLeft" type="Node3D" parent="."]
 

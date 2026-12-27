@@ -37,6 +37,7 @@ script = ExtResource("toon")
 pixel_albedo = true
 banded_paint_materials = PackedStringArray("AlpineA110_Stylized_PSX", "Alpine_Cristales_y_Juntas")
 banded_paint_mask = ExtResource("paint_mask")
+banded_paint_downward_normal = 0.88
 banded_paint_height_range = Vector2(0.28, 0.72)
 banded_paint_end_drop = Vector2(0.045, 0.025)
 glass_reflection_materials = PackedStringArray("AlpineA110_Stylized_PSX", "Alpine_Cristales_y_Juntas")
@@ -53,6 +54,7 @@ position = Vector3(0.59, 0.51, -1.87)
 
 [node name="VehicleVFX" type="Node3D" parent="."]
 script = ExtResource("vfx")
+exhaust_tips = PackedVector3Array(0.1764, 0.2686, 1.9566, 0.252, 0.2686, 1.9559)
 
 [node name="WheelFrontLeft" type="Node3D" parent="."]
 
