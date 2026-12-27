@@ -21,7 +21,8 @@ float hash13(vec3 p) {
 }
 
 float hash21_sin(vec2 cell) {
-	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	// Use FP16-safe hash12 so Forward Mobile (mediump) never overflows sin(...) * 43758.5453 into grid blocks.
+	return hash12(cell);
 }
 
 float value_noise2(vec2 p) {
