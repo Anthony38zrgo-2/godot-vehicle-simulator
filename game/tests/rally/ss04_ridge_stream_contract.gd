@@ -21,11 +21,20 @@ func run() -> void:
 	if not stream.load_cdi_palette(INDEX.get_base_dir().get_base_dir()) or not stream.load_cdi_asphalt(-1, true):
 		quit(1)
 		return
+	var visual := (load("res://assets/rally/cdi_stage4/cdi_stage4_visual.glb") as PackedScene).instantiate()
+	root.add_child(visual)
+	stream.tune_materials(visual)
+	var strip := visual.find_child("Rajuntay DEM fondo", true, false) as MeshInstance3D
+	var regional := visual.find_child("Rajuntay Regional DEM", true, false) as MeshInstance3D
+	var strip_mesh := strip.mesh
+	var regional_mesh := regional.mesh
 	if not await stream.configure(INDEX, car, spawn, 192.0):
 		quit(1)
 		return
 	stream.set_process(false)
 	var ok := stream._corridor_id == "ss04" and stream._corridor_tiles.size() == stream._sectors.size()
+	ok = ok and strip_mesh.resource_path == "res://data/rally/ss04_seam_strip.res"
+	ok = ok and regional_mesh.resource_path == "res://data/rally/ss04_seam_regional.res"
 	for sector in stream._sectors:
 		if stream._distance_sq(Vector2(spawn.x, spawn.z), sector.rect) <= 450.0 * 450.0:
 			ok = ok and stream._active.has(sector.path)
@@ -61,6 +70,8 @@ func run() -> void:
 		for frame in 100:
 			stream._process(0.05)
 			await process_frame
+			ok = ok and strip.is_visible_in_tree() and strip.mesh == strip_mesh
+			ok = ok and regional.is_visible_in_tree() and regional.mesh == regional_mesh
 			for path: String in stream._corridor_tiles:
 				var tile: Node3D = stream._corridor_tiles[path]
 				ok = ok and tile.is_visible_in_tree() != stream._active.has(path)
@@ -74,6 +85,7 @@ func run() -> void:
 	stream._refresh_ridges(Vector3.ZERO, null)
 	ok = ok and stream._ridge_paths.is_empty() and peak == Stream.RIDGE_LIMIT
 	print("SS04_RIDGE_STREAM ", "PASS" if ok else "FAIL", " peak=", peak)
+	visual.queue_free()
 	stream.queue_free()
 	car.queue_free()
 	camera.queue_free()

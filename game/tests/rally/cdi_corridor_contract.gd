@@ -39,7 +39,8 @@ func check_stage(number: int) -> bool:
 	var original_far := regional.mesh
 	stream.tune_materials(scene)
 	var ok := backdrop.visible and regional.visible and original_mid != original_far
-	ok = ok and backdrop.mesh == original_mid and regional.mesh == original_far
+	var joined := number != 4 or stream.active_terrain_continuity_variant() == "ab"
+	ok = ok and (backdrop.mesh != original_mid) == joined and (regional.mesh != original_far) == joined
 	var mat := regional.get_active_material(0) as ShaderMaterial
 	var mid := backdrop.get_active_material(0) as ShaderMaterial
 	var expected_regional := Stream.CDI_REGIONAL_LIT if stream.active_terrain_continuity_variant() == "ab" else Stream.CDI_REGIONAL
@@ -47,6 +48,14 @@ func check_stage(number: int) -> bool:
 	ok = ok and is_equal_approx(mid.get_shader_parameter("psx_snap_strength"), 0.25)
 	ok = ok and is_equal_approx(mat.get_shader_parameter("psx_snap_strength"), 0.40)
 	ok = ok and mat.get_shader_parameter("ticlio_snow_enabled") == (number == 4)
+	if joined:
+		var prefix := "res://data/rally/ss%02d_seam_" % number
+		ok = ok and backdrop.mesh.resource_path == prefix + "strip.res"
+		ok = ok and regional.mesh.resource_path == prefix + "regional.res"
+		ok = ok and mid.get_shader_parameter("permanent_seam") == true
+		ok = ok and mid.get_shader_parameter("regional_snap_strength") == mat.get_shader_parameter("psx_snap_strength")
+		ok = ok and regional.mesh.surface_get_array_index_len(0) < original_far.surface_get_array_index_len(0)
+		ok = ok and regional.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] == original_far.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var spawn := Vector3(route[0][0], route[0][1], route[0][2])
 	car.position = spawn
 	camera.position = spawn + Vector3.UP * 2.0
@@ -63,7 +72,8 @@ func check_stage(number: int) -> bool:
 		var slope := original.find_child("Ladera DSM", true, false) as MeshInstance3D
 		if slope != null:
 			var current := stream._active[path].find_child("Ladera DSM", true, false) as MeshInstance3D
-			ok = ok and current.mesh == slope.mesh and current.get_active_material(0) == dsm
+			ok = ok and current.mesh != slope.mesh
+			ok = ok and current.get_active_material(0) == dsm
 		original.free()
 	var road_count := 0
 	var road := stream._terrain_blend_for("Road")
@@ -85,16 +95,22 @@ func check_stage(number: int) -> bool:
 		car.position = Vector3(point[0], point[1], point[2])
 		camera.position = car.position + Vector3.UP * 2.0
 		camera.look_at(Vector3(next[0], next[1], next[2]))
+		# Headless loading attaches one cell per tick without filling _pending.
+		var nearby := stream._sectors.filter(func(s):
+			return stream._distance_sq(Vector2(car.position.x, car.position.z), s.rect) <= 450.0 * 450.0
+		)
 		for step in 120:
 			stream._process(0.05)
 			await process_frame
+			ok = ok and backdrop.is_visible_in_tree() and regional.is_visible_in_tree()
 			for path: String in stream._corridor_tiles:
 				var tile := stream._corridor_tiles[path]
 				ok = ok and tile.is_visible_in_tree() != stream._active.has(path)
 				if tile.has_node("Far"):
 					ok = ok and tile.get_node("Far").visible != tile.get_node("Ridge").visible
 			if step > 4 and stream._pending.is_empty() and stream._preparing.is_empty():
-				break
+				if nearby.all(func(s): return stream._active.has(s.path)):
+					break
 		for sector in stream._sectors:
 			if stream._distance_sq(Vector2(car.position.x, car.position.z), sector.rect) <= 450.0 * 450.0:
 				ok = ok and stream._active.has(sector.path)

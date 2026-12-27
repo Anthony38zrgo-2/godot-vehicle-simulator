@@ -47,7 +47,12 @@ func _check_variant(variant: String) -> bool:
 			ok = ok and regional.get_active_material(0).shader == (Stream.CDI_REGIONAL_LIT if expect_lit else Stream.CDI_REGIONAL)
 			if expect_lit:
 				ok = ok and regional.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ok = ok and target.mesh == before
+				ok = ok and target.mesh == load("res://data/rally/ss04_seam_strip.res")
+				ok = ok and regional.mesh == load("res://data/rally/ss04_seam_regional.res")
+				ok = ok and target.get_active_material(0).get_shader_parameter("permanent_seam") == true
+				ok = ok and target.get_active_material(0).get_shader_parameter("regional_snap_strength") == Stream.REGIONAL_PSX_SNAP_STRENGTH
+		if not expect_lit or not path.begins_with("cdi"):
+			ok = ok and target.mesh == before
 	for mode in [0, 3, 4]:
 		var mat: ShaderMaterial = stream._terrain_materials[mode]
 		ok = ok and mat.get_shader_parameter("ticlio_snow_enabled") == true

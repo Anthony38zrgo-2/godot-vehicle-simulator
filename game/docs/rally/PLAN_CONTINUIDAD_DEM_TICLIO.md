@@ -1,6 +1,27 @@
 # Continuidad del terreno y la cordillera en Ticlio
 
-**Estado** · Propuesta pendiente de implementación y validación en SS04.
+**Estado** · Fase C activa en SS01–SS03 y en la variante predeterminada `ab` de SS04. La franja queda excluida del descarte Bayer. En SS04, las variantes `ref` y `a` conservan las mallas originales. Falta validar los tramos completos en conducción.
+
+**Regeneración** · Desde la raíz, ejecutar `py tools/rally/bake_cdi_seam.py ss01 ss02 ss03 ss04` con Godot en PATH, NumPy, SciPy y Shapely 2.1 o superior. Se puede indicar un solo tramo. El generador lee los recursos importados y guarda `ssNN_seam_strip.res` y `ssNN_seam_regional.res` en `game/data/rally`. Regenerar ambos juntos si cambian las mallas de origen.
+
+El perfil se conserva hasta 42 m desde el borde real del DSM. La interpolación termina a 107 m de ese borde. El corte exterior sigue triángulos regionales completos. El canal UV.x coordina la proyección PSX entre ambos materiales. En SS01–SS03 la franja interpola el color mineral del DEM y aproxima su iluminación manual en el borde exterior. SS04 conserva la iluminación de Godot en ambas superficies.
+
+El generador valida cobertura, orientación y coincidencia exacta con los tres niveles de detalle del DSM y el borde regional.
+
+| Tramo | Vértices DSM | Vértices regionales | Triángulos de franja | Triángulos regionales retirados |
+|---|---:|---:|---:|---:|
+| SS01 | 3.272 | 220 | 6.756 | 1.332 |
+| SS02 | 2.098 | 157 | 4.349 | 931 |
+| SS03 | 3.784 | 255 | 8.243 | 1.695 |
+| SS04 | 2.799 | 155 | 5.902 | 1.241 |
+
+### Normales de los taludes de SS01–SS04
+
+El generador crea un recurso `ssNN_slope_normals.res` por tramo. Para actualizar solo las normales de los taludes y el borde de la franja existente, ejecutar `py tools/rally/bake_cdi_seam.py --normals-only ss01 ss02 ss03 ss04`. Se puede indicar un solo tramo. Este modo conserva la triangulación existente y no escribe el DEM regional.
+
+El cálculo agrupa las esquinas del DSM detallado por posición en todo el tramo. Pondera cada cara por el ángulo de su esquina, con influencia completa hasta 25° y decreciente hasta anularse a 60°. En cada nivel simplificado, la orientación original de la cara selecciona el lado de la arista. Cada vértice compartido con la franja recibe la misma normal en los tres niveles.
+
+El recurso conserva las tangentes originales junto a las normales codificadas para el formato de Godot 4.7. Si cambia el orden de vértices o el formato de importación, regenerar el recurso y comprobarlo con `godot --headless --path game --script res://tests/rally/cdi_slope_normals_contract.gd`. El juego comprueba la firma de cada superficie antes de sustituir sus normales.
 
 **Objetivo** · Eliminar el salto de color entre las laderas próximas a la carretera (DSM), el DEM intermedio y la cordillera regional. Mantener el terreno visible bajo las carreteras superiores durante toda la subida. La referencia visual será el DEM intermedio original.
 
@@ -67,11 +88,11 @@ Valores iniciales para calibrar en SS04.
 
 ### C. Franja permanente de unión en Ticlio
 
-- [ ] Extraer los bordes reales del DSM y sus correspondencias en el DEM intermedio. Usar la geometría exportada como referencia, aunque el ancho local difiera de 58 m.
-- [ ] Generar fuera del juego una franja visual independiente. Conservar el perfil intermedio junto al DSM y llevarlo gradualmente a la altura regional interpolada sobre los triángulos reales.
-- [ ] Resolver las horquillas con un único contorno para las zonas solapadas. Conservar las cotas de cada borde y evitar puentes artificiales entre dos niveles de carretera.
-- [ ] Recortar únicamente las porciones redundantes en copias visuales derivadas. Compartir vértices o subdivisiones compatibles en los bordes, coordinar las normales y comprobar que la proyección PSX no separe las costuras.
-- [ ] Mantener la franja cargada junto a la carretera permanente, sin colisiones ni objetos. Comprobarla con las variantes lejana, elevada y detallada de cada celda.
+- [x] Extraer los bordes reales del DSM y sus correspondencias en el DEM intermedio. Usar la geometría exportada como referencia, aunque el ancho local difiera de 58 m.
+- [x] Generar fuera del juego una franja visual independiente. Conservar el perfil intermedio junto al DSM y llevarlo gradualmente a la altura regional interpolada sobre los triángulos reales.
+- [x] Resolver las horquillas con un único contorno para las zonas solapadas. Conservar las cotas de cada borde y evitar puentes artificiales entre dos niveles de carretera.
+- [x] Recortar únicamente las porciones redundantes en copias visuales derivadas. Compartir vértices o subdivisiones compatibles en los bordes, coordinar las normales y comprobar que la proyección PSX no separe las costuras.
+- [x] Mantener la franja cargada junto a la carretera permanente, sin colisiones ni objetos. Comprobarla con las variantes lejana, elevada y detallada de cada celda.
 
 | Distancia orientativa al eje | Tratamiento |
 | --- | --- |
@@ -85,7 +106,7 @@ Valores iniciales para calibrar en SS04.
 
 ### D. Proteger la unión frente al descarte
 
-- [ ] Excluir la franja permanente del descarte Bayer por distancia a cámara. Aplicar el desvanecimiento únicamente donde haya una superficie de respaldo continua y comprobada.
+- [x] Excluir la franja permanente del descarte Bayer por distancia a cámara. Aplicar el desvanecimiento únicamente donde haya una superficie de respaldo continua y comprobada.
 - [ ] Mantener el tramado artístico del posprocesado global. No introducir un corte rígido a 350 m ni dos superficies coplanares.
 - [ ] Recorrer las mismas vistas con la cámara a ambos lados del límite de transición. Forzar una demora en la carga de sectores detallados y comprobar que la versión permanente sigue visible.
 
@@ -102,10 +123,11 @@ godot --path game --script res://tests/rally/ss04_ridge_stream_contract.gd
 godot --path game --script res://tests/rally/cdi_render_stream_benchmark.gd -- --stage=cdi_stage4 --scenario=fast_180 --duration=60 --warm-runs=3
 ```
 
-- [ ] Extender las pruebas para comprobar el nuevo empalme y su visibilidad durante la carga. Mantener las comprobaciones de las otras etapas y adaptar las de identidad de malla de SS04 si se usan copias recortadas.
+- [x] Extender las pruebas para comprobar el nuevo empalme y su visibilidad durante la carga. Mantener las comprobaciones de las otras etapas y adaptar las de identidad de malla de SS04 si se usan copias recortadas.
 - [ ] Comparar referencia, A, A+B, C y C+D en las mismas cámaras. Documentar qué cambio elimina cada defecto y revisar los resultados de rendimiento en el mismo equipo.
 - [ ] Habilitar cada variante únicamente en SS04 y conservar una ruta de retorno al sistema original. Si falla una fase, desactivarla sin retirar la carretera permanente ni modificar la carga de sectores.
-- [ ] Validar conduciendo el tramo completo antes de extender la solución a SS01–SS03. Generar cada unión con los datos de su propia etapa y repetir la validación.
+- [x] Generar cada unión con los datos de su propia etapa y repetir la validación geométrica.
+- [ ] Validar en conducción los cuatro tramos completos.
 
 ### Archivos principales
 

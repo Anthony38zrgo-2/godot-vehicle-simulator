@@ -48,6 +48,7 @@ const CDI_LAYERS := [
 var _vehicle: RigidBody3D
 var _sectors: Array[Dictionary] = []
 var _corridor_id := ""
+var _slope_normals: Dictionary = {}
 var _ridge_timer := 0.0
 var _ridge_paths := {}
 var _corridor_tiles: Dictionary[String, Node3D] = {}
@@ -923,6 +924,7 @@ func _sync_road_sky_material(mat: ShaderMaterial, sky: Node, sun: DirectionalLig
 ## lights (pause workshop, garage, tire strategy) can never hijack the mountain lighting.
 func _update_regional_lighting(delta: float) -> void:
 	var material: ShaderMaterial = _terrain_materials.get(4)
+	var strip: ShaderMaterial = _terrain_materials.get(3)
 	var gravel_road: ShaderMaterial = _terrain_materials.get(2)
 	if material == null and _asphalt_material == null and _terrain_materials.is_empty():
 		return
@@ -973,6 +975,8 @@ func _update_regional_lighting(delta: float) -> void:
 		if material != null and active_terrain_continuity_variant() != "ab":
 			var ambient := env.ambient_light_color * env.ambient_light_energy
 			material.set_shader_parameter("ambient_color", Vector3(ambient.r, ambient.g, ambient.b))
+			if strip != null:
+				strip.set_shader_parameter("ambient_color", Vector3(ambient.r, ambient.g, ambient.b))
 			material.set_shader_parameter("haze_color", Vector3(haze.r, haze.g, haze.b))
 	if material == null or active_terrain_continuity_variant() == "ab":
 		return
@@ -980,8 +984,12 @@ func _update_regional_lighting(delta: float) -> void:
 		var dir := sun.global_basis.z
 		if not dir.is_zero_approx():
 			material.set_shader_parameter("sun_dir", dir.normalized())
+			if strip != null:
+				strip.set_shader_parameter("sun_dir", dir.normalized())
 		var color := sun.light_color * sun.light_energy
 		material.set_shader_parameter("sun_color", Vector3(color.r, color.g, color.b))
+		if strip != null:
+			strip.set_shader_parameter("sun_color", Vector3(color.r, color.g, color.b))
 
 
 func _distance_sq(point: Vector2, rect: Rect2) -> float:
@@ -998,7 +1006,41 @@ func _ridge_in_view(bounds: AABB, planes: Array[Plane]) -> bool:
 
 # The visual-only corridor stays resident. It never registers factories or
 # colliders, and cannot consume a loading slot needed by a full-detail tile.
+# Each stage normal bank follows the original per-surface vertex order. Keep
+# imported meshes shared and immutable, including their collision/shadow sources.
+func _apply_slope_normals(part: MeshInstance3D, tile: String, lod: String) -> void:
+	if part == null or _slope_normals.is_empty():
+		return
+	var source := part.mesh as ArrayMesh
+	# Copy the serialized surfaces to avoid re-encoding the road normals and
+	# tangents. The bake checks the layout, and the hash guards vertex order.
+	var surfaces: Array = source.get("_surfaces")
+	var changed := false
+	for i in surfaces.size():
+		if lod != "Detail" and source.surface_get_name(i) != "Ladera DSM":
+			continue
+		var key := "%s/%s/%d" % [tile, lod, i]
+		var entry: Array = _slope_normals.get(key, [])
+		var raw: PackedByteArray = surfaces[i].vertex_data
+		if entry.size() != 3 or entry[0] != surfaces[i].format or entry[1] != hash(raw):
+			push_error("Stale %s slope normals: %s" % [_corridor_id, key])
+			return
+		var vertices := raw.slice(0, surfaces[i].vertex_count * 12)
+		vertices.append_array(entry[2])
+		surfaces[i].vertex_data = vertices
+		changed = true
+	if changed:
+		var result := ArrayMesh.new()
+		result.set("_surfaces", surfaces)
+		result.shadow_mesh = source.shadow_mesh
+		part.mesh = result
+
+
 func _install_cdi_corridor() -> bool:
+	var bank := load("res://data/rally/%s_slope_normals.res" % _corridor_id)
+	if bank == null:
+		return false
+	_slope_normals = bank.get_meta("slopes")
 	var packed := load("res://data/rally/%s_corridor.scn" % _corridor_id) as PackedScene
 	if packed == null:
 		return false
@@ -1013,6 +1055,7 @@ func _install_cdi_corridor() -> bool:
 			return false
 		_corridor_tiles[path] = tile
 		for part: MeshInstance3D in tile.get_children():
+			_apply_slope_normals(part, tile.name, part.name)
 			var mesh := part.mesh as ArrayMesh
 			for surface in mesh.get_surface_count():
 				var key := mesh.surface_get_name(surface)
@@ -1240,6 +1283,9 @@ func _step_preparing_sector(path: String, budget_us: int, drain_all: bool) -> vo
 		var instance: Node3D = state["instance"] as Node3D
 		if instance != null:
 			instance.visible = false
+		if not _slope_normals.is_empty():
+			var slope := instance.find_child("Ladera DSM", true, false) as MeshInstance3D
+			_apply_slope_normals(slope, path.get_file().get_basename(), "Detail")
 		_ensure_material_adjuster().adjust_node(state["instance"])
 		tune_materials(state["instance"])
 		add_child(state["instance"])
@@ -1313,7 +1359,30 @@ func _drainage_material() -> StandardMaterial3D:
 	return _ticlio_drainage_material
 
 
+# Both meshes belong to the permanent visual root, outside the sector LOD switches.
+func _install_cdi_seam(root: Node) -> void:
+	var stage: String = CDI_CORRIDOR_STAGES.get(_stage_name, "")
+	if stage.is_empty() or (stage == "ss04" and active_terrain_continuity_variant() != "ab"):
+		return
+	var mid := root.find_child("Rajuntay DEM fondo", true, false) as MeshInstance3D
+	if mid == null:
+		return
+	var far := root.find_child("Rajuntay Regional DEM", true, false) as MeshInstance3D
+	var strip := load("res://data/rally/%s_seam_strip.res" % stage) as ArrayMesh
+	var regional := load("res://data/rally/%s_seam_regional.res" % stage) as ArrayMesh
+	if far == null or strip == null or regional == null:
+		push_error("Incomplete %s terrain seam, retaining original terrain" % stage)
+		return
+	mid.mesh = strip
+	far.mesh = regional
+	var material := _terrain_blend_for("Rajuntay DEM fondo")
+	material.set_shader_parameter("permanent_seam", true)
+	material.set_shader_parameter("regional_snap_strength", REGIONAL_PSX_SNAP_STRENGTH)
+
+
 func tune_materials(root: Node) -> void:
+	if terrain_palette != null:
+		_install_cdi_seam(root)
 	for terrain in root.find_children("*", "MeshInstance3D", true, false):
 		if terrain.name == "Guardarrail":
 			for surface in terrain.mesh.get_surface_count():
