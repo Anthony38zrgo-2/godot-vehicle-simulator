@@ -21,22 +21,14 @@
     "converter_sha256": "997cac15a6f662161a611c8dc439171fdac04b288c829356c8d54593255de818",
     "runtime_visuals": {
       "blend": "D:\\RallyManiacAssets\\1963-alpine-renault-a110-lp\\source\\Alpine Renault A110 '63 (LP).blend",
-      "finish": "stylized_shadow_dither_psx_v1",
-      "fit": "Blender 'Alpine Renault A110 63 (LP).blend' rotated +180 deg Z, Mirror applied, interior stripped, headlight crystal covers ('Shade') preserved, cabin glass opaque black; tracks 1.300/1.300 m and tire R=0.2972 W=0.2050 m.",
+      "finish": "PSX RGB555 Bayer, baked AO, masked downward normals",
+      "fit": "Original mirrored A110 LP body, interior and trim aligned to existing 2.100 m wheelbase. Original game wheels retained.",
       "cockpit_enabled": false,
-      "visual_damage_enabled": false
+      "visual_damage_enabled": false,
+      "generator": "tools/rebuild_alpine_body.py",
+      "blend_sha256": "d885f663db71901af13381ae7505003bb9dc4f105fd6699cb80467905c941412"
     },
-    "texture_finish": "stylized_shadow_dither_psx_v1",
-    "cdi_fbx_exterior": {
-      "fbx": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Cars\\Renault Alpine.fbx",
-      "fbx_sha256": "4032b4c46e43bec8766e9bfe90799c89d4ffb34404d26c3bf0b055ad117bf083",
-      "texture": "D:\\RallyManiacAssets\\cars\\1965-2002-rally-cars\\source\\Cars\\Texture2D\\renault_alpine_a110_alta.png",
-      "generator": "D:\\RallyManiacAssets\\tools\\install_alpine_road_exterior.py",
-      "blend": "D:\\RallyManiacAssets\\cdi_fbx_psx\\rt-alpine-a110\\revision_blender\\alpine_a110_1600_rehecho_blender.blend",
-      "finish": "rgb888_4x4_texel_dither_ao",
-      "atlas": "Alpine A110 street atlas, original side glazing and eight reflective panes",
-      "fit": "Active chassis bounds, axle centers and tracks. Existing wheel meshes and setup."
-    }
+    "texture_finish": "stylized_shadow_dither_psx_v1"
   },
   "coordinate_system": {
     "forward": "-Z",
@@ -46,12 +38,11 @@
   },
   "chassis": {
     "path": "chassis.glb",
-    "sha256": "8404f7d08d660998d6c28d10348e6bedeae2a7ced1f5ee84b15b73bd42cd5c72",
-    "size_bytes": 716848,
+    "sha256": "c37fbdaca330d3d7d0142841279580bfc6ed83149cf7ec25441364c8608f8792",
+    "size_bytes": 3065548,
     "exported_nodes": [
       "Alpine_A110_1600_Carroceria"
-    ],
-    "mirror_source": "rt-saab-96-v4 / Saab96_Retrovisores_Plateados"
+    ]
   },
   "wheels": {
     "front_left": {
@@ -160,7 +151,7 @@
   "capabilities": {
     "cockpit": false,
     "native_arm_poses": 0,
-    "seats": 0,
+    "seats": 2,
     "recovered_components": 9,
     "damage_variants": 0
   },

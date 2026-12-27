@@ -293,7 +293,7 @@ def resolve_material_bake_color(mat: bpy.types.Material) -> tuple[tuple[float, f
     return (0.5, 0.5, 0.5, 1.0), 0.94
 
 
-def bake_f250_emit_atlas(obj: bpy.types.Object, image_size: int, bake_path: Path, is_paint_weighted: bool = True) -> None:
+def bake_f250_emit_atlas(obj: bpy.types.Object, image_size: int, bake_path: Path, is_paint_weighted: bool = True, island_margin: float = 0.018) -> None:
     """Create 'Atlas' UV via Smart UV Project and bake Cycles CPU Emit with F-250 AO + directional shade."""
     mesh = obj.data
     for layer in list(mesh.uv_layers):
@@ -308,7 +308,7 @@ def bake_f250_emit_atlas(obj: bpy.types.Object, image_size: int, bake_path: Path
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.05, island_margin=0.018)
+    bpy.ops.uv.smart_project(angle_limit=1.05, island_margin=island_margin)
     bpy.ops.object.mode_set(mode="OBJECT")
     mesh.uv_layers.active = mesh.uv_layers["Atlas"]
     mesh.uv_layers["Atlas"].active = True

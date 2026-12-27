@@ -267,7 +267,7 @@ SPECS: list[dict] = [
         "f10070", ASSETS_ROOT / "cdi_stylized" / "f10070" / "revision_livery", "f250"
     ),
     # --- Group C: Single/Combined Exterior Atlas (6 cars) ---
-    road_exterior_spec("rt-alpine-a110", ASSETS_ROOT / "cdi_fbx_psx" / "rt-alpine-a110" / "revision_blender", "alpine"),
+    # The Alpine LP paint and glass masks are baked together by rebuild_alpine_body.py.
     {
         "car_key": "rt-lotus-cortina",
         "size": (1024, 1024),
@@ -391,7 +391,7 @@ def build_one(spec: dict, diag_dir: Path | None) -> tuple[Path, float]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate RGBA PSX livery data maps for all 17 CDI vehicles.")
+    parser = argparse.ArgumentParser(description="Generate RGBA PSX livery data maps for CDI vehicles with external lightmaps.")
     parser.add_argument("--diag-dir", type=Path, default=None, help="Optional directory to save mask overlay previews")
     args = parser.parse_args()
 

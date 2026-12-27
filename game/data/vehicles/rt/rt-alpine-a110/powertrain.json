@@ -25,7 +25,7 @@
     "clutch_out_rpm_offset": 300.0,
     "constant_brake_ratio": 0.016,
     "differential": {
-      "preset_id": "alpine_tierra",
+      "preset_id": "",
       "clutch_friction_coefficient": 0.11,
       "clutches": 4.0,
       "coast_ramp_angle_deg": 80.0,
@@ -39,7 +39,7 @@
       "lock_damping_ratio": 0.95,
       "pressure_tau_s": 0.01,
       "release_tau_s": 0.01,
-      "blend_band_fraction": 0.1,
+      "blend_band_fraction": 0.0,
       "blend_band_nm": 40.0,
       "static_friction_factor": 0.9,
       "slip_reference_rad_s": 2.0
@@ -100,10 +100,10 @@
     "shift_time": 0.1,
     "thermal": {
       "cooling_system": {
-        "fan_w_k": 65,
-        "oil_cooler_w_k": 58,
-        "oil_start_c": 91,
-        "air_start_c": 0,
+        "fan_w_k": 65.0,
+        "oil_cooler_w_k": 58.0,
+        "oil_start_c": 91.0,
+        "air_start_c": 0.0,
         "combustion_heat_share": 0.165
       },
       "engine_block_heat_capacity_joules_per_kelvin": 47000.0,
@@ -159,11 +159,11 @@
     "torque_attack_rate_nm_s": 2200.0,
     "torque_curve": [
       [
-        0.058823529411764705,
+        0.0588235294117647,
         0.0
       ],
       [
-        0.11764705882352941,
+        0.1176470588235294,
         0.441
       ],
       [
@@ -171,7 +171,7 @@
         0.662
       ],
       [
-        0.23529411764705882,
+        0.2352941176470588,
         0.775
       ],
       [
@@ -187,7 +187,7 @@
         0.922
       ],
       [
-        0.47058823529411764,
+        0.4705882352941176,
         0.941
       ],
       [
@@ -219,7 +219,7 @@
         0.804
       ],
       [
-        0.9411764705882353,
+        0.9411764705882352,
         0.75
       ],
       [
@@ -241,7 +241,7 @@
     ],
     "mean_value_engine": {
       "architecture": "I4",
-      "displacement_cc": 1565,
+      "displacement_cc": 1565.0,
       "stroke_mm": 84.0,
       "manifold_l": 0.85
     },
