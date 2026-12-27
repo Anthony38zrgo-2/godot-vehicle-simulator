@@ -1360,23 +1360,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _update_freewheel_display() -> void:
-	var drive := vehicle.simulation.powertrain_model
-	if not drive.freewheel_enabled:
-		if is_instance_valid(_saab_status):
-			_saab_status.hide()
-		return
-	if not is_instance_valid(_saab_status):
-		_saab_status = Label.new()
-		_saab_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_saab_status.add_theme_constant_override("outline_size", 5)
-		head_up_display.add_child(_saab_status)
-		_saab_status.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		_saab_status.position += Vector2(-140, -84)
-	_saab_status.visible = not awaiting_setup
-	var mode := _I18n.t("hud.free") if drive.freewheel_active else _I18n.t("hud.drive")
-	if drive.freewheel_lock_requested:
-		mode = _I18n.t("hud.locked") if drive.freewheel_locked else _I18n.t("hud.waiting")
-	_saab_status.text = _I18n.t("hud.freewheel", {"mode": mode})
+	if is_instance_valid(_saab_status):
+		_saab_status.hide()
 
 
 func _physics_process(delta: float) -> void:

@@ -211,7 +211,7 @@ func update_visuals(delta: float) -> void:
 		psx_effect.set("fog_begin", fog_begin)
 		psx_effect.set("fog_end", fog_end)
 		psx_effect.set("fog_sky_affect", fog_sky)
-		psx_effect.set("fog_max", lerpf(0.85, 1.0, maxf(effective_fog_weight, maxf(overcast * 0.5, snow_fog_boost))))
+		psx_effect.set("fog_max", lerpf(0.65, 1.0, maxf(effective_fog_weight, maxf(overcast * 0.5, snow_fog_boost))))
 	if environment.adjustment_enabled:
 		var sat_clear := float(visual.get("saturation_clear", 1.08))
 		var sat_storm := float(visual.get("saturation_storm", 0.92))
