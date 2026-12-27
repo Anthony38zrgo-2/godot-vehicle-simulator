@@ -23,7 +23,7 @@ def boundary(faces):
     return edges[counts == 1]
 
 
-def reduce_surface(vertices, faces, ratio, tolerance):
+def reduce_surface(vertices, faces, ratio, tolerance, flat=False):
     # Weld split normals before simplification. Keep the original perimeter
     # even where a tile meets a different material or the full-detail road.
     xyz, first, remap = np.unique(vertices[:, :3], axis=0, return_index=True, return_inverse=True)
@@ -41,6 +41,16 @@ def reduce_surface(vertices, faces, ratio, tolerance):
     reduced = output[:length].reshape(-1,3)
     if not length or not np.array_equal(perimeter, boundary(reduced)):
         return vertices, faces
+    if flat:
+        # Match the original DSM's split face normals after LOD simplification.
+        a, b, c = xyz[reduced].transpose(1,0,2)
+        normal = np.cross(b-a,c-a)
+        length_m2 = np.linalg.norm(normal,axis=1)
+        if (length_m2 < 1e-8).any():
+            return vertices, faces
+        attrs = vertices[first[reduced.ravel()]].copy()
+        attrs[:,3:6] = np.repeat(normal / length_m2[:,None], 3, axis=0)
+        return attrs, np.arange(len(attrs),dtype=np.int32).reshape(-1,3)
     used, local = np.unique(reduced, return_inverse=True)
     attrs = vertices[first[used]].copy()
     normals = np.zeros_like(xyz)
@@ -71,8 +81,8 @@ def surfaces(path):
         vertices = np.vstack([v for v,_ in parts])
         faces = np.vstack([f+offsets[i] for i,(_,f) in enumerate(parts)])
         if key in ("Road", "Ladera DSM"):
-            yield "Far", key, reduce_surface(vertices,faces,0.035,0.45)
-            yield "Ridge", key, reduce_surface(vertices,faces,0.14,0.08)
+            yield "Far", key, reduce_surface(vertices,faces,0.035,0.45,flat=key == "Ladera DSM")
+            yield "Ridge", key, reduce_surface(vertices,faces,0.14,0.08,flat=key == "Ladera DSM")
         elif key.startswith("arm_"):
             # The exported rail is already a two-sided visual ribbon.
             yield "Common", key, (vertices,faces)
