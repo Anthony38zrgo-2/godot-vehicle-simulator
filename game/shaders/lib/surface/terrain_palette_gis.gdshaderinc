@@ -3,21 +3,21 @@
 
 group_uniforms terrain_biome;
 uniform sampler2DArray terrain_palette : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray dem_palette : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_gis : filter_linear, repeat_disable;
 uniform vec4 grass_gis_bounds;
 uniform vec3 grass_dense_tone : source_color = vec3(0.6196, 0.5294, 0.3882);   // #9E8763
 uniform vec3 grass_sparse_tone : source_color = vec3(0.7490, 0.6549, 0.4980);  // #BFA77F
 uniform vec3 grass_olive_tone : source_color = vec3(0.4784, 0.4588, 0.3373);   // #7A7556
 uniform vec3 grass_mineral_tone : source_color = vec3(0.5608, 0.4000, 0.3333); // #8F6655
+uniform bool terrain_shared_palette_enabled = false;
+uniform sampler2D road_distance_wide_mask : filter_linear, repeat_disable;
+uniform vec4 road_distance_wide_bounds = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float road_distance_wide_max_m = 1500.0;
+uniform bool road_distance_wide_enabled = false;
 group_uniforms;
 
 vec3 palette_layer(vec2 uv, float layer) {
-	#ifdef DEM_LINEAR
-	return texture(dem_palette, vec3(uv, layer)).rgb;
-#else
 	return texture(terrain_palette, vec3(uv, layer)).rgb;
-#endif
 }
 
 vec3 palette_mix(vec2 uv, float first, float count, float mask) {
@@ -73,18 +73,18 @@ float grass_detail(vec3 sample_color, float reference) {
 	return clamp(1.0 + (luma - reference) * 2.05, 0.56, 1.44);
 }
 
-vec3 ground_cover_varied(vec3 p, vec3 n, float patch, float xz_fp) {
-	vec2 tile = p.xz / 3.5 + terrain_warp(p.xz) * 0.72;
+vec3 ground_cover_varied_gis(vec3 p, vec3 n, float patch, float xz_fp, vec4 gis) {
+	vec2 warp_near = terrain_warp(p.xz);
+	vec2 tile = p.xz / 3.5 + warp_near * 0.72;
 	vec2 macro_tile = rotate2d(p.xz / 14.0, 0.8387, 0.5446) + terrain_warp(p.xz * 0.25) * 0.85;
 	float variant = simplex_noise2(p.xz * 0.11 + vec2(17.0, 3.0));
-	vec4 gis = grass_coverage(p);
 	vec3 fallback = vec3(smoothstep(0.24, 0.72, patch), 0.06, 0.18);
 	vec3 weights = mix(fallback, gis.rgb, gis.a);
 	weights.r = clamp(weights.r * 0.78 + (patch - 0.5) * 0.30, 0.0, 1.0);
 	vec3 dense_rgb = palette_mix(tile, 4.0, 3.0, variant);
 	vec3 dry_rgb = palette_mix(tile, 7.0, 3.0, variant);
 	vec3 olive_rgb = palette_layer(tile, 10.0);
-	vec3 mineral_rgb = palette_mix(p.xz / 2.0 + terrain_warp(p.xz) * 0.64, 17.0, 2.0, variant);
+	vec3 mineral_rgb = palette_mix(p.xz / 2.0 + warp_near * 0.64, 17.0, 2.0, variant);
 	float dense = grass_detail(dense_rgb, 0.34);
 	float dry = grass_detail(dry_rgb, 0.46);
 	float olive = grass_detail(olive_rgb, 0.18);
@@ -103,8 +103,71 @@ vec3 ground_cover_varied(vec3 p, vec3 n, float patch, float xz_fp) {
 	return ichu_apply_procedural_layer(base_tex_rgb, detail, grass_macro_color(weights), p, n, weights, grass_gis_bounds, xz_fp);
 }
 
+vec3 ground_cover_varied(vec3 p, vec3 n, float patch, float xz_fp) {
+	return ground_cover_varied_gis(p, n, patch, xz_fp, grass_coverage(p));
+}
+
 vec3 ground_cover(vec3 p, float patch) {
 	return ground_cover_varied(p, vec3(0.0, 1.0, 0.0), patch, 0.0);
+}
+
+// Horizontal distance in meters to the nearest road segment from the wide offline mask.
+// Points outside the mask bounds clamp to road_distance_wide_max_m (100% mineral).
+float terrain_road_distance_wide_m(vec3 p) {
+	if (!road_distance_wide_enabled) {
+		return road_distance_wide_max_m;
+	}
+	vec2 uv = (p.xz - road_distance_wide_bounds.xy) / max(road_distance_wide_bounds.zw, vec2(1.0));
+	if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) {
+		return road_distance_wide_max_m;
+	}
+	return texture(road_distance_wide_mask, uv).r * road_distance_wide_max_m;
+}
+
+// Smooth piecewise mineral contribution curve calibrated for Ticlio (SS04):
+// 0-100m: 0%, 150m: 15%, 250m: 35%, 400m: 65%, 600m: 85%, >=900m: 100%.
+float terrain_mineral_blend_weight(float dist_m) {
+	if (dist_m <= 100.0) {
+		return 0.0;
+	} else if (dist_m < 150.0) {
+		return mix(0.00, 0.15, smoothstep(100.0, 150.0, dist_m));
+	} else if (dist_m < 250.0) {
+		return mix(0.15, 0.35, smoothstep(150.0, 250.0, dist_m));
+	} else if (dist_m < 400.0) {
+		return mix(0.35, 0.65, smoothstep(250.0, 400.0, dist_m));
+	} else if (dist_m < 600.0) {
+		return mix(0.65, 0.85, smoothstep(400.0, 600.0, dist_m));
+	} else if (dist_m < 900.0) {
+		return mix(0.85, 1.00, smoothstep(600.0, 900.0, dist_m));
+	}
+	return 1.0;
+}
+
+// World-space coherent patch noise shared by DSM, mid DEM, and regional DEM.
+float terrain_shared_patch(vec2 xz, float xz_fp) {
+	float coarse = xz_fp > 0.0
+		? simplex_fbm_aa(xz, 0.048, xz_fp)
+		: simplex_noise2(xz * 0.048);
+	float fine_w = xz_fp > 0.0 ? noise_octave_weight(0.72, xz_fp) : 1.0;
+	float fine = mix(0.5, simplex_noise2(xz * 0.72), fine_w);
+	return coarse * 0.70 + fine * 0.30;
+}
+
+// Shared ground cover (without terrain_macro_tone) for near-road shader that applies macro tone later.
+vec3 terrain_shared_cover_untoned(vec3 p, vec3 n, float xz_fp) {
+	float patch = terrain_shared_patch(p.xz, xz_fp);
+	return ground_cover_varied(p, n, patch, xz_fp);
+}
+
+// Camera-independent shared intermediate-DEM reference palette reusing a pre-sampled GIS lookup.
+vec3 terrain_shared_cover_gis(vec3 p, vec3 n, float xz_fp, vec4 gis) {
+	float patch = terrain_shared_patch(p.xz, xz_fp);
+	return ground_cover_varied_gis(p, n, patch, xz_fp, gis) * terrain_macro_tone(p.xz);
+}
+
+// Camera-independent shared intermediate-DEM reference palette (ichu + soil + GIS + macro tone).
+vec3 terrain_shared_cover(vec3 p, vec3 n, float xz_fp) {
+	return terrain_shared_cover_untoned(p, n, xz_fp) * terrain_macro_tone(p.xz);
 }
 
 vec3 zone_layers(float station) {
@@ -131,27 +194,4 @@ vec3 cut_rock(vec3 p, vec3 n, vec3 zone) {
 	return zone_texture(p.zy / 2.5 + terrain_warp(p.zy) * 0.75, 14.0, 3.0, zone) * weights.x
 		+ zone_texture(p.xz / 2.5 + terrain_warp(p.xz) * 0.75, 14.0, 3.0, zone) * weights.y
 		+ zone_texture(p.xy / 2.5 + terrain_warp(p.xy) * 0.75, 14.0, 3.0, zone) * weights.z;
-}
-
-
-// World-space scree and bedrock. Use the full pixel footprint on cliffs.
-float dem_footprint(vec3 p) {
-	return max(length(dFdx(p)), length(dFdy(p)));
-}
-
-vec3 dem_stone(vec3 p, vec3 w, float layer) {
-	return texture(dem_palette, vec3(p.zy, layer)).rgb * w.x
-		+ texture(dem_palette, vec3(p.xz, layer)).rgb * w.y
-		+ texture(dem_palette, vec3(p.xy, layer)).rgb * w.z;
-}
-
-vec3 dem_slope(vec3 cover, vec3 p, vec3 n, float fp, out float exposed) {
-	float slope = 1.0 - abs(n.y);
-	exposed = smoothstep(0.0603, 0.3572, slope);
-	vec3 w = triplanar_weights(n);
-	vec3 scree = dem_stone(p / 3.6, w, 17.0);
-	vec3 rock = dem_stone(p / 10.0, w, 15.0);
-	float bands = sin(dot(p, vec3(0.14, 0.73, -0.19))) * noise_octave_weight(0.13, fp);
-	rock *= 1.0 + 0.10 * bands * smoothstep(0.3572, 0.658, slope);
-	return mix(cover, mix(scree, rock, smoothstep(0.181, 0.658, slope)), exposed);
 }

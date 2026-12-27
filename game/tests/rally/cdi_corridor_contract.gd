@@ -33,12 +33,20 @@ func check_stage(number: int) -> bool:
 	if not stream.load_cdi_palette(dir) or (number >= 3 and not stream.load_cdi_asphalt(-1, number == 4)):
 		scene.queue_free()
 		return false
-	stream.tune_materials(scene)
 	var regional := scene.find_child("Rajuntay Regional DEM", true, false) as MeshInstance3D
 	var backdrop := scene.find_child("Rajuntay DEM fondo", true, false) as MeshInstance3D
-	var ok := not backdrop.visible and regional.mesh.resource_path == "res://data/rally/ss%02d_dem.res" % number
+	var original_mid := backdrop.mesh
+	var original_far := regional.mesh
+	stream.tune_materials(scene)
+	var ok := backdrop.visible and regional.visible and original_mid != original_far
+	ok = ok and backdrop.mesh == original_mid and regional.mesh == original_far
 	var mat := regional.get_active_material(0) as ShaderMaterial
-	ok = ok and mat.get_shader_parameter("cdi_relief") and mat.get_shader_parameter("ticlio_snow_enabled") == (number == 4)
+	var mid := backdrop.get_active_material(0) as ShaderMaterial
+	var expected_regional := Stream.CDI_REGIONAL_LIT if stream.active_terrain_continuity_variant() == "ab" else Stream.CDI_REGIONAL
+	ok = ok and mat.shader == expected_regional and mid.shader == Stream.CDI_BACKDROP
+	ok = ok and is_equal_approx(mid.get_shader_parameter("psx_snap_strength"), 0.25)
+	ok = ok and is_equal_approx(mat.get_shader_parameter("psx_snap_strength"), 0.40)
+	ok = ok and mat.get_shader_parameter("ticlio_snow_enabled") == (number == 4)
 	var spawn := Vector3(route[0][0], route[0][1], route[0][2])
 	car.position = spawn
 	camera.position = spawn + Vector3.UP * 2.0
@@ -47,6 +55,16 @@ func check_stage(number: int) -> bool:
 		return false
 	stream.set_process(false)
 	var initial := stream._active.size()
+	var dsm: ShaderMaterial = stream._terrain_materials[0]
+	ok = ok and is_equal_approx(dsm.get_shader_parameter("psx_snap_strength"), Stream.SURFACE_PSX_SNAP_STRENGTH)
+	ok = ok and is_equal_approx(dsm.get_shader_parameter("psx_affine_strength"), Stream.SURFACE_PSX_AFFINE_STRENGTH)
+	for path: String in stream._active:
+		var original := (load(path) as PackedScene).instantiate()
+		var slope := original.find_child("Ladera DSM", true, false) as MeshInstance3D
+		if slope != null:
+			var current := stream._active[path].find_child("Ladera DSM", true, false) as MeshInstance3D
+			ok = ok and current.mesh == slope.mesh and current.get_active_material(0) == dsm
+		original.free()
 	var road_count := 0
 	var road := stream._terrain_blend_for("Road")
 	ok = ok and road != null and stream._corridor_tiles.size() == stream._sectors.size()

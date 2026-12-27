@@ -1,0 +1,13 @@
+{
+  "bounds": [
+    -1580.742431640625,
+    -3227.7939453125,
+    5083.02197265625,
+    5243.87548828125
+  ],
+  "width": 512,
+  "height": 512,
+  "max_dist_m": 1500.0,
+  "format": "RH",
+  "source_route": "res://data/rally/cdi_stage4_route.json"
+}

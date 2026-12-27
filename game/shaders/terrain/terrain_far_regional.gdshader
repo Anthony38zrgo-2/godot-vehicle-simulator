@@ -8,16 +8,11 @@ render_mode unshaded, fog_disabled, cull_disabled;
 #include "res://shaders/lib/math/coordinates.gdshaderinc"
 #include "res://shaders/lib/atmosphere/global_env_uniforms.gdshaderinc"
 #include "res://shaders/lib/surface/andean_ichu_variation.gdshaderinc"
-#define DEM_LINEAR
 #include "res://shaders/lib/surface/terrain_palette_gis.gdshaderinc"
 #include "res://shaders/lib/surface/snow_accumulation.gdshaderinc"
 #include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
 #include "res://shaders/lib/retro/psx_quantize_uniforms.gdshaderinc"
 #include "res://shaders/lib/retro/psx_projection.gdshaderinc"
-
-// CDI bakes the exact regional triangle plane into POSITION, the local
-// elevation delta into UV.x and the detailed normal's XZ components into UV2.
-uniform bool cdi_relief = false;
 
 group_uniforms regional_lighting;
 uniform bool use_global_env = false;
@@ -60,12 +55,6 @@ float geological_strata(vec3 p) {
 }
 
 float gully_field(vec2 pw, float py, vec2 slope_dir, float fp) {
-	// Rotating absolute coordinates by a varying normal creates fine streaks
-	// far from the origin. Keep both gully axes fixed on the CDI grid.
-	if (cdi_relief) {
-		vec2 axes = rotate2d(pw, 0.80, 0.60);
-		return ridge_aa(vec2(axes.x * 1.15, axes.y * 0.32 + py * 0.48), 0.025, fp);
-	}
 	float across = dot(pw, vec2(-slope_dir.y, slope_dir.x));
 	float along = dot(pw, slope_dir);
 	return ridge_aa(vec2(across * 1.15, along * 0.32 + py * 0.48), 0.025, fp);
@@ -97,17 +86,7 @@ float triplanar_luma(vec3 p, vec3 n, float scale, float layer) {
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 local_normal = NORMAL;
-	if (cdi_relief) {
-		float radius = distance(wp.xz, CAMERA_POSITION_WORLD.xz);
-		// Keep distant roadside slopes joined to the permanent CDI corridor.
-		float local_weight = max(UV.y, 1.0 - smoothstep(150.0, 350.0, radius));
-		VERTEX.y += UV.x * local_weight;
-		wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		vec3 detail_normal = vec3(UV2.x, sqrt(max(0.0, 1.0 - dot(UV2, UV2))), UV2.y);
-		local_normal = normalize(mix(NORMAL, detail_normal, local_weight));
-	}
-	vec3 wn = MODEL_NORMAL_MATRIX * local_normal;
+	vec3 wn = MODEL_NORMAL_MATRIX * NORMAL;
 	world_point = wp;
 	world_normal = wn;
 
@@ -142,7 +121,7 @@ void fragment() {
 	}
 
 	float dist = length(VERTEX);
-	float xz_fp = max(max(length(dFdx(p)), length(dFdy(p))), 0.25);
+	float xz_fp = max(max(length(dFdx(p.xz)), length(dFdy(p.xz))), 0.25);
 	float detail_fade = 1.0 - smoothstep(1350.0, 6000.0, dist);
 	float near_fade = 1.0 - smoothstep(400.0, 2300.0, dist);
 
@@ -168,7 +147,7 @@ void fragment() {
 	float t = COLOR.a + (crest - 0.5) * 0.38 + macro_break * 0.22 + mid_break * 0.10
 		- smoothstep(0.55, 0.85, gully) * 0.16 * steep + gis.b * 0.12;
 	float edge_w = 0.075 + clamp(xz_fp * 0.006, 0.0, 0.18);
-	float rock_mask = max(smoothstep(0.50 - edge_w, 0.50 + edge_w, t), smoothstep(0.181, 0.3572, 1.0 - base_normal.y));
+	float rock_mask = smoothstep(0.50 - edge_w, 0.50 + edge_w, t);
 	float scree_mask = smoothstep(0.30, 0.46, t) * (1.0 - rock_mask);
 
 	float rock_luma = mix(
@@ -182,18 +161,37 @@ void fragment() {
 	vec3 strata_tint = mix(vec3(0.95, 0.97, 1.02), vec3(1.07, 0.97, 0.92), strata * 0.5 + 0.5);
 	vec3 rock_albedo = COLOR.rgb * mix(vec3(1.0), strata_tint * rock_detail * cavity * (1.0 + strata * 0.08 * cliff), detail_fade);
 
-	vec3 grass_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
-	float patch_macro = fbm_aa(p_tex.xz, 0.026, xz_fp) * 0.70 + (mid_break + 0.5) * 0.30;
-	vec3 grass_albedo = mix(grass_macro_color(grass_weights), ground_cover_varied(p_tex, base_normal, patch_macro, xz_fp), near_fade * 0.70 * gis.a);
-	grass_albedo *= mix(0.90, 1.08, patch_macro);
+	vec3 albedo;
+	if (terrain_shared_palette_enabled) {
+		float road_dist_m = terrain_road_distance_wide_m(p);
+		float mineral_w = terrain_mineral_blend_weight(road_dist_m);
+		if (mineral_w >= 0.999 && rock_mask >= 0.999) {
+			albedo = rock_albedo;
+		} else {
+			vec3 shared_mid = terrain_shared_cover_gis(p_tex, base_normal, xz_fp, gis);
+			vec3 scree_albedo = mix(rock_albedo * vec3(1.08, 1.04, 1.00), shared_mid * vec3(0.92, 0.86, 0.80), 0.45);
+			vec3 mineral_albedo = mix(shared_mid, scree_albedo, scree_mask * 0.85);
+			mineral_albedo = mix(mineral_albedo, rock_albedo, rock_mask);
+			albedo = mix(shared_mid, mineral_albedo, mineral_w);
+		}
+		float albedo_luma = luma_rec709(albedo);
+		albedo = clamp(mix(vec3(albedo_luma), albedo, mix(1.0, color_saturation, mineral_w)), 0.0, 1.0);
+	} else {
+		vec3 grass_weights = mix(vec3(0.45, 0.12, 0.10), gis.rgb, gis.a);
+		float patch_macro = fbm_aa(p_tex.xz, 0.026, xz_fp) * 0.70 + (mid_break + 0.5) * 0.30;
+		vec3 grass_albedo = mix(grass_macro_color(grass_weights), ground_cover_varied_gis(p_tex, base_normal, patch_macro, xz_fp, gis), near_fade * 0.70 * gis.a);
+		grass_albedo *= mix(0.90, 1.08, patch_macro);
 
-	vec3 scree_albedo = mix(rock_albedo * vec3(1.08, 1.04, 1.00), grass_albedo * vec3(0.92, 0.86, 0.80), 0.45);
-	vec3 albedo = mix(grass_albedo, scree_albedo, scree_mask * 0.85);
-	albedo = mix(albedo, rock_albedo, rock_mask);
-	float albedo_luma = luma_rec709(albedo);
-	albedo = clamp(mix(vec3(albedo_luma), albedo, color_saturation), 0.0, 1.0);
+		vec3 scree_albedo = mix(rock_albedo * vec3(1.08, 1.04, 1.00), grass_albedo * vec3(0.92, 0.86, 0.80), 0.45);
+		albedo = mix(grass_albedo, scree_albedo, scree_mask * 0.85);
+		albedo = mix(albedo, rock_albedo, rock_mask);
+		float albedo_luma = luma_rec709(albedo);
+		albedo = clamp(mix(vec3(albedo_luma), albedo, color_saturation), 0.0, 1.0);
+	}
 
-	albedo = ticlio_winter_ground(albedo, world_point, base_normal, dist, 0.0);
+	albedo = terrain_shared_palette_enabled
+		? ticlio_winter_ground_split(albedo, p, p_tex, base_normal, dist, 0.0)
+		: ticlio_winter_ground(albedo, p_tex, base_normal, dist, 0.0);
 
 	vec3 active_sun_dir = eff_sun_dir();
 	vec3 active_sun_col = use_global_env ? rally_sun_color : sun_color;

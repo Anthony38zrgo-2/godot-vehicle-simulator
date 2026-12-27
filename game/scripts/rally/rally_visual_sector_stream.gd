@@ -2,7 +2,7 @@ extends Node3D
 class_name RallyVisualSectorStream
 ## Streams pre-cut terrain meshes while the stage's simulation stays resident.
 
-const CDI_RELIEF_STAGES := {
+const CDI_CORRIDOR_STAGES := {
 	"cdi_stage1": "ss01", "cdi_stage2": "ss02",
 	"cdi_stage3": "ss03", "cdi_stage4": "ss04",
 }
@@ -20,12 +20,14 @@ const SECTOR_FRAME_BUDGET_US := 800
 const CDI_TERRAIN := preload("res://shaders/terrain/terrain_near_blend.gdshader")
 const CDI_BACKDROP := preload("res://shaders/terrain/terrain_mid_backdrop.gdshader")
 const CDI_REGIONAL := preload("res://shaders/terrain/terrain_far_regional.gdshader")
+const CDI_REGIONAL_LIT := preload("res://shaders/terrain/terrain_far_regional_lit.gdshader")
 const CDI_ASPHALT := preload("res://shaders/terrain/road_asphalt.gdshader")
+const TERRAIN_CONTINUITY_VARIANTS := ["ref", "a", "ab"]
 const SURFACE_PSX_SNAP_RESOLUTION := Vector2(320.0, 240.0)
 const SURFACE_PSX_SNAP_STRENGTH := 0.25
 const SURFACE_PSX_AFFINE_STRENGTH := 0.45
-const REGIONAL_PSX_SNAP_STRENGTH := 0.0
-const REGIONAL_PSX_AFFINE_STRENGTH := 0.0
+const REGIONAL_PSX_SNAP_STRENGTH := 0.40
+const REGIONAL_PSX_AFFINE_STRENGTH := 0.45
 const ShaderEnvironmentBus := preload("res://scripts/shaders/shader_environment_bus.gd")
 const ShaderPresetResolver := preload("res://scripts/shaders/shader_preset_resolver.gd")
 const ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_factory.gd")
@@ -63,7 +65,6 @@ var _in_initial_configure: bool = false
 var _sector_dir := ""
 var _cell_m := 256.0
 var terrain_palette: Texture2DArray
-var _cdi_relief: ArrayMesh
 var use_cdi_gravel_road := true
 var road_wetness: RallyTerrainWetness
 var _asphalt_material: ShaderMaterial
@@ -79,6 +80,12 @@ var _grass_gis: Texture2D
 var _grass_gis_pixels: Image
 var _grass_gis_bounds: Vector4
 var _road_distance_mask: ImageTexture
+var _road_distance_wide_mask: ImageTexture
+var _road_distance_wide_bounds: Vector4 = Vector4.ZERO
+var _road_distance_wide_max_m: float = 1500.0
+var _stage_name: String = ""
+## SS04-only continuity pilot switch: "auto" (default "ab" on SS04), "ref", "a", or "ab".
+@export_enum("auto", "ref", "a", "ab") var terrain_continuity_variant: String = "auto"
 var _rock_proximity_mask: ImageTexture
 var _rock_proximity_bounds: Vector4 = Vector4.ZERO
 var _painted_tuft_atlas: Texture2D
@@ -101,17 +108,14 @@ var _perf_frame: Dictionary = {}
 
 func load_cdi_palette(stage_dir: String) -> bool:
 	var stage_name := stage_dir.get_file()
+	_stage_name = stage_name
 	if ichu_color_seed == Vector2.ZERO and not stage_name.is_empty():
 		var h := hash(stage_name + "_ichu")
 		ichu_color_seed = Vector2(float(h & 0x3FF) * 0.73, float((h >> 10) & 0x3FF) * 0.73)
-	_cdi_relief = null
-	if CDI_RELIEF_STAGES.has(stage_name):
-		_cdi_relief = load("res://data/rally/%s_dem.res" % CDI_RELIEF_STAGES[stage_name]) as ArrayMesh
-		if _cdi_relief == null:
-			return false
 	if stage_name == "cdi_stage4":
 		ichu_biome_preset = "terrain.biome.ticlio_winter"
 	var mask_dir := stage_dir.path_join("puna_seca")
+	_load_road_distance_wide_mask(mask_dir)
 	_grass_gis = load(mask_dir.path_join("pastizal_gis.png")) as Texture2D
 	var bounds: Variant = JSON.parse_string(FileAccess.get_file_as_string(mask_dir.path_join("pastizal_gis.json")))
 	if _grass_gis == null or not bounds is Array or bounds.size() != 4 or bounds[2] <= 0 or bounds[3] <= 0:
@@ -146,6 +150,48 @@ func load_cdi_palette(stage_dir: String) -> bool:
 		return false
 	terrain_palette = palette
 	return true
+
+
+func active_terrain_continuity_variant() -> String:
+	if _stage_name != "cdi_stage4":
+		return "ref"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--ss04-terrain-variant="):
+			var cli_variant := arg.trim_prefix("--ss04-terrain-variant=").strip_edges().to_lower()
+			if TERRAIN_CONTINUITY_VARIANTS.has(cli_variant):
+				return cli_variant
+	var configured := terrain_continuity_variant.strip_edges().to_lower()
+	if TERRAIN_CONTINUITY_VARIANTS.has(configured):
+		return configured
+	return "ab"
+
+
+func _load_road_distance_wide_mask(mask_dir: String) -> void:
+	_road_distance_wide_mask = null
+	_road_distance_wide_bounds = Vector4.ZERO
+	_road_distance_wide_max_m = 1500.0
+	var meta_path := mask_dir.path_join("road_distance_wide.json")
+	var raw_path := mask_dir.path_join("road_distance_wide.f16")
+	if not FileAccess.file_exists(meta_path) or not FileAccess.file_exists(raw_path):
+		return
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
+	if not meta is Dictionary:
+		return
+	var bounds: Variant = meta.get("bounds")
+	var width := int(meta.get("width", 0))
+	var height := int(meta.get("height", 0))
+	var max_dist := float(meta.get("max_dist_m", 1500.0))
+	if not bounds is Array or bounds.size() != 4 or width <= 0 or height <= 0 or max_dist <= 0.0:
+		return
+	var raw := FileAccess.get_file_as_bytes(raw_path)
+	if raw.size() != width * height * 2:
+		return
+	var img := Image.create_from_data(width, height, false, Image.FORMAT_RH, raw)
+	if img == null or img.is_empty():
+		return
+	_road_distance_wide_mask = ImageTexture.create_from_image(img)
+	_road_distance_wide_bounds = Vector4(float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3]))
+	_road_distance_wide_max_m = max_dist
 
 
 ## Builds an R8 distance-to-road texture aligned with _grass_gis_bounds (1 byte = 1 m, max 255 m)
@@ -623,7 +669,7 @@ func grass_gis_at(point: Vector3) -> Color:
 func configure(index_path: String, vehicle: RigidBody3D, spawn: Vector3, cell_m: float) -> bool:
 	_vehicle = vehicle
 	_sector_dir = index_path.get_base_dir()
-	_corridor_id = CDI_RELIEF_STAGES.get(_sector_dir.get_base_dir().get_file(), "")
+	_corridor_id = CDI_CORRIDOR_STAGES.get(_sector_dir.get_base_dir().get_file(), "")
 	_cell_m = cell_m
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_path))
 	if not data is Dictionary or data.get("sectors", []).is_empty():
@@ -924,11 +970,11 @@ func _update_regional_lighting(delta: float) -> void:
 		env = get_world_3d().environment
 	if env != null:
 		var haze := env.fog_light_color
-		if material != null:
+		if material != null and active_terrain_continuity_variant() != "ab":
 			var ambient := env.ambient_light_color * env.ambient_light_energy
 			material.set_shader_parameter("ambient_color", Vector3(ambient.r, ambient.g, ambient.b))
 			material.set_shader_parameter("haze_color", Vector3(haze.r, haze.g, haze.b))
-	if material == null:
+	if material == null or active_terrain_continuity_variant() == "ab":
 		return
 	if sun != null and is_instance_valid(sun):
 		var dir := sun.global_basis.z
@@ -1257,41 +1303,6 @@ static func _count_subtree_nodes(root: Node) -> int:
 	return total
 
 
-# Imported DEM faces have split vertices. Weld only shading across material
-# boundaries, keeping sharp breaks (>45 degrees) and all positions intact.
-func _smooth_dem(source: ArrayMesh) -> ArrayMesh:
-	var surfaces: Array[Array] = []
-	var adjacent := {}
-	for i in source.get_surface_count():
-		var arrays := source.surface_get_arrays(i)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		surfaces.append(arrays)
-		for j in points.size():
-			var key := Vector3i((points[j] * 100.0).round())
-			if not adjacent.has(key):
-				adjacent[key] = []
-			adjacent[key].append(normals[j])
-	var result := ArrayMesh.new()
-	for i in surfaces.size():
-		var arrays := surfaces[i]
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		for j in points.size():
-			var key := Vector3i((points[j] * 100.0).round())
-			var total := Vector3.ZERO
-			for other: Vector3 in adjacent[key]:
-				if normals[j].dot(other) >= 0.7071:
-					total += other
-			if not total.is_zero_approx():
-				normals[j] = total.normalized()
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		result.add_surface_from_arrays(source.surface_get_primitive_type(i), arrays)
-		result.surface_set_material(i, source.surface_get_material(i))
-	result.shadow_mesh = source.shadow_mesh
-	return result
-
-
 func _drainage_material() -> StandardMaterial3D:
 	if _ticlio_drainage_material == null:
 		_ticlio_drainage_material = StandardMaterial3D.new()
@@ -1304,13 +1315,6 @@ func _drainage_material() -> StandardMaterial3D:
 
 func tune_materials(root: Node) -> void:
 	for terrain in root.find_children("*", "MeshInstance3D", true, false):
-		if _cdi_relief != null:
-			# A single indexed surface owns both distance ranges in CDI.
-			if terrain.name == "Rajuntay DEM fondo":
-				terrain.hide()
-				continue
-			if terrain.name == "Rajuntay Regional DEM":
-				terrain.mesh = _cdi_relief
 		if terrain.name == "Guardarrail":
 			for surface in terrain.mesh.get_surface_count():
 				var original: Material = terrain.mesh.surface_get_material(surface)
@@ -1320,8 +1324,8 @@ func tune_materials(root: Node) -> void:
 			continue
 		var blend := _terrain_blend_for(str(terrain.name)) if terrain_palette != null else null
 		if blend != null:
-			if terrain.name in ["Ladera DSM", "Rajuntay DEM fondo"] and terrain.mesh is ArrayMesh:
-				terrain.mesh = _smooth_dem(terrain.mesh)
+			if terrain.name == "Rajuntay Regional DEM" and active_terrain_continuity_variant() == "ab":
+				terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for surface in terrain.mesh.get_surface_count():
 				var original: Material = terrain.mesh.surface_get_material(surface)
 				if original != null and original.resource_name == "ticlio_v_drainage":
@@ -1376,19 +1380,18 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if _terrain_materials.has(mode):
 		return _terrain_materials[mode]
 	var shader_mode := 1 if mode == 11 else mode
+	var variant := active_terrain_continuity_variant()
+	var use_shared_palette := variant == "a" or variant == "ab"
+	var use_lit_regional := variant == "ab"
 	var material := ShaderMaterial.new()
-	material.shader = CDI_REGIONAL if shader_mode == 4 else (CDI_BACKDROP if shader_mode == 3 else CDI_TERRAIN)
 	if shader_mode == 4:
-		material.set_shader_parameter("cdi_relief", _cdi_relief != null)
+		material.shader = CDI_REGIONAL_LIT if use_lit_regional else CDI_REGIONAL
+	else:
+		material.shader = CDI_BACKDROP if shader_mode == 3 else CDI_TERRAIN
+	if shader_mode == 4:
 		_apply_surface_psx_params(material, REGIONAL_PSX_SNAP_STRENGTH, REGIONAL_PSX_AFFINE_STRENGTH)
-	elif shader_mode == 3:
-		_apply_surface_psx_params(material, 0.05, 0.0)
-	elif shader_mode == 0:
-		_apply_surface_psx_params(material, 0.15, 0.10)
 	else:
 		_apply_surface_psx_params(material)
-	if shader_mode in [0, 3, 4]:
-		material.set_shader_parameter("dem_palette", terrain_palette)
 	material.set_shader_parameter("terrain_palette", terrain_palette)
 	material.set_shader_parameter("grass_gis", _grass_gis)
 	material.set_shader_parameter("grass_gis_bounds", _grass_gis_bounds)
@@ -1399,6 +1402,12 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if shader_mode != 2:
 		var shader_id := "terrain.far_regional" if shader_mode == 4 else ("terrain.mid_backdrop" if shader_mode == 3 else "terrain.near_blend")
 		_apply_ichu_biome_params(material, shader_id)
+		material.set_shader_parameter("terrain_shared_palette_enabled", use_shared_palette)
+		if use_shared_palette and _road_distance_wide_mask != null:
+			material.set_shader_parameter("road_distance_wide_mask", _road_distance_wide_mask)
+			material.set_shader_parameter("road_distance_wide_bounds", _road_distance_wide_bounds)
+			material.set_shader_parameter("road_distance_wide_max_m", _road_distance_wide_max_m)
+			material.set_shader_parameter("road_distance_wide_enabled", true)
 		if _road_distance_mask != null:
 			material.set_shader_parameter("road_distance_mask", _road_distance_mask)
 			material.set_shader_parameter("road_distance_mask_enabled", true)
