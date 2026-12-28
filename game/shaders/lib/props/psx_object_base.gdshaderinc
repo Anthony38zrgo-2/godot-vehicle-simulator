@@ -105,7 +105,7 @@ void fragment() {
 #endif
 #ifdef PSX_OBJECT_STYLIZED_ICHU
 	float tone = clamp((1.0 - UV.y) * 0.72 + v_ichu_patch * 0.28, 0.0, 1.0);
-	vec4 color = texture(ichu_palette, vec2(tone, v_ichu_palette_row));
+	vec4 color = tint * texture(ichu_palette, vec2(tone, v_ichu_palette_row));
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

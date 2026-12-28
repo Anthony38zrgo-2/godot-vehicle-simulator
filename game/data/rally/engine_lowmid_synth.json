@@ -542,8 +542,8 @@
     "ford-mustang-1967-289-2v": {
       "enabled": true,
       "preset": "v8",
-      "idle_rpm": 600.0,
-      "max_rpm": 5500.0,
+      "idle_rpm": 850.0,
+      "max_rpm": 6000.0,
       "aux_order_mult": 0.5,
       "aux_order_gain": 0.68,
       "pulse_skew": 0.13,

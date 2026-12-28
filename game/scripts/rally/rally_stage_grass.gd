@@ -715,6 +715,8 @@ func _mix_addon_grass(entries: Array[Dictionary]) -> void:
 		material.shader = ADDON_GRASS_SHADER
 		ObjectMaterial.apply_verge_projection(material)
 		material.set_shader_parameter("ichu_palette", ADDON_GRASS_PALETTE)
+		if sector_stream != null:
+			material.set_shader_parameter("tint", sector_stream.environment_tint("grass_tint"))
 		material.set_shader_parameter("palette_row", (float(variant) + 0.5) / 4.0)
 		material.set_shader_parameter("mesh_base_y", bounds.position.y)
 		material.set_shader_parameter("world_tint_strength", world_tint_strength)
@@ -2026,7 +2028,7 @@ func _load_variant_entries() -> Array[Dictionary]:
 			var snow_instance := snowy_variants[index].instantiate()
 			var meshes := snow_instance.find_children("*", "MeshInstance3D", true, false)
 			if not meshes.is_empty():
-				entry["snow_material"] = _make_material(meshes[0] as MeshInstance3D)
+				entry["snow_material"] = _make_material(meshes[0] as MeshInstance3D, true)
 			snow_instance.free()
 		entries.append(entry)
 		instance.free()
@@ -2048,7 +2050,7 @@ func _load_variant_entries() -> Array[Dictionary]:
 const ObjectMaterial := preload("res://scripts/rally/rally_object_psx_material.gd")
 
 
-func _make_material(visual: MeshInstance3D) -> Material:
+func _make_material(visual: MeshInstance3D, snowy := false) -> Material:
 	var source: Material = null
 	if visual.mesh.get_surface_count() > 0:
 		source = visual.mesh.surface_get_material(0)
@@ -2075,6 +2077,8 @@ func _make_material(visual: MeshInstance3D) -> Material:
 	material.disable_receive_shadows = true
 	material.disable_fog = not fog_enabled
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if sector_stream != null and not snowy:
+		material.albedo_color *= sector_stream.environment_tint("bush_tint" if outline_bush_cards else "grass_tint")
 	if outline_bush_cards and material.albedo_texture != null:
 		var outlined := ShaderMaterial.new()
 		outlined.shader = preload("res://shaders/props/foliage_card_outline.gdshader")

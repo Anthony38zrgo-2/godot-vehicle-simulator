@@ -79,6 +79,8 @@ void vertex() {
 	v_affine_w = w_eff;
 }
 
+uniform vec3 environment_distance_tint : source_color = vec3(1.0);
+
 void fragment() {
 	vec3 p = world_point;
 	vec3 p_tex = p;
@@ -138,7 +140,7 @@ void fragment() {
 		}
 
 		float cavity = clamp(0.84 + (h0 - 0.58) * 0.24, 0.74, 1.12);
-		vec3 rock_albedo = COLOR.rgb;
+		vec3 rock_albedo = environment_rock_tint * COLOR.rgb;
 		if (rock_mask > 0.001 || scree_mask > 0.001) {
 			if (detail_fade > 0.001) {
 				float rock_luma = mix(
@@ -149,7 +151,7 @@ void fragment() {
 				float rock_detail = clamp(1.0 + (rock_luma - 0.35) * 0.82, 0.78, 1.22);
 				float strata = geological_strata(p_tex);
 				vec3 strata_tint = mix(vec3(0.95, 0.97, 1.02), vec3(1.07, 0.97, 0.92), strata * 0.5 + 0.5);
-				rock_albedo = COLOR.rgb * mix(vec3(1.0), strata_tint * rock_detail * cavity * (1.0 + strata * 0.08 * cliff), detail_fade);
+				rock_albedo = environment_rock_tint * COLOR.rgb * mix(vec3(1.0), strata_tint * rock_detail * cavity * (1.0 + strata * 0.08 * cliff), detail_fade);
 			}
 		}
 
@@ -177,6 +179,7 @@ void fragment() {
 	}
 
 	// Apply winter snow after base color blending (use clean world p for macro mask to avoid PSX triangle steps).
+	albedo *= mix(vec3(1.0), environment_distance_tint, smoothstep(900.0, 4500.0, dist));
 	albedo = ticlio_winter_ground_split(albedo, p, p_tex, base_normal, dist, 0.0);
 
 	// Transform world-space shaded normal into Godot view space, keeping base_normal at 0-100m.

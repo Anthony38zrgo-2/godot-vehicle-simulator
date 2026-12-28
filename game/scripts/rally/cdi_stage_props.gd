@@ -134,6 +134,7 @@ func add_parking_spectators(center: Vector3, away: Vector3, along: Vector3, vehi
 	if sector_stream == null or not _variants.has(SPECTATOR):
 		return 0
 	var added := 0
+	var available: Array = _variants[SPECTATOR].duplicate()
 	for along_offset in [-2.0, 0.0, 2.0, -3.6, 3.6]:
 		var point := center + away * (vehicle_half_width + 2.2) + along * float(along_offset)
 		if parking_covers.call(point) or not _clear_of_road(point, 7.0) or not _spaced(point, _occupied, 1.1):
@@ -143,8 +144,7 @@ func add_parking_spectators(center: Vector3, away: Vector3, along: Vector3, vehi
 		if hit.is_empty() or not hit.collider.is_in_group("RauraGrassGround") or (hit.normal as Vector3).y < 0.89:
 			continue
 		var ground: Vector3 = hit.position
-		var variants: Array = _variants[SPECTATOR]
-		var variant: Dictionary = variants[_rng.randi_range(0, variants.size() - 1)]
+		var variant := _draw_spectator(available)
 		var placement := {"group": "PublicoRellano", "kind": SPECTATOR, "variant": variant,
 			"point": ground, "size": _rng.randf_range(0.82, 0.98), "yaw": 0.0, "station": station}
 		sector_stream.register_content(sector_stream.sector_for_point(ground), _spawn_placement.bind(placement))
@@ -153,6 +153,13 @@ func add_parking_spectators(center: Vector3, away: Vector3, along: Vector3, vehi
 		if added == 3:
 			break
 	return added
+
+
+# Sample without replacement within each group, keeping the stage catalog intact.
+func _draw_spectator(available: Array) -> Dictionary:
+	if available.is_empty():
+		available.assign(_variants[SPECTATOR])
+	return available.pop_at(_rng.randi_range(0, available.size() - 1))
 
 
 func _zone(index: int, count: int, first: float, last: float) -> Vector2:
@@ -189,9 +196,10 @@ func _group(kind: String, count: int, zone: Vector2, offsets: Vector2, group_nam
 		var variants: Array = _variants[kind]
 		var herd := _rng.randi_range(0, variants.size() - 1) if kind == ANIMAL else -1
 		var scale_factor := 0.90 if kind == SPECTATOR else 1.0
+		var available := variants.duplicate() if kind == SPECTATOR else []
 		for point in spots:
-			var variant := herd if herd >= 0 else _rng.randi_range(0, variants.size() - 1)
-			_placements.append({"group": group_name, "kind": kind, "variant": variants[variant], "point": point,
+			var variant: Dictionary = variants[herd] if herd >= 0 else _draw_spectator(available)
+			_placements.append({"group": group_name, "kind": kind, "variant": variant, "point": point,
 				"size": _rng.randf_range(0.90, 1.10) * scale_factor, "yaw": 0.0, "station": station})
 		_occupied.append_array(spots)
 		return count
@@ -572,7 +580,7 @@ func _load_models() -> bool:
 							stone_std.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 							stone_std.albedo_texture = load(RallyVisualSectorStream.CDI_TEXTURES
 								+ "roca_suelta" + suffix + ".png") as Texture2D
-							stone_std.albedo_color = Color.WHITE
+							stone_std.albedo_color = sector_stream.environment_tint("rock_tint") if sector_stream != null else Color.WHITE
 							var stone_psx := ObjectMaterial.from_standard(stone_std) as ShaderMaterial
 							ObjectMaterial.apply_verge_projection(stone_psx)
 							stone_materials[suffix] = stone_psx

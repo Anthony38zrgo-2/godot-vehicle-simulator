@@ -1,0 +1,34 @@
+{
+  "stages": {
+    "cdi_stage1": "andean_autumn_soft",
+    "cdi_stage2": "andean_autumn_soft",
+    "cdi_stage3": "andean_autumn_soft",
+    "cdi_stage4": "andean_autumn_soft"
+  },
+  "environments": {},
+  "rallies": {},
+  "profiles": {
+    "original": {},
+    "andean_autumn_soft": {
+      "base": "original",
+      "target": "andean_autumn",
+      "blend": 0.40
+    },
+    "andean_autumn": {
+      "terrain": {
+        "grass_dense_tone": "#A98351",
+        "grass_sparse_tone": "#CBA970",
+        "grass_olive_tone": "#79764E",
+        "grass_mineral_tone": "#956653",
+        "ichu_var_golden": "#C99E50",
+        "ichu_var_olive": "#707546",
+        "ichu_var_scorched": "#995F3F",
+        "ichu_var_pale": "#C2AF87"
+      },
+      "grass_tint": "#FFF2D4",
+      "bush_tint": "#FFF7DF",
+      "rock_tint": "#FFF3EB",
+      "distance_tint": "#ECEFFC"
+    }
+  }
+}

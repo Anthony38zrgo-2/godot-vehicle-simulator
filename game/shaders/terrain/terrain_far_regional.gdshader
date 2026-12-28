@@ -106,6 +106,8 @@ void vertex() {
 	v_gouraud_sky = 0.72 + 0.28 * n_v.y;
 }
 
+uniform vec3 environment_distance_tint : source_color = vec3(1.0);
+
 void fragment() {
 	vec3 p = world_point;
 	vec3 p_tex = p;
@@ -159,7 +161,7 @@ void fragment() {
 	float strata = geological_strata(p_tex);
 	float cavity = clamp(0.84 + (h0 - 0.58) * 0.24, 0.74, 1.12);
 	vec3 strata_tint = mix(vec3(0.95, 0.97, 1.02), vec3(1.07, 0.97, 0.92), strata * 0.5 + 0.5);
-	vec3 rock_albedo = COLOR.rgb * mix(vec3(1.0), strata_tint * rock_detail * cavity * (1.0 + strata * 0.08 * cliff), detail_fade);
+	vec3 rock_albedo = environment_rock_tint * COLOR.rgb * mix(vec3(1.0), strata_tint * rock_detail * cavity * (1.0 + strata * 0.08 * cliff), detail_fade);
 
 	vec3 albedo;
 	if (terrain_shared_palette_enabled) {
@@ -189,6 +191,7 @@ void fragment() {
 		albedo = clamp(mix(vec3(albedo_luma), albedo, color_saturation), 0.0, 1.0);
 	}
 
+	albedo *= mix(vec3(1.0), environment_distance_tint, smoothstep(900.0, 4500.0, dist));
 	albedo = terrain_shared_palette_enabled
 		? ticlio_winter_ground_split(albedo, p, p_tex, base_normal, dist, 0.0)
 		: ticlio_winter_ground(albedo, p_tex, base_normal, dist, 0.0);

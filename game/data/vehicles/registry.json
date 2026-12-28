@@ -40,8 +40,8 @@
       "ValidateSoundHashes": true,
       "DisplayName": "Saab 96 V4",
       "EngineType": "V4",
-      "DifficultyTier": "easy",
-      "DifficultyRank": 1,
+      "DifficultyTier": "medium",
+      "DifficultyRank": 9,
       "HandlingNote": "FF muy noble y estable"
     },
     "golfmk1": {
@@ -57,7 +57,7 @@
       "DisplayName": "VW Golf Mk1 GTI Gr.2",
       "EngineType": "I4",
       "DifficultyTier": "easy",
-      "DifficultyRank": 2,
+      "DifficultyRank": 4,
       "HandlingNote": "FF equilibrado y predecible"
     },
     "fulvia": {
@@ -73,7 +73,7 @@
       "DisplayName": "Lancia Fulvia HF",
       "EngineType": "V4",
       "DifficultyTier": "easy",
-      "DifficultyRank": 3,
+      "DifficultyRank": 1,
       "HandlingNote": "FF ágil con buen tacto"
     },
     "rt-mini-cooper-s": {
@@ -89,7 +89,7 @@
       "DisplayName": "Mini Cooper S",
       "EngineType": "I4",
       "DifficultyTier": "easy",
-      "DifficultyRank": 4,
+      "DifficultyRank": 5,
       "HandlingNote": "FF ultracorto, vivo pero noble"
     },
     "rt-volvo-amazon": {
@@ -105,7 +105,7 @@
       "DisplayName": "Volvo Amazon 123GT",
       "EngineType": "I4",
       "DifficultyTier": "easy",
-      "DifficultyRank": 5,
+      "DifficultyRank": 3,
       "HandlingNote": "FR largo y fácil de controlar"
     },
     "rt-alfa-giulia-gta": {
@@ -184,8 +184,8 @@
       "ValidateSoundHashes": true,
       "DisplayName": "GAZ-24 Volga ZMZ-402",
       "EngineType": "I4",
-      "DifficultyTier": "medium",
-      "DifficultyRank": 9,
+      "DifficultyTier": "easy",
+      "DifficultyRank": 2,
       "HandlingNote": "FR pesado, caja de 4 marchas y diferencial abierto"
     },
     "mustang67": {
@@ -198,11 +198,11 @@
       "Provenance": "HISTORICAL_PROVENANCE.json",
       "SoundBank": "gt3-bank/v8-1967",
       "ValidateSoundHashes": true,
-      "DisplayName": "Ford Mustang 1967 (289-2V)",
+      "DisplayName": "Ford Mustang 1967 (289 Rally Package)",
       "EngineType": "V8",
       "DifficultyTier": "medium",
       "DifficultyRank": 10,
-      "HandlingNote": "Mucho par V8 sin LSD"
+      "HandlingNote": "V8 de 250 CV, 5 marchas y autoblocante"
     },
     "f10070": {
       "Id": "ford_f100_1970",

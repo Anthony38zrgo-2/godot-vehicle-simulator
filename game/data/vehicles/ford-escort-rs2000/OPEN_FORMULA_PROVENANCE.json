@@ -31,7 +31,7 @@
     "driving_assistance.json": "53f593912c93825cfa2aa8eeae54199809e5882df8d2f475f08096fbf4bfd80b",
     "fuel.json": "54c93a0f067635767879e0d331a792928675c259cb51a0095e6f528971cf8e8c",
     "port_validation.json": "fc92694a2582347f2ef09fd4e9cbc7f1dd64a1de0680f29f2ab34121d86b7969",
-    "powertrain.json": "b2600c3557e7afe914199287e98d216aff88cf35628c66f8cc136e8e2d72302d",
+    "powertrain.json": "642b8d47b9e1d7d4c1b7980c0c308fb318e29c399c9e3c587c20dba6d8af0e35",
     "steering.json": "86f4441c18dc3c6efca59b82c12a04bbf51d180bd5aa2fe54acd61be1d53fbc2",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",
     "suspension.json": "db8d6407a69c58f24288ec627d676d5f48d795361af77255484c59b7c60102a3",
@@ -50,7 +50,7 @@
   },
   "local_profile_overrides": {
     "tires.json": "13 inch nominal bead-seat rim, 280 mm outer radius and 200 mm width. Continuous carcass plus gauge-pressure radial stiffness, geometry scaling, progressive rim stop and damping ratio 0.12. Coefficients are calibration estimates; legacy coupled-world radial coefficients no longer drive hub forces.",
-    "powertrain.json": "Staged shifts: release clutch over 40 ms, synchronize input shaft with a 25 Nm bounded cone torque, engage only within 0.1 rad/s, and restore clutch capacity over 180 ms. These are configurable calibration estimates, not measured Ford data. Configurable downshift autoblip disabled in the Ford profile: torque-driven engine rev matching to the pending ratio, capped at 92 percent maximum RPM; no direct engine-speed assignment. Enabled wheel-side equivalent output-shaft compliance: inertia 0.2 kg m2, stiffness 8000 Nm/rad, damping 120 Nms/rad; implicit coupled integration. Effective calibration estimates, not measured Ford shaft geometry.",
+    "powertrain.json": "Five-speed rally calibration: added 0.84 overdrive after direct fourth, retaining both final drives. Staged shifts: release clutch over 40 ms, synchronize input shaft with a 25 Nm bounded cone torque, engage only within 0.1 rad/s, and restore clutch capacity over 180 ms. These are configurable calibration estimates, not measured Ford data. Configurable downshift autoblip disabled in the Ford profile: torque-driven engine rev matching to the pending ratio, capped at 92 percent maximum RPM; no direct engine-speed assignment. Enabled wheel-side equivalent output-shaft compliance: inertia 0.2 kg m2, stiffness 8000 Nm/rad, damping 120 Nms/rad; implicit coupled integration. Effective calibration estimates, not measured Ford shaft geometry.",
     "suspension_filters.json": "Activa filtros de altura, amortiguador y ARB siguiendo los rangos documentados en Rust.",
     "chassis.json": "Ground-plane mass centres and explicit per-wheel unsprung allocations; moving masses removed from chassis.",
     "fuel.json": "Reauthor mass centres in the active ground-plane coordinate frame; packaging estimates documented in game/docs/rally/MASS_DISTRIBUTION.md.",

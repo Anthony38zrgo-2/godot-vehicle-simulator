@@ -2,6 +2,7 @@
 // Depends on: lib/math/hash_noise.gdshaderinc, lib/math/coordinates.gdshaderinc, lib/surface/andean_ichu_variation.gdshaderinc
 
 group_uniforms terrain_biome;
+uniform vec3 environment_rock_tint : source_color = vec3(1.0);
 uniform sampler2DArray terrain_palette : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_gis : filter_linear, repeat_disable;
 uniform vec4 grass_gis_bounds;

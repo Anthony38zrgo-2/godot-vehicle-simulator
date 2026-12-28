@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "vehicle_identifier": "ford_mustang_1967_289_2v",
-  "profile_name": "Ford Mustang Hardtop 1967 289 V8 2V - street",
+  "profile_name": "Ford Mustang Hardtop 1967 289 V8 4V - Rally Package",
   "units": "SI",
   "coordinate_contract": {
     "forward": "-Z",

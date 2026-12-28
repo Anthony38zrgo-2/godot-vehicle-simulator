@@ -66,7 +66,7 @@ func _init() -> void:
 var selected_mode: String = "championship"
 var selected_stage_id: String = "russia_stage1"
 var selected_country: String = "russia"
-var selected_car_key: String = "rt-saab-96-v4"
+var selected_car_key: String = "fulvia"
 var selected_livery_id: String = ""
 var selected_livery_by_car: Dictionary = {}
 var _confirmed_car_click_key: String = ""
@@ -1241,6 +1241,8 @@ func _load_all_vehicle_specs() -> void:
 			var nrpm: float = float(pt[0])
 			var nt: float = float(pt[1])
 			var r: float = nrpm * max_rpm
+			if pwt.get("torque_curve_drag_compensated", false):
+				nt -= nrpm * float(pwt.get("mechanical_drag_ratio", 0.0))
 			var t: float = nt * max_t
 			var w: float = t * r * 2.0 * PI / 60.0
 			if w > peak_w:

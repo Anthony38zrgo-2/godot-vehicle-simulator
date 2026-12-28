@@ -1,6 +1,7 @@
 {
   "vehicle_identifier": "ford_mustang_1967_289_2v",
-  "display_name": "1967 Ford Mustang Hardtop (289-2V)",
+  "display_name": "1967 Ford Mustang Hardtop (289 Rally Package)",
+  "rally_package": "Simulation tune on the 289-2V donor chassis. Estimated 4V induction, 400 Nm at 3400 rpm, 250 CV at 5400 rpm, 6000 rpm limiter. Torque samples include mechanical drag compensation. Five-speed direct top, 3.54 final drive and rear plate LSD. Original mass and geometry retained. Not a homologation claim.",
   "geometry_policy": "native_glb",
   "note": "Uses native measured FBX/blend wheelbase (2.81145 m), tracks (1.51192 / 1.51192 m), and tires (R=0.30564 m, W=0.25687 m) from PalominoSpecial67.",
   "mass_calibration": {

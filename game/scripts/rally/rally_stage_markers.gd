@@ -1,8 +1,8 @@
 extends Node3D
 ## Stage furniture is visual only. The finish uses the official timing plane.
 
-const MARSHAL := preload("res://assets/rally/stage_markers/marshal.png")
-const FLAG_MARSHAL := preload("res://assets/rally/stage_markers/flag_marshal.png")
+const MARSHAL := preload("res://assets/rally/stage_markers/comisario_chullo.png")
+const FLAG_MARSHAL := preload("res://assets/rally/stage_markers/jinete_meta.png")
 const HALF_WIDTH := 3.0
 const COLUMNS := 12
 const ROWS := 3
@@ -80,7 +80,8 @@ func _add_marker(center: Vector3, direction: Vector3, is_start: bool) -> void:
 	if is_start:
 		_add_signal(marker, HALF_WIDTH + 0.85)
 	else:
-		_add_person(marker, HALF_WIDTH + 1.1, FLAG_MARSHAL, 11.0)
+		var rider := _add_person(marker, HALF_WIDTH + 1.35, FLAG_MARSHAL)
+		_add_finish_flag(rider)
 
 
 func _ground_hit(point: Vector3) -> Dictionary:
@@ -92,11 +93,11 @@ func _ground_point(point: Vector3) -> Vector3:
 	return _ground_hit(point).get("position", point)
 
 
-func _add_person(marker: Node3D, lateral: float, texture: Texture2D, feet_offset_px: float = 0.0) -> void:
+func _add_person(marker: Node3D, lateral: float, texture: Texture2D) -> Sprite3D:
 	var sprite := Sprite3D.new()
 	sprite.texture = texture
-	sprite.pixel_size = 1.8 / 48.0
-	sprite.offset.x = feet_offset_px
+	sprite.pixel_size = (2.70 if texture == FLAG_MARSHAL else 1.80) / texture.get_height()
+	sprite.name = "MountedMarshal" if texture == FLAG_MARSHAL else "Timekeeper"
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -112,6 +113,28 @@ func _add_person(marker: Node3D, lateral: float, texture: Texture2D, feet_offset
 	marker.add_child(sprite)
 	var ground := _ground_point(marker.to_global(Vector3(lateral, 0.0, 0.0)))
 	sprite.global_position = ground + Vector3.UP * (texture.get_height() * sprite.pixel_size * 0.5)
+
+	return sprite
+
+
+func _add_finish_flag(rider: Sprite3D) -> void:
+	var flag := MeshInstance3D.new()
+	flag.name = "ChequeredFlag"
+	var cloth := QuadMesh.new()
+	cloth.subdivide_width = 19
+	cloth.subdivide_depth = 9
+	flag.mesh = cloth
+	flag.extra_cull_margin = 3.0
+	flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/props/finish_flag.gdshader")
+	# Closed hand in the 54 x 72 sprite, measured from its top left.
+	var hand := Vector2(51.5, 5.0)
+	var grip := (hand - rider.texture.get_size() * 0.5) * Vector2(1, -1)
+	material.set_shader_parameter("grip", grip * rider.pixel_size)
+	material.set_shader_parameter("psx_snap_strength", ObjectMaterial.DEFAULT_PSX_SNAP_STRENGTH)
+	flag.material_override = material
+	rider.add_child(flag)
 
 
 func _add_signal(marker: Node3D, lateral: float) -> void:

@@ -85,8 +85,9 @@
     ],
     "runtime_fuel_capacity_note": "Capacity based on the stated historical reference; initial fuel is independent. Reference variant and game-derived physics may differ.",
     "calibration_research": {
-      "note": "Existing 5.83 final drive and gear ratios match Saab Group 2 Special 2 speeds using 300 mm tire radius; 1972 specification",
+      "note": "CDI privateer simulation: nominal 1700 cc V4, 66.8 mm stroke, 145 Nm at 3800 rpm, 108 CV at 5600 rpm. Estimated curve compensates internal drag. Special 2 ratios retained with 5.14 default and 5.83 optional gravel final drive. The 1498 cc homologation above is the base car.",
       "source": "https://www.geocities.ws/saab96rally/CompetitionModsV4/Instructions.pdf",
+      "engine_reference": "https://www.saab-teile.de/pdf/Saab%20Sonett%20III%20V4%20SM%20en.pdf#page=10",
       "status": "mixed_documented_and_estimated"
     }
   },
@@ -116,7 +117,7 @@
     "damage.json": "68259c9980d713aef51079595922e9c22950d77cf863d83a992b277fc11073e6",
     "driving_assistance.json": "a4bb646be31d17d11207e4a0286896753ae802776abf4a7da08e424d35118835",
     "fuel.json": "b9d5722492a3af5f6537d193856be08d9e7a3c88ec1c6efc8e8c44c56ec8fec6",
-    "powertrain.json": "2ed8a71f7938d2b89f143804ce6187b5ae23d5230994a4cd584ada495112bc77",
+    "powertrain.json": "01660e29579084c8952bed0e59590a302468628e246f22966afce7ba3085181d",
     "steering.json": "914a00ac47cec9549206446081dc599cbec8083c26c2be863d258c3ef7dd6273",
     "suspension.json": "36515fcd421637767f573ec11dd414221a7f7aa4ec6a83a446c641a6b4f6656e",
     "suspension_filters.json": "c16c1e47656d8fffbb012fda5239e40b2df278190986a34da4cb11072d04338e",

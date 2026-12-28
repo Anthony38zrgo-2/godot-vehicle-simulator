@@ -444,19 +444,23 @@ func _build_stage_grass() -> void:
 					grass.parking_covers = houses.covers
 			signs.build(map_course, track_collision.collision_layer, sector_stream, map_id, bool(resolved_stage.reverse_route))
 		grass.ground_group = &"RauraGrassGround"
-		grass.use_standard_variant_profile = true
+		grass.use_standard_variant_profile = false
 		grass.density_scale = 0.45 * 0.35 * 0.5
 		grass.infill_density_scale = grass.density_scale * 0.25
 		grass.addon_grass_share = 0.0
 		grass.density_floor = 0.0
 		grass.instance_scale = 0.575
 		grass.custom_offsets = [3.4, 3.85, 4.35, 4.95, 5.65, 6.45, 7.4, 8.6, 10.2]
-		grass.custom_variant_weights = [28.0, 28.0, 24.0, 20.0]
+		grass.custom_variant_weights = [16.0, 16.0, 14.0, 11.0, 15.0, 12.0, 9.0, 7.0]
 		grass.custom_variant_scales = [
 			Vector2(1.10, 3.60),
 			Vector2(1.10, 3.60),
 			Vector2(0.80, 2.60),
 			Vector2(0.50, 1.65),
+			Vector2(1.10, 3.25),
+			Vector2(0.80, 2.30),
+			Vector2(0.60, 1.05), # Tola baja, 20–36 cm
+			Vector2(0.50, 0.85), # Tola abierta, 26–45 cm
 		]
 		grass.outer_offset_scale = 1.0
 		grass.side_bias_strength = 0.42
@@ -479,6 +483,8 @@ func _build_stage_grass() -> void:
 		grass.fog_enabled = false
 		for number in range(1, 5):
 			grass.custom_variants.append(load("res://assets/rally/cdi_stage1/vegetacion/pasto_%02d.glb" % number) as PackedScene)
+		for sprite in ["ichu_viento", "ichu_espigas", "tola_baja", "tola_abierta"]:
+			grass.custom_variants.append(load("res://assets/rally/cdi_stage1/vegetacion/%s.tscn" % sprite) as PackedScene)
 	if map_id == "raurasr_stage2":
 		grass.density_scale = 0.5
 		for variant in ["hierba-seca-florida", "matorral-bajo-oliva", "pasto-alto-dorado", "planta-hojas-verdes"]:
@@ -1842,7 +1848,8 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 		stream.sky_node = weather_sky_node
 		stream.use_cdi_gravel_road = str(resolved.stage_config.get("surface", "")) != "asphalt"
 		if str(resolved.track_id).begins_with("cdi_stage"):
-			if not stream.load_cdi_palette(visual_path.get_base_dir()):
+			var palette_rally_id := str(event_manager.event_doc.get("event_id", "")) if event_manager != null else ""
+			if not stream.load_cdi_palette(visual_path.get_base_dir(), palette_rally_id):
 				push_error("Could not load the terrain palette for " + str(resolved.track_id))
 				stream.free()
 				return false
@@ -2917,7 +2924,7 @@ func _apply_cdi_differential_default() -> void:
 		return
 	var overrides: Dictionary = catalog.get("cdi_car_difficulty_overrides", {})
 	var tier: String = overrides.get(car_key, {}).get("DifficultyTier", vehicles.get(car_key, {}).get("DifficultyTier", ""))
-	if tier in ["easy", "medium"]:
+	if tier in ["easy", "medium"] and not overrides.get(car_key, {}).get("KeepProfileDifferential", false):
 		vehicle.simulation.use_open_differential_default()
 
 

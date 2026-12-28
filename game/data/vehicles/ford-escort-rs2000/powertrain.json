@@ -86,7 +86,8 @@
       2.54,
       1.66,
       1.26,
-      1.0
+      1.0,
+      0.84
     ],
     "handbrake_torque_fraction": 1.0,
     "idle_disengagement_hysteresis_rpm": 120.0,

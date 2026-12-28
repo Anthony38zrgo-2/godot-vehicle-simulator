@@ -67,15 +67,24 @@ func _run() -> void:
 	stage.add_child(markers)
 	markers.build(Vector3(0.0, 0.0, -1.0), Vector3.FORWARD, {}, 1)
 	markers.set_phase("go")
+	markers._add_marker(Vector3(0, 0, -5), Vector3.FORWARD, false)
 	var people := markers.find_children("*", "Sprite3D", true, false)
 	var person := people.front() as Sprite3D if not people.is_empty() else null
 	var person_mat := person.material_override as ShaderMaterial if person != null else null
 	var ok := house_mat != null and person_mat != null and terrain.get_active_material(0) is StandardMaterial3D and mountain.get_active_material(0) is StandardMaterial3D
+	var start_keeper := markers.get_node("StartMarker/Timekeeper") as Sprite3D
+	var finish_keeper := markers.get_node("FinishMarker/Timekeeper") as Sprite3D
+	var rider := markers.get_node("FinishMarker/MountedMarshal") as Sprite3D
+	var flag := rider.get_node("ChequeredFlag") as MeshInstance3D
+	ok = ok and people.size() == 3 and start_keeper.texture == Markers.MARSHAL and finish_keeper.texture == Markers.MARSHAL
+	ok = ok and start_keeper.position.x < 0 and finish_keeper.position.x < 0 and rider.position.x > 0
+	ok = ok and is_equal_approx(start_keeper.texture.get_height() * start_keeper.pixel_size, 1.8)
+	ok = ok and rider.texture == Markers.FLAG_MARSHAL and flag.material_override is ShaderMaterial
 	var hidden := classic_finish.get_active_material(0) as StandardMaterial3D
 	ok = ok and not finish_board.visible and not finish_post.visible
 	ok = ok and hidden != null and hidden.albedo_color.a == 0.0
 	ok = ok and checkpoint.visible and checkpoint.get_active_material(0) is ShaderMaterial
-	ok = ok and grass_mat.shader == ObjectMaterial.SURFACE_NO_FOG and grass_mat.next_pass != null
+	ok = ok and grass_mat.shader == ObjectMaterial.SURFACE_CUTOUT and grass_mat.next_pass != null
 	ok = ok and bool(grass_mat.get_shader_parameter("billboard_y")) and is_equal_approx(float(grass_mat.get_shader_parameter("alpha_cutoff")), 0.38)
 	ok = ok and not is_zero_approx(float(markers._green.get_shader_parameter("emission_strength")))
 	for material in [grass_mat, house_mat, person_mat, glass.material_override]:

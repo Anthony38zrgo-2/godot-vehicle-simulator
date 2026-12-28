@@ -118,7 +118,7 @@ void fragment() {
 				exposure * smoothstep(0.0, 0.10, side_warped) * (1.0 - smoothstep(0.58, 0.94, side_warped))
 			);
 			vec3 debris = zone_texture(p_tex.xz / 2.0 + terrain_warp(p_tex.xz) * 0.64, 17.0, 2.0, zone);
-			vec3 verge_base = mix(mix(soil, debris, scree * smoothstep(0.0, 0.12, side_warped)), cut_rock(p_tex, n, zone), rock);
+			vec3 verge_base = mix(mix(soil, debris, scree * smoothstep(0.0, 0.12, side_warped)), cut_rock(p_tex, n, zone) * environment_rock_tint, rock);
 
 			// Scalloped gravel-to-grass boundary: tighter on flat verges, pushed back on steep
 			// taluds so exposed rock and cut earth remain clearly visible, still 100% grass before side = 0.96.

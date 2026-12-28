@@ -2207,6 +2207,12 @@ func advance(
 			clutch_out_rpm - idle_floor_rpm,
 			0.000001,
 		)
+	# The overrunning clutch already isolates the idling engine. Keep the
+	# friction clutch coupled until road speed requires anti-stall again.
+	if freewheel_active and shift_phase == "idle":
+		var road_rpm := carrier_omega_rad_s * gear_ratio() * final_drive_ratio * 60.0 / TAU
+		if road_rpm >= clutch_out_rpm:
+			idle_disengagement = 0.0
 	var clutch_disengagement := maxf(maxf(manual_clutch_pedal, shift_clutch), idle_disengagement)
 	var target_engagement := 1.0 - clampf(clutch_disengagement, 0.0, 1.0)
 	var bite_pt := clutch_bite_start if clutch_bite_enabled else 0.0

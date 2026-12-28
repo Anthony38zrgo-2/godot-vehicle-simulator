@@ -3,7 +3,7 @@ extends SceneTree
 # Contrato de regresión del plan POWERTRAIN_CORRECTION_PLAN + 3 hallazgos.
 # §1 rueda libre: decisión única por subpaso, histéresis, punto muerto.
 # §2 par motor: estimación == integración a límite estabilizado, caída a ralentí.
-# §3 validación y carga atómica: 11 perfiles + entradas inválidas + recarga.
+# §3 validación y carga atómica: perfiles registrados + entradas inválidas + recarga.
 # §4 diferencial por eje: FWD/RWD vigentes, AWD de prueba, open, spool.
 # H1 tipos estrictos (sin coerción silenciosa) en la validación.
 # H2 objetivo de ralentí de rueda libre vía par (1400/1000), sin rampa directa.
@@ -199,7 +199,7 @@ func _profile_manifests() -> Array[String]:
 
 func run_validation_checks() -> void:
 	var manifests := _profile_manifests()
-	check(manifests.size() == 11, "11 perfiles vigentes (hay %d)" % manifests.size())
+	check(manifests.size() == 19, "19 perfiles vigentes (hay %d)" % manifests.size())
 	var saab_curve_parity := 0.0
 	for manifest in manifests:
 		var loaded := VehicleProfileLoader.load_profile(manifest)
@@ -211,7 +211,7 @@ func run_validation_checks() -> void:
 		check(bool(result.get("ok", false)), "configure ok: " + manifest + " " + str(result.get("error", "")))
 		if manifest == SAAB_MANIFEST and bool(result.get("ok", false)):
 			saab_curve_parity = model._evaluate_torque_curve(0.6)
-	check(absf(saab_curve_parity - 0.976) < 0.000001, "curva saab 0.6 -> 0.976 (dominio 0-1 intacto)")
+	check(absf(saab_curve_parity - 1.003144134) < 0.000001, "Saab: interpolación a 3840 rpm")
 	var empty_model := VehiclePowertrainModel.new()
 	check(absf(empty_model._evaluate_torque_curve(0.4) - 1.0) < 0.000001, "curva ausente: fallback 1.0")
 	var loaded_saab := VehicleProfileLoader.load_profile(SAAB_MANIFEST)
@@ -221,7 +221,25 @@ func run_validation_checks() -> void:
 	check(last_x > 1.0, "curva: se conservan puntos por encima de 1")
 	var probe := VehiclePowertrainModel.new()
 	probe.configure(loaded_saab["domains"])
-	check(absf(probe._evaluate_torque_curve(1.2) - 0.4) < 0.000001, "curva: consulta limitada a 0-1")
+	check(is_equal_approx(probe._evaluate_torque_curve(1.2), probe._evaluate_torque_curve(1.0)), "curva: consulta limitada a 0-1")
+	check(is_equal_approx(probe.displacement_l, 1.7) and is_equal_approx(probe.stroke_m, 0.0668), "Saab V4 1700")
+	check(is_equal_approx(probe.final_drive_ratio, 5.14) and probe.final_drive_preset == "tarmac", "Saab: grupo 5.14")
+	check(probe.maximum_rpm == 6400.0, "Saab: corte a 6400 rpm")
+	var peak_cv := 0.0
+	var peak_nm := 0.0
+	var power_rpm := 0
+	var torque_rpm := 0
+	for rpm in range(1000, 6401, 10):
+		var nm := probe.engine_torque_at_rpm(rpm, 1.0)
+		var cv := nm * rpm * TAU / (60.0 * 735.49875)
+		if cv > peak_cv:
+			peak_cv = cv
+			power_rpm = rpm
+		if nm > peak_nm:
+			peak_nm = nm
+			torque_rpm = rpm
+	check(absf(peak_cv - 108.0) < 0.15 and power_rpm == 5600, "Saab: 108 CV a 5600 rpm")
+	check(absf(peak_nm - 145.0) < 0.1 and torque_rpm == 3800, "Saab: 145 Nm a 3800 rpm")
 	# Entradas inválidas: error que identifica campo (e índice en listas).
 	var base: Dictionary = (loaded_saab["domains"] as Dictionary).duplicate(true)
 	var bad_missing := base.duplicate(true)
@@ -466,7 +484,7 @@ func run_type_checks() -> void:
 	check(model.current_gear == 3, "tipo: recarga conserva marcha")
 	check(model.engine_rpm == 2500.0, "tipo: recarga conserva rpm")
 	check(model.clutch_engagement == 0.8, "tipo: recarga conserva embrague")
-	check(model.peak_torque_nm == 195.0, "tipo: recarga conserva par maximo")
+	check(model.peak_torque_nm == 145.0, "tipo: recarga conserva par maximo")
 	check(str(model.gear_ratios) == str([2.64, 1.6, 1.19, 0.92]), "tipo: recarga conserva marchas")
 
 
@@ -572,7 +590,14 @@ func run_setup_axle_checks() -> void:
 	RallyDifferentialCatalog.set_mode_override(RallyDifferentialCatalog.MODE_MODERN)
 
 
-const CDI_PROFILE_SLUGS := [
+# Physics coverage includes non-selectable profiles outside the CDI menu.
+const DRIVELINE_PROFILE_SLUGS := [
+	"rt/rt-saab-96-v4",
+	"rt/rt-volvo-amazon",
+	"rt/rt-opel-kadett",
+	"rt/rt-fiat-abarth-1000",
+	"vodka-v4",
+	"gaz-24-24-volga",
 	"lancia-fulvia",
 	"ford-escort-rs2000",
 	"rt/rt-alfa-giulia-gta",
@@ -589,8 +614,8 @@ const CDI_PROFILE_SLUGS := [
 ]
 
 
-func _is_cdi_manifest(manifest_path: String) -> bool:
-	for slug in CDI_PROFILE_SLUGS:
+func _has_driveline_profile(manifest_path: String) -> bool:
+	for slug in DRIVELINE_PROFILE_SLUGS:
 		if manifest_path.find(slug + "/vehicle.json") >= 0:
 			return true
 	return false
@@ -598,7 +623,7 @@ func _is_cdi_manifest(manifest_path: String) -> bool:
 
 func run_backlash_checks() -> void:
 	const PORSCHE_911_MANIFEST := "res://data/vehicles/porsche-911-24s/vehicle.json"
-	var cdi_count := 0
+	var driveline_count := 0
 	for manifest_path in _profile_manifests():
 		var loaded := VehicleProfileLoader.load_profile(manifest_path)
 		if not bool(loaded.get("ok", false)):
@@ -607,13 +632,13 @@ func run_backlash_checks() -> void:
 		var cfg := m.configure(loaded["domains"])
 		if not bool(cfg.get("ok", false)):
 			continue
-		if _is_cdi_manifest(manifest_path):
-			cdi_count += 1
-			check(m.driveline_backlash_rad > 0.0, "backlash: CDI activo (" + manifest_path + ")")
+		if _has_driveline_profile(manifest_path):
+			driveline_count += 1
+			check(m.driveline_backlash_rad > 0.0, "backlash: activo (" + manifest_path + ")")
 			check(absf(m.driveline_backlash_damping_ratio - 0.04) < 1.0e-6, "backlash: CDI damping ratio 0.04 (" + manifest_path + ")")
 		else:
-			check(m.driveline_backlash_rad == 0.0, "backlash: no-CDI desactivado (" + manifest_path + ")")
-	check(cdi_count == CDI_PROFILE_SLUGS.size(), "backlash: los 13 coches CDI presentes (got %d)" % cdi_count)
+			check(m.driveline_backlash_rad == 0.0, "backlash: desactivado (" + manifest_path + ")")
+	check(driveline_count == DRIVELINE_PROFILE_SLUGS.size(), "backlash: perfiles de transmisión presentes (got %d)" % driveline_count)
 
 	var loaded_911 := VehicleProfileLoader.load_profile(PORSCHE_911_MANIFEST)
 	if not bool(loaded_911.get("ok", false)):
@@ -684,8 +709,8 @@ func run_chassis_reaction_checks() -> void:
 		var cfg := m.configure(loaded["domains"])
 		if not bool(cfg.get("ok", false)):
 			continue
-		if _is_cdi_manifest(manifest_path):
-			check(m.chassis_reaction_enabled, "chassis_reaction: CDI activo (" + manifest_path + ")")
+		if _has_driveline_profile(manifest_path):
+			check(m.chassis_reaction_enabled, "chassis_reaction: activo (" + manifest_path + ")")
 			var expect_transverse := (
 				manifest_path.find("rt-mini-cooper-s") >= 0
 				or manifest_path.find("rt-lancia-stratos") >= 0
@@ -694,7 +719,7 @@ func run_chassis_reaction_checks() -> void:
 			var expected_orient := "transverse" if expect_transverse else "longitudinal"
 			check(m.chassis_reaction_orientation == expected_orient, "chassis_reaction: orientacion " + expected_orient + " (" + manifest_path + ")")
 		else:
-			check(not m.chassis_reaction_enabled, "chassis_reaction: no-CDI desactivado (" + manifest_path + ")")
+			check(not m.chassis_reaction_enabled, "chassis_reaction: desactivado (" + manifest_path + ")")
 
 	var loaded_911 := VehicleProfileLoader.load_profile(PORSCHE_911_MANIFEST)
 	if not bool(loaded_911.get("ok", false)):

@@ -36,11 +36,11 @@
     "cdi_stage8": {"name": "Rajuntay Alto (reversa)", "surface": "Grava"}
   },
   "cdi_cars": [
-    "rt-saab-96-v4",
     "fulvia",
+    "gaz24",
     "rt-volvo-amazon",
     "rt-porsche-356b-2000gs",
-    "gaz24",
+    "rt-saab-96-v4",
     "mustang67",
     "f10070",
     "escort",
@@ -50,6 +50,7 @@
     "vodka-v4"
   ],
   "cdi_car_difficulty_overrides": {
+    "mustang67": {"KeepProfileDifferential": true},
     "escort": {"DifficultyTier": "hard", "DifficultyRank": 13},
     "porsche911": {"DifficultyRank": 14}
   },

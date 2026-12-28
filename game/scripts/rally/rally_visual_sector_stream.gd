@@ -100,6 +100,9 @@ var _last_procedural_packet: Dictionary = {}
 var use_rust_backend: bool = true
 var _rust_gis: RefCounted = null
 var ichu_color_seed := Vector2.ZERO
+const EnvironmentPalette := preload("res://scripts/rally/environment_palette.gd")
+var environment_palette: Dictionary = {}
+
 var ichu_biome_preset := "terrain.biome.andean_puna"
 var prediction_velocity_override_enabled: bool = false
 var prediction_velocity_override: Vector3 = Vector3.ZERO
@@ -107,7 +110,11 @@ var perf_telemetry_enabled: bool = false
 var _perf_frame: Dictionary = {}
 
 
-func load_cdi_palette(stage_dir: String) -> bool:
+func environment_tint(key: String) -> Color:
+	return EnvironmentPalette.tint(environment_palette, key)
+
+
+func load_cdi_palette(stage_dir: String, rally_id := "") -> bool:
 	var stage_name := stage_dir.get_file()
 	_stage_name = stage_name
 	if ichu_color_seed == Vector2.ZERO and not stage_name.is_empty():
@@ -115,6 +122,9 @@ func load_cdi_palette(stage_dir: String) -> bool:
 		ichu_color_seed = Vector2(float(h & 0x3FF) * 0.73, float((h >> 10) & 0x3FF) * 0.73)
 	if stage_name == "cdi_stage4":
 		ichu_biome_preset = "terrain.biome.ticlio_winter"
+	if rally_id.is_empty():
+		rally_id = stage_name.get_slice("_stage", 0) + "_rally"
+	environment_palette = EnvironmentPalette.resolve(stage_name, ichu_biome_preset, rally_id)
 	var mask_dir := stage_dir.path_join("puna_seca")
 	_load_road_distance_wide_mask(mask_dir)
 	_grass_gis = load(mask_dir.path_join("pastizal_gis.png")) as Texture2D
@@ -1471,6 +1481,7 @@ func _terrain_blend_for(mesh_name: String) -> ShaderMaterial:
 	if shader_mode != 2:
 		var shader_id := "terrain.far_regional" if shader_mode == 4 else ("terrain.mid_backdrop" if shader_mode == 3 else "terrain.near_blend")
 		_apply_ichu_biome_params(material, shader_id)
+		EnvironmentPalette.apply_terrain(material, environment_palette, shader_mode == 4)
 		material.set_shader_parameter("terrain_shared_palette_enabled", use_shared_palette)
 		if use_shared_palette and _road_distance_wide_mask != null:
 			material.set_shader_parameter("road_distance_wide_mask", _road_distance_wide_mask)

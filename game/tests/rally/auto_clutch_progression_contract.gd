@@ -196,6 +196,24 @@ func test_config_validation() -> void:
 	check(not bool(res.get("ok", false)), "rejects invalid slip_time_max_ratio")
 
 
+func test_escort_fifth_gear() -> void:
+	var pm := _make_escort_powertrain()
+	check(pm.maximum_forward_gear == 5, "Escort has five forward gears")
+	pm.current_gear = 4
+	pm.engine_rpm = 6800.0
+	pm.clutch_engagement = 1.0
+	pm.input_shaft_omega_rad_s = pm.engine_rpm * TAU / 60.0
+	var carrier := pm.input_shaft_omega_rad_s / (pm.gear_ratio() * pm.final_drive_ratio)
+	pm.output_shaft_omega_rad_s = carrier
+	check(pm.request_shift(1), "Escort 4->5 accepted")
+	_step_shift(pm, carrier, 0.0, true)
+	check(pm.current_gear == 5 and pm.shift_phase == "idle" and is_equal_approx(pm.gear_ratio(), 0.84), "Escort fifth engaged")
+	check(not pm.request_shift(1), "Escort rejects sixth")
+	check(pm.request_shift(-1), "Escort 5->4 accepted")
+	_step_shift(pm, carrier, 0.0, true)
+	check(pm.current_gear == 4 and pm.shift_phase == "idle" and is_equal_approx(pm.gear_ratio(), 1.0), "Escort direct fourth restored")
+
+
 func _initialize() -> void:
 	call_deferred("run_tests")
 
@@ -205,6 +223,7 @@ func run_tests() -> void:
 	test_downshift_vs_upshift_and_bite_full_completion()
 	test_high_slip_downshift_scales_beyond_old_cap()
 	test_upshift_throttle_cut()
+	test_escort_fifth_gear()
 	test_config_validation()
 	if failures == 0:
 		print("ALL AUTO-CLUTCH PROGRESSION CONTRACT TESTS PASSED!")
