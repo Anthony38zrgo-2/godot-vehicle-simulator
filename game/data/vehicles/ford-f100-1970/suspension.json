@@ -24,7 +24,7 @@
       "toe": 0.001745,
       "toe_gain_rad_per_m": 0.0,
       "ride_frequency_hz": 1.18,
-      "spring_rate_N_per_m": 27500.0,
+      "spring_rate_N_per_m": 24500.0,
       "anti_dive_ratio": 0.08
     },
     "model": "legacy",
@@ -44,7 +44,7 @@
       "toe": 0.0,
       "toe_gain_rad_per_m": 0.0,
       "ride_frequency_hz": 1.32,
-      "spring_rate_N_per_m": 27850.0,
+      "spring_rate_N_per_m": 31500.0,
       "solid_axle": true
     },
     "tri_ray_spacing_ratio": 0.35,

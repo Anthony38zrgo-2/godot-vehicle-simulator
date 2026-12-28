@@ -671,10 +671,10 @@
       "name": "Ford F-250 Sport Custom 1970 (Rally, SWB)",
       "drivetrain": "FR",
       "mass_kg": 1716.0,
-      "power_cv": 218.0,
-      "torque_nm": 443.4,
-      "power_to_weight": 127.0,
-      "has_lsd": false,
+      "power_cv": 300.0,
+      "torque_nm": 485.0,
+      "power_to_weight": 174.8,
+      "has_lsd": true,
       "fuel_delivery": "carburetor",
       "drum_brakes": true,
       "base_pace_factor": 1.064,
@@ -694,7 +694,7 @@
       },
       "failure_notes": {
         "brakes": "ebullición de líquido y fading total de tambores",
-        "cooling": "sobrecalentamiento V8 FE 360 / vapor lock",
+        "cooling": "sobrecalentamiento V8 351W / vapor lock",
         "steering": "flexión de soporte de caja / casquillos Twin I-Beam"
       }
     },

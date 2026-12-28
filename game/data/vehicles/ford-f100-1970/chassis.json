@@ -1,7 +1,7 @@
 {
   "chassis": {
     "center_of_gravity_height_offset": 0.0,
-    "front_weight_distribution": 0.612086,
+    "front_weight_distribution": 0.54,
     "inertia_multipliers": {
       "x": 1.0,
       "y": 1.0,
@@ -28,14 +28,14 @@
         "component_perimeter": "cab_front_clip_trim_and_remaining_fixed_equipment",
         "properties": {
           "name": "cab_front_clip_trim_and_remaining_fixed_equipment",
-          "mass_kilograms": 546,
+          "mass_kilograms": 506,
           "attachment": {
             "kind": "body"
           },
           "center_of_mass_in_attachment_metres": {
             "x": 0,
             "y": 0.660128,
-            "z": -0.689286
+            "z": -0.55
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -66,35 +66,35 @@
       },
       {
         "budget": "vehicle_and_driver",
-        "component_perimeter": "fe_360_and_ancillaries",
+        "component_perimeter": "windsor_351_and_ancillaries",
         "rotating_wheel": null,
         "properties": {
-          "name": "fe_360_and_ancillaries",
-          "mass_kilograms": 285,
+          "name": "windsor_351_and_ancillaries",
+          "mass_kilograms": 245,
           "attachment": {
             "kind": "body"
           },
           "center_of_mass_in_attachment_metres": {
             "x": 0,
-            "y": 0.73,
-            "z": -1.26
+            "y": 0.71,
+            "z": -1.18
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
               [
-                24,
+                20,
                 0,
                 0
               ],
               [
                 0,
-                21,
+                18,
                 0
               ],
               [
                 0,
                 0,
-                14
+                12
               ]
             ]
           },
@@ -102,7 +102,7 @@
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated",
-            "source": "F-100 packaging and mass estimate"
+            "source": "Ford 351 Windsor small-block V8 packaging and mass estimate"
           }
         }
       },
@@ -365,8 +365,8 @@
           },
           "center_of_mass_in_attachment_metres": {
             "x": 0,
-            "y": 0.48,
-            "z": 0.68
+            "y": 0.56,
+            "z": 1.42
           },
           "inertia_about_center_of_mass": {
             "entries_kilogram_square_metres": [
@@ -388,7 +388,48 @@
             ]
           },
           "provenance": {
-            "source": "CDI road-car mass calibration",
+            "source": "CDI rally bed-mounted spare and tools calibration",
+            "mass_origin": "estimated",
+            "center_of_mass_origin": "estimated",
+            "inertia_origin": "estimated_box"
+          }
+        }
+      },
+      {
+        "budget": "vehicle_and_driver",
+        "component_perimeter": "rear_bed_rally_ballast_and_battery_box",
+        "properties": {
+          "name": "rear_bed_rally_ballast_and_battery_box",
+          "mass_kilograms": 80,
+          "attachment": {
+            "kind": "body"
+          },
+          "center_of_mass_in_attachment_metres": {
+            "x": 0,
+            "y": 0.58,
+            "z": 1.4
+          },
+          "inertia_about_center_of_mass": {
+            "entries_kilogram_square_metres": [
+              [
+                6.5,
+                0,
+                0
+              ],
+              [
+                0,
+                10.5,
+                0
+              ],
+              [
+                0,
+                0,
+                6.5
+              ]
+            ]
+          },
+          "provenance": {
+            "source": "CDI rally rearward weight redistribution (battery, rear stays and ballast)",
             "mass_origin": "estimated",
             "center_of_mass_origin": "estimated",
             "inertia_origin": "estimated_box"
@@ -675,10 +716,10 @@
     },
     "calibration": {
       "source": "https://fordification.com/tech/bodybuilder70.htm",
-      "reference_conditions": "Estimated empty-bed mass and axle split for the short F-100/F-250 hybrid, informed by Ford body layouts.",
+      "reference_conditions": "Rally-rebalanced 54/46 axle split for the 351W-powered SWB F-100/F-250 with rear-mounted fuel cell, battery, spares and bed ballast.",
       "road_car_mass_without_fuel_or_tools_kg": 1630,
       "reference_fuel_kg": 54.62,
-      "reference_front_axle_fraction": 0.59,
+      "reference_front_axle_fraction": 0.54,
       "estimated_movable_assembly_kg_per_corner_excluding_rotating_wheel": [
         25,
         45
