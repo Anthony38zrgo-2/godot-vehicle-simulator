@@ -29,8 +29,10 @@ impl RustTireSolver {
             return result;
         }
         let g = geometry.as_slice();
+        let c = chassis.as_slice();
+        let dt = c[80];
         let up = g[2];
-        if !up.is_normalized() {
+        if !up.is_normalized() || dt <= 0.0 {
             return result;
         }
         result.resize(295);
@@ -39,12 +41,16 @@ impl RustTireSolver {
         let mut torque = Vector3::ZERO;
         for i in 0..4 {
             if active & (1 << i) == 0 {
+                self.cached_force[i] = Vector3::ZERO;
+                self.cached_sat[i] = Vector3::ZERO;
                 continue;
             }
             let mut input = [0.; TIRE_INPUT_STRIDE];
             input.copy_from_slice(&inputs.as_slice()[24 * i..24 * i + 24]);
             let row = &mut rows[i * 43..i * 43 + 43];
             if loaded & (1 << i) == 0 {
+                self.cached_force[i] = Vector3::ZERO;
+                self.cached_sat[i] = Vector3::ZERO;
                 self.evaluate_row(i, &input, flags[i], row);
                 continue;
             }
@@ -63,13 +69,15 @@ impl RustTireSolver {
             self.rotate_patch_frame(i as i32, forward, right);
             self.evaluate_row(i, &input, flags[i], row);
             let load = input[0];
-            let h = input[8];
             let (fx, rolling, fy, mz, power, radius) =
                 (row[0], row[1], row[2], row[3], row[4], row[6]);
             let flat = -vx.clamp(-1., 1.) * load * 0.045 * p[1];
             let f = forward * ((fx + flat) as f32) + right * (fy as f32);
+            let sat = n * (mz as f32);
+            self.cached_force[i] = f;
+            self.cached_sat[i] = sat;
             force += f;
-            torque += arm.cross(f) + n * (mz as f32);
+            torque += arm.cross(f) + sat;
             let slip = input[3] * radius - vx;
             let px = ((fx + rolling) * slip).max(0.);
             let combined = px + (-fy * vy).max(0.);
@@ -80,14 +88,16 @@ impl RustTireSolver {
                 0.
             };
             let free = 1. - row[12].clamp(0., 1.);
-            let damp = h * (load / row[27].max(0.05) * free * free) * radius * radius;
-            let contact = h
+            // Fase 3: separar dt_mechanical (dt = chassis[80]) de dt_tire (input[8])
+            // para impulsos del buje, rigidez implícita de giro y trabajo térmico.
+            let damp = dt * (load / row[27].max(0.05) * free * free) * radius * radius;
+            let contact = dt
                 * (load / 2500. * (row[26] / p[4].max(0.001)).clamp(0.70, 1.45))
                     .sqrt()
                     .min(1.6);
             let k = BASE + i * STRIDE;
             rows[k..k + STRIDE].copy_from_slice(&[
-                f.dot(axis) as f64 * h,
+                f.dot(axis) as f64 * dt,
                 f.dot(g[3]) as f64,
                 f.dot(g[4]) as f64,
                 (-arm.dot(up) as f64).clamp(0.15, 1.5),
@@ -97,14 +107,12 @@ impl RustTireSolver {
                 slip,
                 vx,
                 fy,
-                power * h,
-                loss * h,
+                power * dt,
+                loss * dt,
                 contact,
                 mz,
             ]);
         }
-        let c = chassis.as_slice();
-        let dt = c[80];
         let mut hub = [0.; 4];
         for axle in 0..2 {
             let l = 2 * axle;
@@ -178,6 +186,49 @@ impl RustTireSolver {
         );
         rows[256..].copy_from_slice(end.as_slice());
         result
+    }
+
+    pub(super) fn dynamics_cached(
+        &self,
+        loaded: i32,
+        dt: f64,
+        arms_axes: PackedVector3Array,
+        scalars: PackedFloat64Array,
+        mut rig: Gd<crate::suspension_rig::RustSuspensionRig>,
+    ) -> PackedFloat64Array {
+        if arms_axes.len() != 8 || scalars.len() != 12 || loaded & !15 != 0 || dt <= 0.0 {
+            return PackedFloat64Array::new();
+        }
+        let v = arms_axes.as_slice();
+        let s = scalars.as_slice();
+        let mut force = Vector3::ZERO;
+        let mut torque = Vector3::ZERO;
+        let mut hub = [0.0_f64; 4];
+        for i in 0..4 {
+            let scale = s[3 * i];
+            let ic_hub = s[3 * i + 1];
+            let cardan = s[3 * i + 2];
+            let mut j_hub = (ic_hub * scale) * dt + cardan;
+            if loaded & (1 << i) != 0 {
+                let arm = v[2 * i];
+                let axis = v[2 * i + 1];
+                let f = self.cached_force[i] * (scale as f32);
+                let sat = self.cached_sat[i] * (scale as f32);
+                force += f;
+                torque += arm.cross(f) + sat;
+                j_hub += (f.dot(axis) as f64) * dt;
+            }
+            hub[i] = j_hub;
+        }
+        rig.bind_mut().step_substep_tangential_and_end(
+            dt,
+            force * (dt as f32),
+            torque * (dt as f32),
+            hub[0],
+            hub[1],
+            hub[2],
+            hub[3],
+        )
     }
 }
 

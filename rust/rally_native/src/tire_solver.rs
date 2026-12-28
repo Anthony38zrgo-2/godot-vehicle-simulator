@@ -199,6 +199,8 @@ struct WheelState {
 pub struct RustTireSolver {
     configs: [WheelConfig; 4],
     states: [WheelState; 4],
+    cached_force: [Vector3; 4],
+    cached_sat: [Vector3; 4],
     base: Base<RefCounted>,
 }
 
@@ -214,6 +216,8 @@ impl IRefCounted for RustTireSolver {
         Self {
             configs: [WheelConfig::default(); 4],
             states,
+            cached_force: [Vector3::ZERO; 4],
+            cached_sat: [Vector3::ZERO; 4],
             base,
         }
     }
@@ -427,6 +431,18 @@ impl RustTireSolver {
         rig: Gd<crate::suspension_rig::RustSuspensionRig>, chassis: PackedFloat64Array,
     ) -> PackedFloat64Array {
         self.dynamics(inputs, flags, active, loaded, geometry, params, rig, chassis)
+    }
+
+    #[func]
+    fn step_wheels_4_cached(
+        &mut self,
+        loaded: i32,
+        dt: f64,
+        arms_axes: PackedVector3Array,
+        scalars: PackedFloat64Array,
+        rig: Gd<crate::suspension_rig::RustSuspensionRig>,
+    ) -> PackedFloat64Array {
+        self.dynamics_cached(loaded, dt, arms_axes, scalars, rig)
     }
 
     #[func]

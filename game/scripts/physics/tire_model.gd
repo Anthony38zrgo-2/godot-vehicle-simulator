@@ -872,6 +872,23 @@ func finish_wheel_dynamics(geometry: PackedVector3Array, params: PackedFloat64Ar
 	return out
 
 
+func finish_wheel_dynamics_cached(
+	loaded_mask: int,
+	dt: float,
+	arms_axes: PackedVector3Array,
+	scalars: PackedFloat64Array,
+	rig: RefCounted,
+) -> PackedFloat64Array:
+	if _rust_solver == null or not _rust_solver.has_method(&"step_wheels_4_cached"):
+		return _empty_rust_output
+	var out: PackedFloat64Array = _rust_solver.call(
+		"step_wheels_4_cached", loaded_mask, dt, arms_axes, scalars, rig
+	)
+	if out.size() not in [27, 39]:
+		return _empty_rust_output
+	return out
+
+
 func finish_rust_batch() -> void:
 	if not _collecting_rust_batch:
 		return
