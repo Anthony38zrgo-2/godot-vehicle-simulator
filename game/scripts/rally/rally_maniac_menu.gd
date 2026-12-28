@@ -147,6 +147,7 @@ var screen_weather_select: VBoxContainer
 var weather_buttons: Array[Button] = []
 var btn_weather_back: Button
 var btn_weather_confirm: Button
+var _credits := preload("res://ui/screens/main_menu/credits_view.gd").new()
 var _main_menu_view: MainMenuView = null
 var _options_view: Control = null
 var _stage_select_view: Control = null
@@ -256,7 +257,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif current_screen == "car_select":
 			show_stage_select()
 			get_viewport().set_input_as_handled()
-		elif current_screen == "stage_select" or current_screen == "options":
+		elif current_screen == "stage_select" or current_screen == "options" or current_screen == "credits":
 			show_main_menu()
 			get_viewport().set_input_as_handled()
 	elif current_screen == "car_select" and not is_loading and not event.is_echo():
@@ -492,6 +493,14 @@ func _build_main_menu_screen() -> void:
 	_main_menu_view.mode_selected.connect(_on_mode_selected)
 	_main_menu_view.options_requested.connect(show_options)
 	_main_menu_view.exit_requested.connect(func() -> void: get_tree().quit())
+	content_container.add_child(_credits)
+	_credits.hide()
+	_credits.back.pressed.connect(show_main_menu)
+	_main_menu_view.credits_requested.connect(func() -> void:
+		current_screen = "credits"
+		screen_main_menu.hide()
+		_credits.open()
+	)
 	_main_menu_view.wire_focus()
 	if _cdi_launch:
 		_main_menu_view.mount_cdi_room(modal_panel)
@@ -717,6 +726,8 @@ func _build_weather_select_screen() -> void:
 # =============================================================================
 
 func show_main_menu() -> void:
+	var from_credits := current_screen == "credits"
+	_credits.hide()
 	current_screen = "menu"
 	if screen_options != null:
 		screen_options.hide()
@@ -739,7 +750,10 @@ func show_main_menu() -> void:
 		_stop_photo_slideshow(false)
 	else:
 		_start_photo_slideshow()
-	call_deferred("_focus_mode_button")
+	if from_credits:
+		_main_menu_view.btn_credits.call_deferred("grab_focus")
+	else:
+		call_deferred("_focus_mode_button")
 
 
 func show_options() -> void:

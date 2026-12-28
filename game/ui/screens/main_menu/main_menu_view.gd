@@ -9,11 +9,13 @@ const _CDI_REFERENCE_FRAME := Rect2(1700, 140, 1040, 900)
 
 signal mode_selected(mode_id: String)
 signal options_requested
+signal credits_requested
 signal exit_requested
 
 var title_label: Label
 var btn_race: Button
 var btn_options: Button
+var btn_credits: Button
 var btn_exit: Button
 var btn_championship: Button
 var buttons_box: BoxContainer
@@ -188,6 +190,10 @@ func _build_actions() -> void:
 	buttons_box.add_child(btn_options)
 	if video_player == null:
 		buttons_box.add_child(_make_sep())
+	btn_credits = _make_action_btn(_I18n.t("main_menu.credits"), func() -> void: credits_requested.emit())
+	buttons_box.add_child(btn_credits)
+	if video_player == null:
+		buttons_box.add_child(_make_sep())
 	btn_exit = _make_action_btn(_I18n.t("main_menu.exit"), func() -> void: exit_requested.emit())
 	buttons_box.add_child(btn_exit)
 
@@ -203,6 +209,8 @@ func refresh_translations() -> void:
 		btn_race.text = _I18n.t("main_menu.race")
 	if btn_options != null:
 		btn_options.text = _I18n.t("main_menu.options")
+	if btn_credits != null:
+		btn_credits.text = _I18n.t("main_menu.credits")
 	if btn_exit != null:
 		btn_exit.text = _I18n.t("main_menu.exit")
 
@@ -210,9 +218,9 @@ func refresh_translations() -> void:
 func wire_focus() -> void:
 	_ensure_nodes()
 	if video_player != null:
-		_Focus.wire_vertical_cycle([btn_race, btn_options, btn_exit])
+		_Focus.wire_vertical_cycle([btn_race, btn_options, btn_credits, btn_exit])
 	else:
-		_Focus.wire_horizontal_cycle([btn_race, btn_options, btn_exit])
+		_Focus.wire_horizontal_cycle([btn_race, btn_options, btn_credits, btn_exit])
 
 
 func get_default_focus_control() -> Control:

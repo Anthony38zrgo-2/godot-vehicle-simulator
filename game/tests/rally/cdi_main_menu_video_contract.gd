@@ -38,8 +38,10 @@ func _verify() -> void:
 		return
 	if not _require(root.gui_get_focus_owner() == menu.btn_race
 			and menu.btn_race.get_parent() is VBoxContainer
-			and menu.btn_race.find_valid_focus_neighbor(SIDE_BOTTOM) == menu.btn_exit,
-			"CDI actions must navigate vertically past disabled Options"):
+			and menu.btn_race.find_valid_focus_neighbor(SIDE_BOTTOM) == menu.btn_options
+			and menu.btn_options.find_valid_focus_neighbor(SIDE_BOTTOM) == menu._main_menu_view.btn_credits
+			and menu._main_menu_view.btn_credits.find_valid_focus_neighbor(SIDE_BOTTOM) == menu.btn_exit,
+			"CDI actions must navigate vertically through Options and Credits"):
 		return
 
 	menu.btn_race.pressed.emit()

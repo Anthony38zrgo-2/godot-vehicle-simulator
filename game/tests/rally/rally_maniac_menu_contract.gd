@@ -13,6 +13,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	UILocalizationService.set_locale("es", false)
 	print("--- RALLY MANIAC MENU ACCEPTANCE CONTRACT ---")
 	await test_menu_structure_and_order()
 	await test_navigation_and_focus()
@@ -39,7 +40,7 @@ func test_menu_structure_and_order() -> void:
 	check(title_font != null and (title_font.resource_path.ends_with("bungee_regular.tres") or (title_font is FontVariation and title_font.base_font != null and title_font.base_font.resource_path.ends_with("Bungee-Regular.ttf"))), "El título principal debe usar Bungee Regular")
 	check(menu_scene.btn_race != null and menu_scene.btn_race.text == "Correr", "Primer botón debe ser Correr (ESP por defecto)")
 	check(menu_scene.btn_options != null and menu_scene.btn_options.text == "Opciones" and not menu_scene.btn_options.disabled, "Segundo botón debe ser Opciones (habilitado)")
-	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Salir", "Tercer botón debe ser Salir")
+	check(menu_scene.btn_exit != null and menu_scene.btn_exit.text == "Salir", "Cuarto botón debe ser Salir")
 
 	# Verificar orden en el contenedor horizontal de botones (dock inferior)
 	var btn_parent = menu_scene.btn_race.get_parent()
@@ -48,10 +49,17 @@ func test_menu_structure_and_order() -> void:
 	for child in btn_parent.get_children():
 		if child is Button:
 			btn_children.append(child)
-	check(btn_children.size() == 3, "Debe haber exactamente 3 botones en el contenedor principal")
+	check(btn_children.size() == 4, "Debe haber exactamente 4 botones en el contenedor principal")
 	check(btn_children[0] == menu_scene.btn_race, "Orden 1: Race/Correr")
 	check(btn_children[1] == menu_scene.btn_options, "Orden 2: Options/Opciones")
-	check(btn_children[2] == menu_scene.btn_exit, "Orden 3: Exit/Salir")
+	check(btn_children[2] == menu_scene._main_menu_view.btn_credits, "Orden 3: Credits")
+	btn_children[2].pressed.emit()
+	await process_frame
+	check(menu_scene._credits.is_visible_in_tree() and menu_scene._credits.body.text.contains("Copernicus"), "Mostrar créditos")
+	menu_scene._credits.back.pressed.emit()
+	await process_frame
+	check(btn_children[2].has_focus(), "Restaurar foco en créditos")
+	check(btn_children[3] == menu_scene.btn_exit, "Orden 4: Exit/Salir")
 	check(menu_scene.btn_race.focus_neighbor_right == menu_scene.btn_race.get_path_to(menu_scene.btn_options), "Foco horizontal derecho: Correr -> Opciones")
 	check(menu_scene.btn_race.focus_neighbor_left == menu_scene.btn_race.get_path_to(menu_scene.btn_exit), "Foco horizontal izquierdo cíclico: Correr -> Salir")
 	check(menu_scene.btn_exit.focus_neighbor_right == menu_scene.btn_exit.get_path_to(menu_scene.btn_race), "Foco horizontal derecho cíclico: Salir -> Correr")

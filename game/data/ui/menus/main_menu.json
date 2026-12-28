@@ -7,6 +7,7 @@
   "actions": [
     {"id": "race", "label": "@main_menu.race", "mode": "championship", "tone": "gold"},
     {"id": "options", "label": "@main_menu.options", "mode": "options", "tone": "chrome", "disabled": false},
+    {"id": "credits", "label": "@main_menu.credits", "mode": "credits", "tone": "chrome"},
     {"id": "exit", "label": "@main_menu.exit", "mode": "exit", "tone": "danger"}
   ]
 }
