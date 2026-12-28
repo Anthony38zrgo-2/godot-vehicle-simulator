@@ -672,52 +672,69 @@ func get_generated_triangle_count() -> int:
 
 
 var _underbody_vehicle: RigidBody3D
-var _detailed_road: StaticBody3D
+var _detailed_roads: Array[StaticBody3D] = []
 
 
-func install_ss03_underbody(vehicle: RigidBody3D) -> bool:
-	if collision_scene_path != "res://assets/rally/cdi_stage3/cdi_stage3_collision.glb":
+# The route direction changes pacenotes and spawn, never the road geometry.
+func install_cdi_underbody(vehicle: RigidBody3D) -> bool:
+	var stage := collision_scene_path.get_base_dir().get_file()
+	if stage not in ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4"] or _underbody_vehicle != null:
 		return false
-	var road := get_node_or_null("TrackCollision_Collision_Road") as StaticBody3D
-	if road == null or not road.get_meta("is_stage_road", false) or _underbody_vehicle != null:
+	var shapes := {}
+	var main_count := 0
+	for road in get_children():
+		if not road is StaticBody3D or not road.get_meta("is_stage_road", false) or road.is_queued_for_deletion():
+			continue
+		var shape: ConcavePolygonShape3D
+		if "RoadContext" in str(road.name):
+			var part := str(road.name).trim_prefix("TrackCollision_Collision_")
+			shape = load("res://data/rally/%s_underbody_%s.res" % [stage, part])
+		else:
+			var suffix := "_snow" if str(road.name).ends_with("_Snow") else ""
+			shape = load("res://data/rally/%s_underbody%s.res" % [stage, suffix])
+			main_count += 1
+		if shape == null:
+			return false
+		shapes[road] = shape
+	if main_count != (2 if stage == "cdi_stage4" else 1):
 		return false
-	var shape := load("res://data/rally/cdi_stage3_underbody.res") as ConcavePolygonShape3D
-	if shape == null:
-		return false
-	var proxy := StaticBody3D.new()
-	proxy.name = "SS03UnderbodyRoad"
-	proxy.collision_layer = FordRallyVehicleSimulation.UNDERBODY_LAYER
-	proxy.collision_mask = 0
-	proxy.physics_material_override = road.physics_material_override
-	proxy.set_meta("collision_role", "terrain")
-	proxy.set_meta("is_stage_road", true)
-	for group in road.get_groups():
-		if not group.begins_with("_"):
-			proxy.add_to_group(group)
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.transform = road.transform * (road.get_child(0) as CollisionShape3D).transform
-	proxy.add_child(collider)
-	add_child(proxy)
-	# Exceptions affect the rigid body pair only. Independent wheel queries
-	# still see the original layer 1 surface, including its fine relief.
-	vehicle.add_collision_exception_with(road)
+	for road: StaticBody3D in shapes:
+		var shape: ConcavePolygonShape3D = shapes[road]
+		var proxy := StaticBody3D.new()
+		proxy.name = "SS0" + stage.right(1) + "Underbody" + str(road.name).trim_prefix("TrackCollision_Collision_")
+		proxy.collision_layer = FordRallyVehicleSimulation.UNDERBODY_LAYER
+		proxy.collision_mask = 0
+		proxy.physics_material_override = road.physics_material_override
+		proxy.set_meta("collision_role", "terrain")
+		proxy.set_meta("is_stage_road", true)
+		for group in road.get_groups():
+			if not group.begins_with("_"):
+				proxy.add_to_group(group)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.transform = road.transform * (road.get_child(0) as CollisionShape3D).transform
+		proxy.add_child(collider)
+		add_child(proxy)
+		# Exceptions affect the rigid body pair only. Independent wheel queries
+		# still see the original layer 1 surface, including its fine relief.
+		vehicle.add_collision_exception_with(road)
+		_detailed_roads.append(road)
+		generated_body_count += 1
+		generated_shape_count += 1
+		generated_triangle_count += shape.get_faces().size() / 3
 	vehicle.collision_mask |= FordRallyVehicleSimulation.UNDERBODY_LAYER
 	_underbody_vehicle = vehicle
-	_detailed_road = road
-	generated_body_count += 1
-	generated_shape_count += 1
-	generated_triangle_count += shape.get_faces().size() / 3
 	return true
 
 
 func clear_collision() -> void:
 	if is_instance_valid(_underbody_vehicle):
 		_underbody_vehicle.collision_mask &= ~FordRallyVehicleSimulation.UNDERBODY_LAYER
-		if is_instance_valid(_detailed_road):
-			_underbody_vehicle.remove_collision_exception_with(_detailed_road)
+		for road in _detailed_roads:
+			if is_instance_valid(road):
+				_underbody_vehicle.remove_collision_exception_with(road)
 	_underbody_vehicle = null
-	_detailed_road = null
+	_detailed_roads.clear()
 	for child in get_children():
 		# This builder owns all its children. Godot may rename duplicate body
 		# names to @StaticBody3D@..., so a name prefix misses old collisions.

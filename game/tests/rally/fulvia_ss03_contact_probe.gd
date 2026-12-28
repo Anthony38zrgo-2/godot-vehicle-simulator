@@ -84,7 +84,7 @@ func _run() -> void:
 	body.freeze = true
 	if mode == "original" and "--original" not in args:
 		mode = "dual"
-		if not track.install_ss03_underbody(body):
+		if not track.install_cdi_underbody(body):
 			quit(1)
 			return
 		var proxy := track.get_node("SS03UnderbodyRoad") as StaticBody3D

@@ -1898,9 +1898,9 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 	track_collision.collision_scene_path = collision_path
 	if not await track_collision.build_collision(track_visual, road_context):
 		return false
-	if str(resolved.map_id) == "cdi_stage3" and not bool(resolved.reverse_route):
-		if not track_collision.install_ss03_underbody(vehicle):
-			push_error("SS03 underbody road initialization failed")
+	if str(resolved.map_id) in ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4"]:
+		if not track_collision.install_cdi_underbody(vehicle):
+			push_error("CDI underbody road initialization failed")
 			return false
 	return true
 
