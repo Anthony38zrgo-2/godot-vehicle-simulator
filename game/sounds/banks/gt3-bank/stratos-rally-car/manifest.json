@@ -26,133 +26,133 @@
   "samples": [
     {
       "file": "engine/engine_layer00_01000rpm.wav",
-      "sha256": "b1b28ae5d9dc61008991c6ed3ad4133792401024d37166dbd112979d3ee09e99",
-      "rate_hz": 39858,
+      "sha256": "f5da8d01c141e9c7893e25089e7149eb7eb9432cca88da80749387cb49295017",
+      "rate_hz": 44100,
       "base_rpm": 1000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.1201327211601184
+        "end_s": 1.1201360544217687
       },
       "key": "engine_layer00_01000rpm"
     },
     {
       "file": "engine/engine_layer01_02000rpm.wav",
-      "sha256": "5169da4e245f9d82d9a10a0987fdaf74c21e46b11b5385600d2e11962025e02b",
-      "rate_hz": 37770,
+      "sha256": "88bd5177c91bbf94226333c56d58df8805c874ed021f75d15a909ae98f20bb78",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.0731863913158592
+        "end_s": 1.0731746031746032
       },
       "key": "engine_layer01_02000rpm"
     },
     {
       "file": "engine/engine_layer02_03000rpm.wav",
-      "sha256": "1cc18b2ea6453f26675f18cd25fcf87d1de7cd81c6fc4c1cf7066de6822e2217",
-      "rate_hz": 39320,
+      "sha256": "81ac7c2ee654468d1ecc58dd96f61a1cbc8044222e8be70171f040c43ee6ea97",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7578903865717193
+        "end_s": 0.757891156462585
       },
       "key": "engine_layer02_03000rpm"
     },
     {
       "file": "engine/engine_layer03_04000rpm.wav",
-      "sha256": "5529cf1e9d260978de525a55f6e4573146224757685e89cc17eac87cb70d2c42",
-      "rate_hz": 40008,
+      "sha256": "c57dca42b79d408c125accd83dab32b2f6f4437784910ddf096f11ca58ea530a",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6414779544091181
+        "end_s": 0.6414739229024943
       },
       "key": "engine_layer03_04000rpm"
     },
     {
       "file": "engine/engine_layer04_05000rpm.wav",
-      "sha256": "c87e4a37ddca27e2ff52bbda3f9ee652fc807509410714769f34e7d82c69857b",
-      "rate_hz": 38264,
+      "sha256": "71db9b9952197593d070a5e8e4810979bb52acf60ed74a890f8ab7067f8d8791",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.0609515471461426
+        "end_s": 1.0609523809523809
       },
       "key": "engine_layer04_05000rpm"
     },
     {
       "file": "engine/engine_layer05_06000rpm.wav",
-      "sha256": "5e7dea0b1cafbf2e943c5b4639519cb7508089fe6fe1e93b3b441383ee43c1a6",
-      "rate_hz": 41408,
+      "sha256": "d3dc0f1b173ed435022b50cd20a3f29f91b42e81a09b477d11349d9b3c27e636",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.2355160838485317
+        "end_s": 1.2355102040816326
       },
       "key": "engine_layer05_06000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer00_01000rpm.wav",
-      "sha256": "a4c9337f88bfb64029eee44308187034f57819bc29aa1528d84971224737a1e5",
-      "rate_hz": 27368,
+      "sha256": "1af9eace988e4ab077f2d103376c1c7f07fe5de19b5b688c85b5b5cdea40b887",
+      "rate_hz": 44100,
       "base_rpm": 1000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.1903409090909092
+        "end_s": 1.1903401360544217
       },
       "key": "exhaust_normal0_turbo0_layer00_01000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer01_02000rpm.wav",
-      "sha256": "8a5290cc5617cb48decdb3d40de9d2f08d30e8edecff65b70f1750d4392c060d",
-      "rate_hz": 32430,
+      "sha256": "55665aa0004720f89df68b27970238ec1e74fd62ad352095c6134447dc95f8af",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.771145544249152
+        "end_s": 0.7711337868480725
       },
       "key": "exhaust_normal0_turbo0_layer01_02000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer02_03000rpm.wav",
-      "sha256": "bea10a536b2084db657e448459164f3539b7c14e2f03da58436210367d3c8849",
-      "rate_hz": 39126,
+      "sha256": "a23996de1c914a7b1d757e85700a185036e0d48d44bb26f491c81283c708bf81",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7101735418903031
+        "end_s": 0.7101587301587302
       },
       "key": "exhaust_normal0_turbo0_layer02_03000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer03_04000rpm.wav",
-      "sha256": "33b036790190c75deb2f7b63b376fdd8420f304fe4fd28923147e407be34527b",
-      "rate_hz": 39148,
+      "sha256": "5acfc86c00643536beba1d31d5eb6aa5ae8eb83e950b67a7b01f40837c3219df",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5358702871155615
+        "end_s": 0.5358730158730158
       },
       "key": "exhaust_normal0_turbo0_layer03_04000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer04_04968rpm.wav",
-      "sha256": "ad4683bd789c7c3a8a4829ccb54bd54d2ec7c5c0fed5a5476aa961a1d0f61593",
-      "rate_hz": 38716,
+      "sha256": "a7806a81f04c12aadc6c94eefb4ae038982458f2eff4843970894b1b95a64bad",
+      "rate_hz": 44100,
       "base_rpm": 4968,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6428156317801426
+        "end_s": 0.64281179138322
       },
       "key": "exhaust_normal0_turbo0_layer04_04968rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer05_06000rpm.wav",
-      "sha256": "1bf835155e88ef9bd706ce9fe63916906e4b6ba4fea6331982cf5e0e765756b2",
-      "rate_hz": 40008,
+      "sha256": "1a7d9309513ddaf15716494494146d0383374ad694af3d600c4e65aee883ed77",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5359490601879624
+        "end_s": 0.5359410430839002
       },
       "key": "exhaust_normal0_turbo0_layer05_06000rpm"
     },
@@ -593,7 +593,7 @@
       "lower": 0,
       "upper": 2000,
       "mode": "idle",
-      "gain": 0.21594078043091178
+      "gain": 0.18458
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/engine/engine_layer01_02000rpm.wav",
@@ -601,7 +601,7 @@
       "lower": 1000,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.27888468795203025
+      "gain": 0.241179
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/engine/engine_layer02_03000rpm.wav",
@@ -609,7 +609,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.2885970912663634
+      "gain": 0.219457
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/engine/engine_layer03_04000rpm.wav",
@@ -617,7 +617,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.36869506125457463
+      "gain": 0.290337
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/engine/engine_layer04_05000rpm.wav",
@@ -625,7 +625,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.4550651339132786
+      "gain": 0.364645
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/engine/engine_layer05_06000rpm.wav",
@@ -633,7 +633,7 @@
       "lower": 5000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.4918833845055451
+      "gain": 0.371909
     }
   ],
   "exhaust": [
@@ -643,7 +643,7 @@
       "lower": 0,
       "upper": 2000,
       "mode": "idle",
-      "gain": 0.3055216982844203
+      "gain": 0.322559
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer01_02000rpm.wav",
@@ -651,7 +651,7 @@
       "lower": 1000,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.3055191119678221
+      "gain": 0.347483
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer02_03000rpm.wav",
@@ -659,7 +659,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.4573096925735874
+      "gain": 0.309589
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer03_04000rpm.wav",
@@ -667,7 +667,7 @@
       "lower": 3000,
       "upper": 4968,
       "mode": "continuous",
-      "gain": 0.4082048712547737
+      "gain": 0.394848
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer04_04968rpm.wav",
@@ -675,7 +675,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.42278154002959
+      "gain": 0.399299
     },
     {
       "path": "res://sounds/banks/gt3-bank/stratos-rally-car/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer05_06000rpm.wav",
@@ -683,7 +683,7 @@
       "lower": 4968,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.43466341610265224
+      "gain": 0.416907
     }
   ]
 }

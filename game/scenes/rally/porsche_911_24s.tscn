@@ -81,5 +81,5 @@ exhaust_tips = PackedVector3Array(-0.57, 0.294, 2.052)
 
 [node name="VehicleAudio" type="Node3D" parent="."]
 script = ExtResource("7_audio")
-engine_bank_manifest_path = "res://sounds/banks/engine/rt-porsche-356b-2000gs/manifest.json"
+engine_bank_manifest_path = "res://sounds/banks/gt3-bank/porsche-911-24s/manifest.json"
 vehicle_path = NodePath("..")

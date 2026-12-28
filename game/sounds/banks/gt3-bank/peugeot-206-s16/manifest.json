@@ -26,155 +26,155 @@
   "samples": [
     {
       "file": "engine/engine_layer00_00800rpm.wav",
-      "sha256": "a03d84b5d4ef408f2a68fe7fe75dbe549d6565f06a4ae33972a6b245b0bd37c5",
-      "rate_hz": 35896,
+      "sha256": "f3a07798c32406ff5113a516527fc18e5b050a77b8248638099aeee5d0d1f3df",
+      "rate_hz": 44100,
       "base_rpm": 800,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.0853089480722087
+        "end_s": 1.0853061224489795
       },
       "key": "engine_layer00_00800rpm"
     },
     {
       "file": "engine/engine_layer01_01500rpm.wav",
-      "sha256": "458a13e6fdeb963b9658643aa48b10e82663e93d7504d50766a25bef4e057188",
-      "rate_hz": 42506,
+      "sha256": "a2101f1566768ccec7fc780fdd7209ac6433c9ec6b7a5535c61f6953c808ac3d",
+      "rate_hz": 44100,
       "base_rpm": 1500,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8205253375993977
+        "end_s": 0.8205215419501134
       },
       "key": "engine_layer01_01500rpm"
     },
     {
       "file": "engine/engine_layer02_02000rpm.wav",
-      "sha256": "d16c95e7b72d5b9bc61667a28dccc0215b3058ccf6b7b14f5767f63ef0e967b8",
-      "rate_hz": 42398,
+      "sha256": "39b0ccabdb8e4df2816d92d56e17a1f6ff78d16ff9bdfb836026be1ecd4a3477",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8120253313835558
+        "end_s": 0.8120181405895691
       },
       "key": "engine_layer02_02000rpm"
     },
     {
       "file": "engine/engine_layer03_03000rpm.wav",
-      "sha256": "70e720c63f6b7d29ffb28b065e5531a27b86f9934a2257713259707e44a7b130",
-      "rate_hz": 43454,
+      "sha256": "bb9731d431dbde893995de51768fa98b562db60f6e69d9e789c61cccabfd91be",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.824785980577162
+        "end_s": 0.8247845804988662
       },
       "key": "engine_layer03_03000rpm"
     },
     {
       "file": "engine/engine_layer04_04024rpm.wav",
-      "sha256": "9d04827e30f80125f72162944e78796a7b97d68696a562b925879dff421e5163",
-      "rate_hz": 22222,
+      "sha256": "c78f8ef3c6e8a00fdcd750d0d8b865b7f1f16750abde5cb01d14d4cf2466b5e0",
+      "rate_hz": 44100,
       "base_rpm": 4024,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.403440284402844
+        "end_s": 0.4034240362811791
       },
       "key": "engine_layer04_04024rpm"
     },
     {
       "file": "engine/engine_layer05_05000rpm.wav",
-      "sha256": "66bbe7a08d7dd550668abea81554c67ba2026e74b302be8e658dd31550ea3224",
-      "rate_hz": 43992,
+      "sha256": "95c0538a1a8785419e4e7dd2c131d7c51bb142ab7b62b2106db94c6a24051ca2",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8135626932169485
+        "end_s": 0.8135600907029479
       },
       "key": "engine_layer05_05000rpm"
     },
     {
       "file": "engine/engine_layer06_06000rpm.wav",
-      "sha256": "fc26a18b8322ef95e80a04f2e6cdef39c909c73826b42af6a50b4d2367e0abd3",
-      "rate_hz": 44036,
+      "sha256": "a3f09ca6d96c2102d61a8dd0feb839a7e0fa147c2f6e746a6d1c524b5efdeebe",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.9552014261059133
+        "end_s": 0.9551927437641723
       },
       "key": "engine_layer06_06000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer00_00800rpm.wav",
-      "sha256": "30e7921b642a4fdc05b58c16be9ae76c60b91b7a16afc845c81eb33127f0e982",
-      "rate_hz": 23945,
+      "sha256": "6bd36304916eb4993dc4ef0dc29206d658b7245a77551292088e486642ba51d0",
+      "rate_hz": 44100,
       "base_rpm": 800,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6389747337648779
+        "end_s": 0.6389569160997732
       },
       "key": "exhaust_normal0_turbo0_layer00_00800rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer01_01500rpm.wav",
-      "sha256": "0eca976d19164aca8138c1209d4d72ec38c49187f2d6991137e4073565684045",
-      "rate_hz": 41472,
+      "sha256": "5fb9ff780792587e3338213fa56421325f5c1b74aa6fab7f5428ed7f0f573136",
+      "rate_hz": 44100,
       "base_rpm": 1500,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5028754340277778
+        "end_s": 0.5028798185941044
       },
       "key": "exhaust_normal0_turbo0_layer01_01500rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer02_02000rpm.wav",
-      "sha256": "4ca4df08df7e11d23cf14b4624a05ff983319727014a94ff141f10e88f194c61",
-      "rate_hz": 42486,
+      "sha256": "8acec3942822203d106d0d527354e0ac1aaa6cf4b1071316d73c7b57759a9c14",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.4988290260321047
+        "end_s": 0.4988208616780045
       },
       "key": "exhaust_normal0_turbo0_layer02_02000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer03_03000rpm.wav",
-      "sha256": "8a828a8db0142ffaf3324f3c53e38722053a0678683f4598a8067acfbbacb264",
-      "rate_hz": 43174,
+      "sha256": "849238b0c7f73228a3ab7b539ff430accf65c44bd14c0508eb9f5e4396fa20f0",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8196889331542132
+        "end_s": 0.8196825396825397
       },
       "key": "exhaust_normal0_turbo0_layer03_03000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer04_04000rpm.wav",
-      "sha256": "20d5da2287521fe3df76636af4c7512a6ccb538c29202c8ddeadd16c30456c87",
-      "rate_hz": 22405,
+      "sha256": "33a2eedbd2d30623dc8a250cc81206fce43b91be6dfbdb150b23f82ac5152f9a",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.401796474001339
+        "end_s": 0.4017913832199547
       },
       "key": "exhaust_normal0_turbo0_layer04_04000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer05_05000rpm.wav",
-      "sha256": "d9766dfcbddd1c9b15e47a96c9f0b18fba73e215e07df367a6e1d2c5c86be549",
-      "rate_hz": 22072,
+      "sha256": "b2086c990c7448bd2f8797c3f36eb382752706a53489917427bedaef9aa89466",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7638750453062704
+        "end_s": 0.7638548752834468
       },
       "key": "exhaust_normal0_turbo0_layer05_05000rpm"
     },
     {
       "file": "exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer06_08000rpm.wav",
-      "sha256": "671b7e1db43f01051608526d4d26405420b5499abb05ba2bc795385de598c005",
-      "rate_hz": 29328,
+      "sha256": "b1648d5a1b1c636d54c6925207b8bd71a5e78813756f41e66ecbbf210a5aeee6",
+      "rate_hz": 44100,
       "base_rpm": 8000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6063915030005456
+        "end_s": 0.6063718820861678
       },
       "key": "exhaust_normal0_turbo0_layer06_08000rpm"
     },
@@ -494,7 +494,7 @@
       "lower": 0,
       "upper": 1500,
       "mode": "idle",
-      "gain": 0.15050480158134494
+      "gain": 0.1164
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer01_01500rpm.wav",
@@ -502,7 +502,7 @@
       "lower": 800,
       "upper": 2000,
       "mode": "continuous",
-      "gain": 0.15798187478591919
+      "gain": 0.135576
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer02_02000rpm.wav",
@@ -510,7 +510,7 @@
       "lower": 1500,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.18620185124711888
+      "gain": 0.173826
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer03_03000rpm.wav",
@@ -518,7 +518,7 @@
       "lower": 2000,
       "upper": 4024,
       "mode": "continuous",
-      "gain": 0.21693733088741038
+      "gain": 0.228204
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer04_04024rpm.wav",
@@ -526,7 +526,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.27132427963594424
+      "gain": 0.274573
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer05_05000rpm.wav",
@@ -534,7 +534,7 @@
       "lower": 4024,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.36637150083134595
+      "gain": 0.350506
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/engine/engine_layer06_06000rpm.wav",
@@ -542,7 +542,7 @@
       "lower": 5000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.36317989194955236
+      "gain": 0.36817
     }
   ],
   "exhaust": [
@@ -552,7 +552,7 @@
       "lower": 0,
       "upper": 1500,
       "mode": "idle",
-      "gain": 0.2883815696631806
+      "gain": 0.406488
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer01_01500rpm.wav",
@@ -560,7 +560,7 @@
       "lower": 800,
       "upper": 2000,
       "mode": "continuous",
-      "gain": 0.2850176852515428
+      "gain": 0.478392
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer02_02000rpm.wav",
@@ -568,7 +568,7 @@
       "lower": 1500,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.31387287077969533
+      "gain": 0.350626
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer03_03000rpm.wav",
@@ -576,7 +576,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.30546587236772144
+      "gain": 0.300446
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer04_04000rpm.wav",
@@ -584,7 +584,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.27910258465541127
+      "gain": 0.336812
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer05_05000rpm.wav",
@@ -592,7 +592,7 @@
       "lower": 4000,
       "upper": 8000,
       "mode": "continuous",
-      "gain": 0.2879828771137773
+      "gain": 0.35758
     },
     {
       "path": "res://sounds/banks/gt3-bank/peugeot-206-s16/exhaust_normal0_turbo0/exhaust_normal0_turbo0_layer06_08000rpm.wav",
@@ -600,7 +600,7 @@
       "lower": 5000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.38776187324527
+      "gain": 0.413043
     }
   ]
 }

@@ -26,155 +26,155 @@
   "samples": [
     {
       "file": "engine/engine_layer00_00900rpm.wav",
-      "sha256": "d5a3c16791d3e922d6c5351f9ee4a2b08e61f563fe8bd2be533e0a9952627df0",
-      "rate_hz": 37726,
+      "sha256": "7ac2730ac54f8a98ddd5cb6f935d136f8f5297eaca4976b01d092028e97c5576",
+      "rate_hz": 44100,
       "base_rpm": 900,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.0090984997084238
+        "end_s": 1.009092970521542
       },
       "key": "engine_layer00_00900rpm"
     },
     {
       "file": "engine/engine_layer01_02000rpm.wav",
-      "sha256": "e6e116bf89ffa205cc3d207e5dedb65bee1d8f91544b1bea5feeb02704bdd20c",
-      "rate_hz": 35380,
+      "sha256": "a4ccc2f13a599ff0cd25f631ca5bae24b6b88eb2a9004aa8e14e08a50da7f401",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.866315715093273
+        "end_s": 0.8663038548752835
       },
       "key": "engine_layer01_02000rpm"
     },
     {
       "file": "engine/engine_layer02_03000rpm.wav",
-      "sha256": "f4f6708dfca95189f4d118447e9e0a89f3a678f07d703924b107219ed79c1011",
-      "rate_hz": 39966,
+      "sha256": "1ed5a14ac89defcceea218727565979e7a09d559e62261bbc0371b69e7a2b358",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.9714319671720962
+        "end_s": 0.9714285714285714
       },
       "key": "engine_layer02_03000rpm"
     },
     {
       "file": "engine/engine_layer03_04000rpm.wav",
-      "sha256": "4b83c69c26d43853499a8307f16d4e238b3642c77a57e514dcdd95a82394c2db",
-      "rate_hz": 38502,
+      "sha256": "e87d76c1dce667e98f5c3fc9ce147777bb22ac85484ac9bcba20de9ce8b33aae",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.9221144356137344
+        "end_s": 0.922108843537415
       },
       "key": "engine_layer03_04000rpm"
     },
     {
       "file": "engine/engine_layer04_05000rpm.wav",
-      "sha256": "6fe721915fd74542e174699371decdf1c3f33d2ee632ab539ee1cca5ecfd78f3",
-      "rate_hz": 38932,
+      "sha256": "84537004f9cff86db8f9c011aef94471baf9514b66ee5f4fc8e893c4720508a5",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8228513818966403
+        "end_s": 0.8228344671201814
       },
       "key": "engine_layer04_05000rpm"
     },
     {
       "file": "engine/engine_layer05_06000rpm.wav",
-      "sha256": "6912c547d9006637331c118bb1ea67e4a0711175c23b1c7ef468073d6b8d6392",
-      "rate_hz": 40870,
+      "sha256": "3371710d7a761d4d7206b5ff59ecc9e6d6242a189e3f7ba5986d5c6de71c89bb",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7117751406899927
+        "end_s": 0.7117687074829931
       },
       "key": "engine_layer05_06000rpm"
     },
     {
       "file": "exhaust/exhaust_layer00_00900rpm.wav",
-      "sha256": "3e27232fdcdac5c2b1556148b1d21c267c6e05f2a733452cc5ae3653111ea09f",
-      "rate_hz": 37704,
+      "sha256": "d6228d93d29ff1461f0326a02f2f5a9ba498c4534a41117af81171471f916db2",
+      "rate_hz": 44100,
       "base_rpm": 900,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8626471992361553
+        "end_s": 0.8626303854875284
       },
       "key": "exhaust_layer00_00900rpm"
     },
     {
       "file": "exhaust/exhaust_layer01_01400rpm.wav",
-      "sha256": "8321d632e395c94edf4a655b5dd685a27e17745b8925c0d6a115adb0d953b21c",
-      "rate_hz": 37446,
+      "sha256": "a3ebbc232399e216124ba5db5824989c6c89189bf55b3c32d5910defd4d7c9d2",
+      "rate_hz": 44100,
       "base_rpm": 1400,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8999158788655665
+        "end_s": 0.8999092970521542
       },
       "key": "exhaust_layer01_01400rpm"
     },
     {
       "file": "exhaust/exhaust_layer02_02000rpm.wav",
-      "sha256": "350c6f66ffe72dd50acb51d09db27eaea76445095a35bc1d67d273321d8a57ce",
-      "rate_hz": 36822,
+      "sha256": "2cfb88566d459dba773eb5db7d8496e3917b8dcf48e9d0390597c53514dc1ac5",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5089145076313074
+        "end_s": 0.5089115646258503
       },
       "key": "exhaust_layer02_02000rpm"
     },
     {
       "file": "exhaust/exhaust_layer03_03000rpm.wav",
-      "sha256": "f70bbffdf0eff4133b1396936ddb3950007aa7ca97f1e0743a57553cd39f39c2",
-      "rate_hz": 40246,
+      "sha256": "78962e0420d2dd656b88ce52a39f3ce9978c23359e3c35310e7708c4bbb47d5c",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6199187496894101
+        "end_s": 0.6199092970521541
       },
       "key": "exhaust_layer03_03000rpm"
     },
     {
       "file": "exhaust/exhaust_layer04_04000rpm.wav",
-      "sha256": "047d30a1efa8bfec7e15bbfe8a0aa27396c09c30daefd68da8ff8e2f823d89fb",
-      "rate_hz": 39966,
+      "sha256": "c34815ccd4f366df819a38be09767d3a507d151450a6e2698b45fc2ed797137a",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8187021468248011
+        "end_s": 0.8186848072562358
       },
       "key": "exhaust_layer04_04000rpm"
     },
     {
       "file": "exhaust/exhaust_layer05_05000rpm.wav",
-      "sha256": "82a94c5ec5f4ace306bf69577743909af40d7361831d7d78cc61c03f9932a323",
-      "rate_hz": 40288,
+      "sha256": "df8fedb57aedfd4bd1fa642b7f13b8f41dd7a84ce784dcccdb18a5a0ff032da1",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7316136318506752
+        "end_s": 0.731609977324263
       },
       "key": "exhaust_layer05_05000rpm"
     },
     {
       "file": "exhaust/exhaust_layer06_06000rpm.wav",
-      "sha256": "698906e5dd5b68c347fdc065947bbca9a407b13663d8fd575e4392e9096e9b8f",
-      "rate_hz": 40180,
+      "sha256": "8bb2e1f60de467d3d33c15b43b770f91281ad82a511023089e877109ef757e0d",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5872137879542061
+        "end_s": 0.5872108843537415
       },
       "key": "exhaust_layer06_06000rpm"
     },
     {
       "file": "exhaust/exhaust_layer07_06928rpm.wav",
-      "sha256": "4f6275773c6d63603cdcf8300921ddc034f1ba0338bbd118f6bcffee5036da0c",
-      "rate_hz": 40202,
+      "sha256": "da03b65b9dc8a219e061cd0ae0905953c93d62f2117b6d6a306b4f183d9e2e50",
+      "rate_hz": 44100,
       "base_rpm": 6928,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7150452713795333
+        "end_s": 0.7150340136054422
       },
       "key": "exhaust_layer07_06928rpm"
     }
@@ -186,7 +186,7 @@
       "lower": 0,
       "upper": 2000,
       "mode": "idle",
-      "gain": 0.23946330782336436
+      "gain": 0.291641
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/engine/engine_layer01_02000rpm.wav",
@@ -194,7 +194,7 @@
       "lower": 900,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.1957039339950137
+      "gain": 0.309501
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/engine/engine_layer02_03000rpm.wav",
@@ -202,7 +202,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.3022112902352573
+      "gain": 0.296578
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/engine/engine_layer03_04000rpm.wav",
@@ -210,7 +210,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.34201040740679767
+      "gain": 0.295486
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/engine/engine_layer04_05000rpm.wav",
@@ -218,7 +218,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.356406327507684
+      "gain": 0.302204
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/engine/engine_layer05_06000rpm.wav",
@@ -226,7 +226,7 @@
       "lower": 5000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.39280331558381665
+      "gain": 0.359181
     }
   ],
   "exhaust": [
@@ -236,7 +236,7 @@
       "lower": 0,
       "upper": 1400,
       "mode": "idle",
-      "gain": 0.31347481471419353
+      "gain": 0.318764
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer01_01400rpm.wav",
@@ -244,7 +244,7 @@
       "lower": 900,
       "upper": 2000,
       "mode": "continuous",
-      "gain": 0.2225745312232834
+      "gain": 0.285777
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer02_02000rpm.wav",
@@ -252,7 +252,7 @@
       "lower": 1400,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.2190464493054789
+      "gain": 0.333806
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer03_03000rpm.wav",
@@ -260,7 +260,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.20615947634207216
+      "gain": 0.331475
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer04_04000rpm.wav",
@@ -268,7 +268,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.3091549776799132
+      "gain": 0.328927
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer05_05000rpm.wav",
@@ -276,7 +276,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.3206304718012519
+      "gain": 0.377176
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer06_06000rpm.wav",
@@ -284,7 +284,7 @@
       "lower": 5000,
       "upper": 6928,
       "mode": "continuous",
-      "gain": 0.2977217814120361
+      "gain": 0.425604
     },
     {
       "path": "res://sounds/banks/gt3-bank/porsche-911-24s/exhaust/exhaust_layer07_06928rpm.wav",
@@ -292,7 +292,7 @@
       "lower": 6000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.41135117901841667
+      "gain": 0.442151
     }
   ]
 }

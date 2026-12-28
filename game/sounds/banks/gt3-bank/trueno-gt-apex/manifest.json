@@ -16,133 +16,133 @@
   "samples": [
     {
       "file": "engine/engine_layer00_00800rpm.wav",
-      "sha256": "0b7c741cc8eb0dada903cbbfcef1ff49a73a4bc6eef318837d7849f7addebb95",
-      "rate_hz": 24322,
+      "sha256": "104ef0491e9d8b621016d79666a8e17313f4095a682b8b2a91c4db62bc0551d5",
+      "rate_hz": 44100,
       "base_rpm": 800,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7472350135679632
+        "end_s": 0.747233560090703
       },
       "key": "engine_layer00_00800rpm"
     },
     {
       "file": "engine/engine_layer01_01224rpm.wav",
-      "sha256": "249cbbd9c3b201b285f21d934fe8e3ef3342d077ec074c623d853a428d0d9cf5",
-      "rate_hz": 42184,
+      "sha256": "9681d9c0db40d8d4eb0113448c9e304c26d691f57fc9eccb9d7c1ae83b2e422a",
+      "rate_hz": 44100,
       "base_rpm": 1224,
       "loop": {
         "start_s": 0.0,
-        "end_s": 1.1067999715531955
+        "end_s": 1.1068027210884355
       },
       "key": "engine_layer01_01224rpm"
     },
     {
       "file": "engine/engine_layer02_02000rpm.wav",
-      "sha256": "a4621ada715d70e08de085d2c7238afe902e9428efdf617fad620737df075847",
-      "rate_hz": 24440,
+      "sha256": "9c5080bc1a48087b6e42f8fc44cdd3c200d83a49f4a18f3c5395aa28f1cdc661",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.9281198854337153
+        "end_s": 0.9281179138321995
       },
       "key": "engine_layer02_02000rpm"
     },
     {
       "file": "engine/engine_layer03_03000rpm.wav",
-      "sha256": "671d432f688a956fc268c682b9195905e21e85fe2d1c5280c0e56f33504c7a6a",
-      "rate_hz": 27218,
+      "sha256": "de66f9a0998444798e763f3aff36171c308e2f2eda23cd7381c5431cbdd839d5",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6751506356087883
+        "end_s": 0.6751473922902494
       },
       "key": "engine_layer03_03000rpm"
     },
     {
       "file": "engine/engine_layer04_04000rpm.wav",
-      "sha256": "a8b09371be3b3b373db1306e1ff1355fd937c4319ad6bbaa464e45d524ce7acb",
-      "rate_hz": 29500,
+      "sha256": "bc280f331eece4e5206abed9560078e6de674523570e3bb595f89bbf4bd6013f",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6845508474576271
+        "end_s": 0.6845351473922903
       },
       "key": "engine_layer04_04000rpm"
     },
     {
       "file": "engine/engine_layer05_05000rpm.wav",
-      "sha256": "6c4225631b19f5109f6bbfa3000861dbcfbaa6de778565cae0adf98a692445ba",
-      "rate_hz": 30868,
+      "sha256": "b2b2353980577e39110eeef17a4a61a3ff9f878070b03f9e5c73cf12d165e06c",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5440666709861345
+        "end_s": 0.5440589569160997
       },
       "key": "engine_layer05_05000rpm"
     },
     {
       "file": "engine/engine_layer06_06000rpm.wav",
-      "sha256": "515190d077468024593891f00ff0d2a7b10cd2e34eaf908d750c29b20536f758",
-      "rate_hz": 31977,
+      "sha256": "3f071f9eae529644bfb51e42070d4f6de7a6489db0834fa93e00b4984c901d99",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.5842715076461207
+        "end_s": 0.5842630385487528
       },
       "key": "engine_layer06_06000rpm"
     },
     {
       "file": "exhaust_normal0/exhaust_normal0_layer00_00800rpm.wav",
-      "sha256": "164bd0013614e12042530cde2667687bce36b0c1af263f1af2d8b3ae81ee6ec4",
-      "rate_hz": 24472,
+      "sha256": "65d9fd7341c5e452d1355e251b2497b603354be00e076e5e0aeef12f34b99396",
+      "rate_hz": 44100,
       "base_rpm": 800,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.9063521575678326
+        "end_s": 0.9063492063492063
       },
       "key": "exhaust_normal0_layer00_00800rpm"
     },
     {
       "file": "exhaust_normal0/exhaust_normal0_layer01_01320rpm.wav",
-      "sha256": "af06edacc085c9b619c9bbd026f02f162e6f55557b774c3c3f5c0eb85bab0778",
-      "rate_hz": 22965,
+      "sha256": "9eb4d696ce338cd58ccc21d30ae179140ed3d65616f21ad7910dfd8671b27148",
+      "rate_hz": 44100,
       "base_rpm": 1320,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.8675048987589811
+        "end_s": 0.867482993197279
       },
       "key": "exhaust_normal0_layer01_01320rpm"
     },
     {
       "file": "exhaust_normal0/exhaust_normal0_layer02_02192rpm.wav",
-      "sha256": "33c4c80743593e6c7d9856121c6bed462ebec72423882cb49224c002e8565351",
-      "rate_hz": 26755,
+      "sha256": "2150467ac735ea9656d819ca37d160aaf7570570c0fa7324b3393f7a667316a0",
+      "rate_hz": 44100,
       "base_rpm": 2192,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.6709119790693329
+        "end_s": 0.670907029478458
       },
       "key": "exhaust_normal0_layer02_02192rpm"
     },
     {
       "file": "exhaust_normal0/exhaust_normal0_layer03_03480rpm.wav",
-      "sha256": "2d11a60d18cbfa391dac47385d7592363dcce8c6a87cd871ba41f23c7b5cb4c9",
-      "rate_hz": 25711,
+      "sha256": "19a596122606ac2ef4a71cfb33d2c990a54fc38bed890710e6e2e00c3ee9f842",
+      "rate_hz": 44100,
       "base_rpm": 3480,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7234354945354129
+        "end_s": 0.7234240362811791
       },
       "key": "exhaust_normal0_layer03_03480rpm"
     },
     {
       "file": "exhaust_normal0/exhaust_normal0_layer04_05224rpm.wav",
-      "sha256": "e3f8189d0f2dc43960b1edfbdb207dbd8a070d14581cbf045b989447233ac17e",
-      "rate_hz": 27993,
+      "sha256": "890ac0d6d35b5fda453dc2187af0dfcd8b7b5b6697245c674db50f96e16f5cb2",
+      "rate_hz": 44100,
       "base_rpm": 5224,
       "loop": {
         "start_s": 0.0,
-        "end_s": 0.7677723002179117
+        "end_s": 0.7677551020408163
       },
       "key": "exhaust_normal0_layer04_05224rpm"
     },
@@ -451,7 +451,7 @@
       "lower": 0,
       "upper": 1224,
       "mode": "idle",
-      "gain": 0.19088584244256934
+      "gain": 0.144301
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer01_01224rpm.wav",
@@ -459,7 +459,7 @@
       "lower": 800,
       "upper": 2000,
       "mode": "continuous",
-      "gain": 0.21940069402552242
+      "gain": 0.174945
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer02_02000rpm.wav",
@@ -467,7 +467,7 @@
       "lower": 1224,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.250649707410826
+      "gain": 0.201893
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer03_03000rpm.wav",
@@ -475,7 +475,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.27549180134927403
+      "gain": 0.248975
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer04_04000rpm.wav",
@@ -483,7 +483,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.3239983318358853
+      "gain": 0.326146
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer05_05000rpm.wav",
@@ -491,7 +491,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.3430134981012346
+      "gain": 0.332164
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/engine/engine_layer06_06000rpm.wav",
@@ -499,7 +499,7 @@
       "lower": 5000,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.4069233258265787
+      "gain": 0.453533
     }
   ],
   "exhaust": [
@@ -509,7 +509,7 @@
       "lower": 0,
       "upper": 1320,
       "mode": "idle",
-      "gain": 0.493959182397786
+      "gain": 0.62387
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/exhaust_normal0/exhaust_normal0_layer01_01320rpm.wav",
@@ -517,7 +517,7 @@
       "lower": 800,
       "upper": 2192,
       "mode": "continuous",
-      "gain": 0.3819844844096366
+      "gain": 0.437503
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/exhaust_normal0/exhaust_normal0_layer02_02192rpm.wav",
@@ -525,7 +525,7 @@
       "lower": 1320,
       "upper": 3480,
       "mode": "continuous",
-      "gain": 0.3657953328712297
+      "gain": 0.398638
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/exhaust_normal0/exhaust_normal0_layer03_03480rpm.wav",
@@ -533,7 +533,7 @@
       "lower": 2192,
       "upper": 5224,
       "mode": "continuous",
-      "gain": 0.3938916627124726
+      "gain": 0.41911
     },
     {
       "path": "res://sounds/banks/gt3-bank/trueno-gt-apex/exhaust_normal0/exhaust_normal0_layer04_05224rpm.wav",
@@ -541,7 +541,7 @@
       "lower": 3480,
       "upper": 12000,
       "mode": "continuous",
-      "gain": 0.4535871702326251
+      "gain": 0.53381
     }
   ]
 }

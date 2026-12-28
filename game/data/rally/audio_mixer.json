@@ -956,6 +956,16 @@
       "high_cut_hz": 4800.0,
       "stereo_width": 0.35,
       "wet_db": -11.0
+    },
+    "exhaust_mid": {
+      "enabled": true,
+      "pre_delay_ms": 11.0,
+      "decay_s": 0.52,
+      "damping": 0.82,
+      "low_cut_hz": 420.0,
+      "high_cut_hz": 2200.0,
+      "stereo_width": 0.12,
+      "wet_db": -13.0
     }
   },
   "exhaust": {
@@ -963,7 +973,12 @@
     "base_gain": 0.16,
     "throttle_sensitivity": 0.6,
     "gas_flow_gain": 0.08,
-    "crackle_gain": 0.08
+    "crackle_gain": 0.08,
+    "reverb": {
+      "enabled": true,
+      "bus": "exhaust_mid",
+      "send_db": 0.0
+    }
   },
   "master": {
     "output_db": -1.5,

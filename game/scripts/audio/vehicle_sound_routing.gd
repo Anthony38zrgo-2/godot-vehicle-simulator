@@ -62,6 +62,43 @@ func settings(key: String) -> Dictionary:
 func loop_for(key: String) -> Dictionary:
 	return loops.get(key, {})
 
+func _ensure_exhaust_reverb_bus() -> int:
+	var exh_cfg: Dictionary = config.get("exhaust", {})
+	var send: Dictionary = exh_cfg.get("reverb", {})
+	var reverb_key := str(send.get("bus", ""))
+	var reverb: Dictionary = config.get("reverb_buses", {}).get(reverb_key, {})
+	if not bool(send.get("enabled", false)) or not bool(reverb.get("enabled", false)):
+		return AudioServer.get_bus_index("Mix_exhaust")
+
+	var bus_idx := AudioServer.get_bus_index("Mix_exhaust")
+	if bus_idx < 0:
+		bus_idx = AudioServer.bus_count
+		AudioServer.add_bus(bus_idx)
+		AudioServer.set_bus_name(bus_idx, "Mix_exhaust")
+		var fallback := "Vehicle" if AudioServer.get_bus_index("Vehicle") >= 0 else "Master"
+		AudioServer.set_bus_send(bus_idx, fallback)
+
+	var effect: AudioEffectReverb = null
+	for fx_idx in AudioServer.get_bus_effect_count(bus_idx):
+		var fx := AudioServer.get_bus_effect(bus_idx, fx_idx)
+		if fx is AudioEffectReverb:
+			effect = fx as AudioEffectReverb
+			break
+	if effect == null:
+		effect = AudioEffectReverb.new()
+		AudioServer.add_bus_effect(bus_idx, effect)
+
+	effect.predelay_msec = float(reverb.get("pre_delay_ms", 11.0))
+	effect.predelay_feedback = 0.0
+	effect.room_size = clampf(float(reverb.get("decay_s", 0.52)) / 2.0, 0.0, 1.0)
+	effect.damping = clampf(float(reverb.get("damping", 0.82)), 0.0, 1.0)
+	effect.spread = clampf(float(reverb.get("stereo_width", 0.12)), 0.0, 1.0)
+	effect.hipass = clampf(float(reverb.get("low_cut_hz", 420.0)) / 1000.0, 0.0, 1.0)
+	effect.dry = 1.0
+	effect.wet = db_to_linear(float(send.get("send_db", 0.0)) + float(reverb.get("wet_db", -13.0)))
+	return bus_idx
+
+
 func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false, group := "engine") -> void:
 	var sound := settings(key)
 	var bus := bus_prefix + key
@@ -70,8 +107,11 @@ func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false, gr
 		index = AudioServer.bus_count
 		AudioServer.add_bus(index)
 		AudioServer.set_bus_name(index, bus)
+		if group == "exhaust":
+			_ensure_exhaust_reverb_bus()
 		var parent := "Mix_" + group
-		AudioServer.set_bus_send(index, parent if AudioServer.get_bus_index(parent) >= 0 else "Vehicle")
+		var target_parent := parent if AudioServer.get_bus_index(parent) >= 0 else ("Vehicle" if AudioServer.get_bus_index("Vehicle") >= 0 else "Master")
+		AudioServer.set_bus_send(index, target_parent)
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(sound.get("volume", 1.0)), 0.0001)))
 		if engine_eq:
 			var presence := AudioEffectEQ10.new()

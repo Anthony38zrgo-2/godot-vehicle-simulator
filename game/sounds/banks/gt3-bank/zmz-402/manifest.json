@@ -26,133 +26,133 @@
   "samples": [
     {
       "file": "engine/zmz402_engine_layer00_01000rpm.wav",
-      "sha256": "0a4c2d8586f1c889d43f17abbc27802e442c4d7a562f7b9a64fe254e17b4a8ad",
-      "rate_hz": 19251,
+      "sha256": "e448e1dead5222d05f46ff68a174ee2c19d2e33842d2db06ee9c6f26fca4782c",
+      "rate_hz": 44100,
       "base_rpm": 1000,
       "loop": {
-        "start_s": 0.01892109500805153,
-        "end_s": 0.3389044724949353
+        "start_s": 0.0,
+        "end_s": 0.9788662131519275
       },
       "key": "zmz402_engine_layer00_01000rpm"
     },
     {
       "file": "engine/zmz402_engine_layer01_02000rpm.wav",
-      "sha256": "c25c4ef762d5464be60dc55fff25c597f9affd0485d4f0af1783bdf1b492f823",
-      "rate_hz": 18820,
+      "sha256": "eb2a78004f81d9f92ee6899a2e5afd5bd9cc2ddf5f1b54ec6169f5565d0fd253",
+      "rate_hz": 44100,
       "base_rpm": 2000,
       "loop": {
-        "start_s": 0.09969447396386823,
-        "end_s": 0.6977816153028693
+        "start_s": 0.0,
+        "end_s": 1.8939455782312926
       },
       "key": "zmz402_engine_layer01_02000rpm"
     },
     {
       "file": "engine/zmz402_engine_layer02_03000rpm.wav",
-      "sha256": "31a67ddd329b35aa5713d0fdf803025025f0e64ad52e7385c59922a01d9e1b3d",
-      "rate_hz": 19455,
+      "sha256": "7d1a13a2358abe315e996a8ebace40e61849ee9ff1029891ed6c92e232f88284",
+      "rate_hz": 44100,
       "base_rpm": 3000,
       "loop": {
-        "start_s": 0.00864816242611154,
-        "end_s": 0.49942174248265225
+        "start_s": 0.0,
+        "end_s": 1.480952380952381
       },
       "key": "zmz402_engine_layer02_03000rpm"
     },
     {
       "file": "engine/zmz402_engine_layer03_04000rpm.wav",
-      "sha256": "2ede5319abbf8db21704f0ecb1914966b89a49ce52f2b111cc7e89ff1c755076",
-      "rate_hz": 19617,
+      "sha256": "d4359c4a30207d7a10416a6d7e4e262e9690ddb56cee0f7e1191c145028bf792",
+      "rate_hz": 44100,
       "base_rpm": 4000,
       "loop": {
-        "start_s": 0.015713411836672273,
-        "end_s": 0.29118876484681655
+        "start_s": 0.0,
+        "end_s": 0.8421315192743765
       },
       "key": "zmz402_engine_layer03_04000rpm"
     },
     {
       "file": "engine/zmz402_engine_layer04_05000rpm.wav",
-      "sha256": "9248a4c6953b4d2a128fe8aaf827caa6deaacd163bc33e7d6afe1145d6b04e2e",
-      "rate_hz": 20112,
+      "sha256": "b529645aac87c06d3676ba3cffa293ea815e57ac103e66b5964a35e22e1face5",
+      "rate_hz": 44100,
       "base_rpm": 5000,
       "loop": {
-        "start_s": 0.2436480708035004,
-        "end_s": 0.5318342283214001
+        "start_s": 0.0,
+        "end_s": 1.1081859410430839
       },
       "key": "zmz402_engine_layer04_05000rpm"
     },
     {
       "file": "engine/zmz402_engine_layer05_06000rpm.wav",
-      "sha256": "8144421b8fb539fd356608788c04483549e9524a65904b0ef5b5f538d85aae67",
-      "rate_hz": 20069,
+      "sha256": "e36735394daf8ff864b2f1c4227cd6589b446392a602422054732d17049ec289",
+      "rate_hz": 44100,
       "base_rpm": 6000,
       "loop": {
-        "start_s": 0.020940256116398426,
-        "end_s": 0.3836887737306293
+        "start_s": 0.0,
+        "end_s": 1.1091836734693878
       },
       "key": "zmz402_engine_layer05_06000rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer00_00980rpm.wav",
-      "sha256": "fbf3fc311daab0f5552fc902c4622aae7ac172413276cb410150f0ab83688737",
-      "rate_hz": 20489,
+      "sha256": "d231d1dc027452f5b0d8a7af4a11b0439d9e8468e33bc2315b49f28eb89fe9ca",
+      "rate_hz": 44100,
       "base_rpm": 980,
       "loop": {
-        "start_s": 0.024610766752891797,
-        "end_s": 1.488225389233247
+        "start_s": 0.0,
+        "end_s": 4.415442176870748
       },
       "key": "zmz402_exhaust_layer00_00980rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer01_01960rpm.wav",
-      "sha256": "b92d1dc7f0d931a037bb67a0099a8b2484f9077236a943c0ce5744fcc78e2de0",
-      "rate_hz": 18185,
+      "sha256": "73d94c34bf4d95f4754c0a6a73b8bcdd509e670717815ffb145ddd921b0689de",
+      "rate_hz": 44100,
       "base_rpm": 1960,
       "loop": {
-        "start_s": 0.04004674182018147,
-        "end_s": 0.6359224635688755
+        "start_s": 0.0,
+        "end_s": 1.8276643990929706
       },
       "key": "zmz402_exhaust_layer01_01960rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer02_02920rpm.wav",
-      "sha256": "396e7db362071d2f601b7a0b291436901961fdfb189363459ab92b99e6e706e4",
-      "rate_hz": 19046,
+      "sha256": "da5b0b781f36c70408593399a3afb3c3dcf6cd87b79887b65168d65594379844",
+      "rate_hz": 44100,
       "base_rpm": 2920,
       "loop": {
-        "start_s": 0.008833875879449754,
-        "end_s": 0.3234406174524835
+        "start_s": 0.0,
+        "end_s": 0.9526303854875283
       },
       "key": "zmz402_exhaust_layer02_02920rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer03_03890rpm.wav",
-      "sha256": "30fcbe0a1948cd0c334f7354bc034ba84f26f51693788613e6348cf641a04345",
-      "rate_hz": 19046,
+      "sha256": "1e2c6dd6c9bc73ee08b966d1bd1c9435e57478340de99c75ebf83ac1e80c3394",
+      "rate_hz": 44100,
       "base_rpm": 3890,
       "loop": {
-        "start_s": 0.019124750603801324,
-        "end_s": 0.5072062375301901
+        "start_s": 0.0,
+        "end_s": 1.4833560090702949
       },
       "key": "zmz402_exhaust_layer03_03890rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer04_05030rpm.wav",
-      "sha256": "f8b83d87a1b8ac5b377ff60b7d5a6a1c42cd9432fa80c1e19eb153864ff814f9",
-      "rate_hz": 20101,
+      "sha256": "5a358aaaade29bb2012e662aac535868746ff90f7097bb6a589832ce4fd2587b",
+      "rate_hz": 44100,
       "base_rpm": 5030,
       "loop": {
-        "start_s": 0.19642057609074176,
-        "end_s": 0.7842520272623252
+        "start_s": 0.0,
+        "end_s": 1.959909297052154
       },
       "key": "zmz402_exhaust_layer04_05030rpm"
     },
     {
       "file": "exhaust/zmz402_exhaust_layer05_05890rpm.wav",
-      "sha256": "11620e0d8f896566c51fec47da91f093457e1c6cfc9af027eb73d0daf6f7c7f0",
-      "rate_hz": 20058,
+      "sha256": "dc8ec0b2706375d5367ba81c0459b2a34887eb8bcd17b56d30493b8beec19c4b",
+      "rate_hz": 44100,
       "base_rpm": 5890,
       "loop": {
-        "start_s": 0.015367932994316482,
-        "end_s": 0.37971133712234517
+        "start_s": 0.0,
+        "end_s": 1.108390022675737
       },
       "key": "zmz402_exhaust_layer05_05890rpm"
     }
@@ -164,7 +164,7 @@
       "lower": 0,
       "upper": 2000,
       "mode": "idle",
-      "gain": 0.1693
+      "gain": 0.208342
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer01_02000rpm.wav",
@@ -172,7 +172,7 @@
       "lower": 1000,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.17776
+      "gain": 0.244719
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer02_03000rpm.wav",
@@ -180,7 +180,7 @@
       "lower": 2000,
       "upper": 4000,
       "mode": "continuous",
-      "gain": 0.17159
+      "gain": 0.287496
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer03_04000rpm.wav",
@@ -188,7 +188,7 @@
       "lower": 3000,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.23593
+      "gain": 0.337767
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer04_05000rpm.wav",
@@ -196,7 +196,7 @@
       "lower": 4000,
       "upper": 6000,
       "mode": "continuous",
-      "gain": 0.31382
+      "gain": 0.396858
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/engine/zmz402_engine_layer05_06000rpm.wav",
@@ -204,7 +204,7 @@
       "lower": 5000,
       "upper": 7300,
       "mode": "continuous",
-      "gain": 0.3378
+      "gain": 0.466298
     }
   ],
   "exhaust": [
@@ -214,7 +214,7 @@
       "lower": 0,
       "upper": 1960,
       "mode": "idle",
-      "gain": 0.12422
+      "gain": 0.262228
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer01_01960rpm.wav",
@@ -222,7 +222,7 @@
       "lower": 980,
       "upper": 2920,
       "mode": "continuous",
-      "gain": 0.12245
+      "gain": 0.304538
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer02_02920rpm.wav",
@@ -230,7 +230,7 @@
       "lower": 1960,
       "upper": 3890,
       "mode": "continuous",
-      "gain": 0.1399
+      "gain": 0.353709
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer03_03890rpm.wav",
@@ -238,7 +238,7 @@
       "lower": 2920,
       "upper": 5030,
       "mode": "continuous",
-      "gain": 0.20471
+      "gain": 0.41084
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer04_05030rpm.wav",
@@ -246,7 +246,7 @@
       "lower": 3890,
       "upper": 5890,
       "mode": "continuous",
-      "gain": 0.26976
+      "gain": 0.47719
     },
     {
       "path": "res://sounds/banks/gt3-bank/zmz-402/exhaust/zmz402_exhaust_layer05_05890rpm.wav",
@@ -254,7 +254,7 @@
       "lower": 5030,
       "upper": 7300,
       "mode": "continuous",
-      "gain": 0.27138
+      "gain": 0.554154
     }
   ]
 }

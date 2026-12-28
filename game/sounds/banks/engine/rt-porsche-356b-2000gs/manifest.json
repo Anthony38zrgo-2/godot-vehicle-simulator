@@ -20,75 +20,75 @@
   "samples": [
     {
       "file": "FE_Idle1.wav",
-      "sha256": "4c6b996f3f4d837bc0558c463994da23195726d810ba0b910cad219712faecf5",
+      "sha256": "38b7e91cb8e140d209290711f5e9c9cd30833d0ad9e0741cd683134ef7eadacf",
       "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.2717233560090704,
-      "rms": 0.38730859709361837,
-      "gain": 0.4131
+      "rms": 0.2699979533293753,
+      "gain": 0.5926
     },
     {
       "file": "FE_2k1.wav",
-      "sha256": "70cd12664d0f5d6d78e9bcc3c03835ffbc1bd3d3178ba7fdef633c515a7dd792",
+      "sha256": "8ebade4177a671c7b9c30dba7170e412dabeef5f35458b6b3b639841fc7741fe",
       "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.0292743764172336,
-      "rms": 0.47010456376004955,
-      "gain": 0.3403
+      "rms": 0.2699860418900267,
+      "gain": 0.5925
     },
     {
       "file": "FE_4k1.wav",
-      "sha256": "327691e0d752120774e926b8b1f9da627b25b596ffc02e4ac324e81b6553a21a",
+      "sha256": "c65f447237a9dd36128ea4d7005da041fc36b46f68b25b2175639996d40c7b9e",
       "rate_hz": 44100,
       "channels": 1,
       "seconds": 0.9474829931972789,
-      "rms": 0.48801740901414425,
-      "gain": 0.3279
+      "rms": 0.2699631955841394,
+      "gain": 0.5928
     },
     {
       "file": "FE_6k1.wav",
-      "sha256": "c667898b74574b2e7836c4730c1d33b521326b3b28aec07c743183d689e3dcba",
-      "rate_hz": 22050,
+      "sha256": "2b07a6e7c8516d6d95715354656e8289943f973e897c66611de468df1ef76b4e",
+      "rate_hz": 44100,
       "channels": 1,
       "seconds": 0.8033106575963719,
-      "rms": 0.5548453319286478,
-      "gain": 0.2884
+      "rms": 0.2699499107860234,
+      "gain": 0.5928
     },
     {
       "file": "FX_Idle1.wav",
-      "sha256": "b9fe615dba40c9ef5475beeddf66b917abeff7ab4536837b1ac7641c7dc23bc0",
-      "rate_hz": 22050,
+      "sha256": "7be8514ad6381c5dfb23b6597782c9fea46feb0947beb07fa6086a811c515bc7",
+      "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.6201360544217687,
-      "rms": 0.24027383151738366,
-      "gain": 0.65
+      "rms": 0.2699224754496395,
+      "gain": 0.5786
     },
     {
       "file": "FX_2k1.wav",
-      "sha256": "916ea46a7fc9ed161638c1fa5c99abd26e5f96a20711e18a6b90445ef7f6bda2",
-      "rate_hz": 22050,
+      "sha256": "18404a9a0711b6672f4e1088c16931a019061fbe603ca5cc2cc3bd204910cc7c",
+      "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.7808616780045352,
-      "rms": 0.20920121448888418,
-      "gain": 0.65
+      "rms": 0.2699094117478228,
+      "gain": 0.5038
     },
     {
       "file": "FX_4k1.wav",
-      "sha256": "2b80f8b6327eed40f17d285f053c59db191a98b3789f7f93fbe49fa1c9a9de71",
-      "rate_hz": 22050,
+      "sha256": "348ce1ee84dc9c200ac54d3449b9959ac1d731f109f1b87870be275aea51f6eb",
+      "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.6200907029478457,
-      "rms": 0.4661616275307483,
-      "gain": 0.429
+      "rms": 0.2699753240378564,
+      "gain": 0.7407
     },
     {
       "file": "FX_6k1.wav",
-      "sha256": "6333e6de859ed215e9142beba530c5bc2e9aeac48f177a600413a982c0e9fd6d",
-      "rate_hz": 22050,
+      "sha256": "e45ad633d1986ca648dacba5109824833d1744d8f467d9e065adf13d22f7bf34",
+      "rate_hz": 44100,
       "channels": 1,
       "seconds": 1.1862585034013606,
-      "rms": 0.5751336741366068,
-      "gain": 0.3477
+      "rms": 0.2700091525472536,
+      "gain": 0.7406
     }
   ],
   "engine": [
@@ -98,7 +98,7 @@
       "lower": 0,
       "upper": 1500,
       "mode": "idle",
-      "gain": 0.4131
+      "gain": 0.592587
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FE_2k1.wav",
@@ -106,7 +106,7 @@
       "lower": 1100,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.3403
+      "gain": 0.592536
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FE_4k1.wav",
@@ -114,7 +114,7 @@
       "lower": 1500,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.3279
+      "gain": 0.592751
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FE_6k1.wav",
@@ -122,7 +122,7 @@
       "lower": 3000,
       "upper": 7200,
       "mode": "continuous",
-      "gain": 0.2884
+      "gain": 0.592767
     }
   ],
   "exhaust": [
@@ -132,7 +132,7 @@
       "lower": 0,
       "upper": 1500,
       "mode": "idle",
-      "gain": 0.65
+      "gain": 0.578603
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FX_2k1.wav",
@@ -140,7 +140,7 @@
       "lower": 1100,
       "upper": 3000,
       "mode": "continuous",
-      "gain": 0.65
+      "gain": 0.503802
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FX_4k1.wav",
@@ -148,7 +148,7 @@
       "lower": 1500,
       "upper": 5000,
       "mode": "continuous",
-      "gain": 0.429
+      "gain": 0.740747
     },
     {
       "path": "res://sounds/banks/engine/rt-porsche-356b-2000gs/FX_6k1.wav",
@@ -156,7 +156,7 @@
       "lower": 3000,
       "upper": 7200,
       "mode": "continuous",
-      "gain": 0.3477
+      "gain": 0.740619
     }
   ]
 }
