@@ -70,29 +70,34 @@
       "skid": "artofrally/grass.wav"
     },
     "dirt": {
-      "roll": "artofrally/gravel.wav",
-      "skid": "artofrally/gravel.wav"
+      "roll": "acc/dirt_roll.wav",
+      "skid": "acc/dirt_skid.wav"
     },
     "tarmac": {
-      "roll": "cmr4/tarmac/tar_er21.wav",
-      "skid": "cmr4/tarmac/tar_s2.wav",
-      "peel": "cmr4/tarmac/tar_p2.wav",
-      "lock": "cmr4/tarmac/tar_l2.wav"
+      "roll": "acc/tarmac_roll.wav",
+      "skid": "acc/tarmac_skid.wav",
+      "peel": "acc/tarmac_skid.wav",
+      "lock": "acc/tarmac_skid.wav"
     },
     "sand": {
-      "roll": "artofrally/gravel.wav"
+      "roll": "acc/sand_roll.wav"
     },
     "rumble": {
-      "roll": "legacy/surf_rumble.wav"
+      "roll": "acc/rumble_kerb.wav"
+    },
+    "snow": {
+      "roll": "acc/snow_roll.wav",
+      "skid": "acc/snow_skid.wav"
     }
   },
   "runtime_map_basis": {
-    "gravel": "artofrally/gravel.wav: single art of rally gravel recording (06_tierra_rodadura__gravel3.wav) shared by gravel, dirt and sand",
+    "gravel": "artofrally/gravel.wav: single art of rally gravel recording (06_tierra_rodadura__gravel3.wav)",
     "grass": "artofrally/grass.wav: single art of rally grass recording (04_hierba_rodadura__grass2.wav) shared by every grass role",
-    "dirt": "unified with gravel: same artofrally/gravel.wav recording (no separate dirt sample)",
-    "tarmac": "tar set 2 (tar_er21 roll with tar_s2/tar_p2/tar_l2, the cfg pairing of blocks 25/29/35): lowest modulation of the peel and lock candidates (0.73/0.88 dB), and it avoids the 0.48 s peel of set 1; tarmac is not identified by the scenario today",
-    "sand": "unified with gravel: same artofrally/gravel.wav recording (no separate sand sample)",
-    "rumble": "legacy surf_rumble: no CMR4 rumble/curb family exists; not identified by the scenario"
+    "dirt": "ACC common.bank (23_dirt3.wav roll + 06_dirt.wav skid, 44.1 kHz mono seamless loops)",
+    "tarmac": "ACC common.bank tarmac roll (25_old.wav, 44.1 kHz mono) + custom user asphalt skid/peel/lock (44.1 kHz mono seamless loop)",
+    "sand": "ACC common.bank (14_sand.wav, 44.1 kHz mono seamless loop)",
+    "rumble": "ACC common.bank kerb (19_kerb.wav, 44.1 kHz mono seamless loop)",
+    "snow": "ACC common.bank 14_sand.wav lightly shaped for cold snowpack (0.94x pitch + cushioned low-mid + crystalline crunch)"
   },
   "samples": [
     {

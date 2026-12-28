@@ -89,7 +89,7 @@ const MISSGEAR_SAMPLE_PATH := "res://sounds/banks/commons/missgear.wav"
 const MISSGEAR_GAIN := 0.28
 const SURFACE_GAIN := 1.0645150085 # 0.94875 * 10^(+1/20) (+1.0 dB)
 const SURFACE_ROLL_GAIN_SCALE := 0.31622776601683794 # -10.0 dB
-const TYRE_CONTACT_GAIN_SCALE := 0.5623413251903491 # -5.0 dB (+5.0 dB over previous -10.0 dB)
+const TYRE_CONTACT_GAIN_SCALE := 0.31622776601683794 # -10.0 dB (-5.0 dB over previous -5.0 dB)
 const WATERSPLASH_PATHS := [
 	"res://sounds/banks/commons/watersplash_1.wav",
 	"res://sounds/banks/commons/watersplash_2.wav",
@@ -102,6 +102,10 @@ const RAIN_AMBIENCE_PATH := "res://sounds/banks/commons/rain_ambience_loop.wav"
 const RAIN_AMBIENCE_GAIN_SCALE := 0.85
 const RAIN_AMBIENCE_HPF_DRY_HZ := 320.0
 const RAIN_AMBIENCE_HPF_HEAVY_HZ := 140.0
+const SNOW_AMBIENCE_PATH := "res://sounds/banks/commons/snow_ambience_loop.wav"
+const SNOW_AMBIENCE_GAIN_SCALE := 0.72
+const SNOW_AMBIENCE_HPF_LIGHT_HZ := 280.0
+const SNOW_AMBIENCE_HPF_HEAVY_HZ := 140.0
 const SCRAPE_GAIN_SCALE := 0.31622776601683794 # -10.0 dB
 const ENGINE_GAIN_BOOST := 0.95 # 3.0041637771599605 * 0.31622776601683794 (-10 dB)
 const ENGINE_LAYER_TRIM := 1.41253754 # +3 dB for engine and exhaust loops.
@@ -156,7 +160,7 @@ const IMPACT_LAND_PATHS := [
 	"res://sounds/banks/commons/impact_land_2.wav",
 	"res://sounds/banks/commons/impact_land_3.wav",
 ]
-const LAND_VOLUME_DB := [-24.0, -21.0, -18.0]
+const LAND_VOLUME_DB := [-16.0, -13.0, -10.0] # +8.0 dB over previous [-24.0, -21.0, -18.0]
 const LAND_MIN_MS := 2.5
 const LAND_MID_MS := 4.0
 const LAND_HIGH_MS := 7.0
@@ -220,9 +224,13 @@ var rain_last_variant := -1
 var rain_burst_remaining := 0
 var rain_impact_cooldown := 0.0
 var _cached_rain_precip := 0.0
+var _cached_snow_precip := 0.0
 var rain_ambience_player: AudioStreamPlayer3D
 var rain_ambience_hpf: AudioEffectHighPassFilter = null
 var rain_ambience_intensity := 0.0
+var snow_ambience_player: AudioStreamPlayer3D
+var snow_ambience_hpf: AudioEffectHighPassFilter = null
+var snow_ambience_intensity := 0.0
 var sand_impact_cooldown := 0.0
 var impact_small_players: Array[AudioStreamPlayer3D] = []
 var impact_medium_players: Array[AudioStreamPlayer3D] = []
@@ -368,6 +376,7 @@ func _ready() -> void:
 	build_tyre_contact_players()
 	build_watersplash_players()
 	build_rain_ambience_player()
+	build_snow_ambience_player()
 	build_wheel_damage_players()
 	build_neutral_player()
 	build_surface_players()
@@ -396,7 +405,7 @@ func build_sample_layer(
 		var player := AudioStreamPlayer3D.new()
 		player.stream = stream
 		player.position = local_position
-		routing.route(player, path_str.get_file().get_basename(), true, "exhaust" if is_exhaust else "engine")
+		routing.route(player, path_str.get_file().get_basename(), not is_exhaust, "exhaust" if is_exhaust else "engine")
 		player.volume_db = -80.0
 		player.unit_size = unit_size
 		player.max_distance = maximum_distance
@@ -502,9 +511,9 @@ func build_surface_players() -> void:
 
 
 func build_impact_players() -> void:
-	build_impact_tier(impact_small_players, IMPACT_SMALL_PATHS, -12.0, 12.0, 120.0)
-	build_impact_tier(impact_medium_players, IMPACT_MEDIUM_PATHS, -9.0, 16.0, 160.0)
-	build_impact_tier(impact_large_players, IMPACT_LARGE_PATHS, -6.0, 24.0, 240.0)
+	build_impact_tier(impact_small_players, IMPACT_SMALL_PATHS, -4.0, 12.0, 120.0)
+	build_impact_tier(impact_medium_players, IMPACT_MEDIUM_PATHS, -1.0, 16.0, 160.0)
+	build_impact_tier(impact_large_players, IMPACT_LARGE_PATHS, 2.0, 24.0, 240.0)
 	for i in IMPACT_LAND_PATHS.size():
 		var stream := load_event_stream(IMPACT_LAND_PATHS[i], IMPACT_LAND_PATHS[i].get_file().get_basename())
 		if stream == null:
@@ -626,7 +635,8 @@ func _physics_process(delta: float) -> void:
 		accepted_generation = int(packet.generation)
 		accepted_sequence = int(packet.sequence)
 
-	if float(vehicle.body_contact_audio.get("landing_speed_ms", 0.0)) >= LAND_MIN_MS:
+	var has_belly_hit := float(vehicle.body_contact_audio.get("belly_impulse_ns", 0.0)) > vehicle.mass * 0.45 and float(vehicle.body_contact_audio.get("belly_speed_ms", 0.0)) >= 1.2
+	if float(vehicle.body_contact_audio.get("landing_speed_ms", 0.0)) >= LAND_MIN_MS or has_belly_hit:
 		play_landing(vehicle)
 	elif float(vehicle.body_contact_audio.get("lateral_impulse_ns", 0.0)) > vehicle.mass * 0.8:
 		play_impact(vehicle)
@@ -742,6 +752,8 @@ func update_cockpit_audio(delta: float) -> void:
 			players.append(rp)
 	if rain_ambience_player != null:
 		players.append(rain_ambience_player)
+	if snow_ambience_player != null:
+		players.append(snow_ambience_player)
 	if neutral_player != null:
 		players.append(neutral_player)
 	if missgear_player != null:
@@ -966,6 +978,7 @@ func update_surface_audio(packet: Dictionary, delta: float) -> void:
 	update_sand_impacts(state, absf(float(packet.get("speed_kph", 0.0))), delta)
 	update_rain_impacts(delta)
 	update_rain_ambience(delta)
+	update_snow_ambience(delta)
 	current_slip_ratio = float(state.slip_total)
 	for key in surface_players:
 		var parts: PackedStringArray = str(key).split(":")
@@ -1220,21 +1233,29 @@ func _refresh_rain_precip() -> void:
 	var found_climate := false
 	for cond in conditions:
 		if cond is Dictionary and cond.has("climate") and cond["climate"] is Dictionary:
-			_cached_rain_precip = float(cond["climate"].get("precipitation_mm_h", 0.0))
+			var clim: Dictionary = cond["climate"]
+			_cached_snow_precip = float(clim.get("snow_mm_h", 0.0))
+			_cached_rain_precip = maxf(float(clim.get("precipitation_mm_h", 0.0)) - _cached_snow_precip, 0.0)
 			found_climate = true
 			break
 	if not found_climate and vehicle.simulation.weather_controller != null:
 		var wc: Object = vehicle.simulation.weather_controller
 		var blend = wc.get("current_blend")
 		if blend is Dictionary and blend.has("climate") and blend["climate"] is Dictionary:
-			_cached_rain_precip = float(blend["climate"].get("precipitation_mm_h", 0.0))
+			var clim: Dictionary = blend["climate"]
+			_cached_snow_precip = float(clim.get("snow_mm_h", 0.0))
+			_cached_rain_precip = maxf(float(clim.get("precipitation_mm_h", 0.0)) - _cached_snow_precip, 0.0)
 
 
 func play_landing(_other_body: Node) -> void:
 	if land_players.is_empty() or impact_cooldown > 0.0:
 		return
-	var fall := float(vehicle.body_contact_audio.get("landing_speed_ms", 0.0))
-	if fall < LAND_MIN_MS:
+	var land_speed := float(vehicle.body_contact_audio.get("landing_speed_ms", 0.0))
+	var belly_speed := float(vehicle.body_contact_audio.get("belly_speed_ms", 0.0))
+	var belly_imp := float(vehicle.body_contact_audio.get("belly_impulse_ns", 0.0))
+	var is_belly_hit := belly_imp > vehicle.mass * 0.45 and belly_speed >= 1.2
+	var fall := maxf(land_speed, belly_speed * 1.4 if is_belly_hit else 0.0)
+	if fall < LAND_MIN_MS and not is_belly_hit:
 		return
 	var index := 0
 	if fall >= LAND_HIGH_MS:
@@ -1680,6 +1701,48 @@ func update_rain_ambience(delta: float) -> void:
 	rain_ambience_player.stream_paused = target_gain < 0.0001
 	if rain_ambience_hpf != null:
 		rain_ambience_hpf.cutoff_hz = exp(lerpf(log(RAIN_AMBIENCE_HPF_DRY_HZ), log(RAIN_AMBIENCE_HPF_HEAVY_HZ), rain_ambience_intensity))
+
+
+func build_snow_ambience_player() -> void:
+	if not FileAccess.file_exists(SNOW_AMBIENCE_PATH) and not ResourceLoader.exists(SNOW_AMBIENCE_PATH):
+		return
+	var stream := load_looping_stream(SNOW_AMBIENCE_PATH)
+	if stream == null:
+		return
+	snow_ambience_player = AudioStreamPlayer3D.new()
+	snow_ambience_player.stream = stream
+	snow_ambience_player.position = Vector3(0.0, 1.0, 0.0)
+	snow_ambience_player.unit_size = 10.0
+	snow_ambience_player.max_distance = 120.0
+	snow_ambience_player.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	snow_ambience_player.volume_linear = 0.0
+	routing.route(snow_ambience_player, "snow_ambience", false, "rain")
+	var bus_idx := AudioServer.get_bus_index(snow_ambience_player.bus)
+	if bus_idx >= 0:
+		snow_ambience_hpf = AudioEffectHighPassFilter.new()
+		snow_ambience_hpf.cutoff_hz = SNOW_AMBIENCE_HPF_LIGHT_HZ
+		AudioServer.add_bus_effect(bus_idx, snow_ambience_hpf)
+	add_child(snow_ambience_player)
+	snow_ambience_player.play()
+	snow_ambience_player.stream_paused = true
+
+
+func update_snow_ambience(delta: float) -> void:
+	if snow_ambience_player == null:
+		return
+	_refresh_rain_precip()
+	var target_intensity := clampf(_cached_snow_precip / 8.0, 0.0, 1.0) if _cached_snow_precip >= 0.05 else 0.0
+	snow_ambience_intensity = lerpf(snow_ambience_intensity, target_intensity, 1.0 - exp(-delta * 2.0))
+	var target_gain := 0.0
+	if snow_ambience_intensity > 0.005:
+		var loudness := pow(snow_ambience_intensity, 0.55)
+		var snow_mode := _camera_mode()
+		var snow_cam_gain := bonnet_proximity_compensation(snow_ambience_player) if (snow_mode == 1 or snow_mode == 3) else lerpf(1.0, db_to_linear(-5.0), cockpit_audio_blend)
+		target_gain = lerpf(0.20, 0.85, loudness) * SNOW_AMBIENCE_GAIN_SCALE * snow_cam_gain
+	snow_ambience_player.volume_linear = target_gain
+	snow_ambience_player.stream_paused = target_gain < 0.0001
+	if snow_ambience_hpf != null:
+		snow_ambience_hpf.cutoff_hz = exp(lerpf(log(SNOW_AMBIENCE_HPF_LIGHT_HZ), log(SNOW_AMBIENCE_HPF_HEAVY_HZ), snow_ambience_intensity))
 
 
 func _exit_tree() -> void:

@@ -114,12 +114,14 @@ func route(player: AudioStreamPlayer3D, key: String, engine_eq: bool = false, gr
 		AudioServer.set_bus_send(index, target_parent)
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(sound.get("volume", 1.0)), 0.0001)))
 		if engine_eq:
-			var presence := AudioEffectEQ10.new()
-			presence.set_band_gain_db(4, 2.0) # 500 Hz
-			presence.set_band_gain_db(5, 3.0) # 1 kHz
-			presence.set_band_gain_db(6, 4.0) # 2 kHz
-			presence.set_band_gain_db(7, 3.0) # 4 kHz
-			AudioServer.add_bus_effect(index, presence)
+			var v_shape := AudioEffectEQ10.new()
+			v_shape.set_band_gain_db(1, 1.8)  # 62 Hz
+			v_shape.set_band_gain_db(2, 1.5)  # 125 Hz
+			v_shape.set_band_gain_db(4, -1.2) # 500 Hz
+			v_shape.set_band_gain_db(5, -1.0) # 1 kHz
+			v_shape.set_band_gain_db(7, 1.5)  # 4 kHz
+			v_shape.set_band_gain_db(8, 2.0)  # 8 kHz
+			AudioServer.add_bus_effect(index, v_shape)
 		var eq: Dictionary = sound.get("eq", {})
 		if bool(eq.get("enabled", false)):
 			var effect := AudioEffectEQ10.new()

@@ -770,8 +770,8 @@
     "surface_gravel_roll": {
       "volume": 0.9,
       "filter": {
-        "hpf_hz": 320.0,
-        "lpf_hz": 7800.0
+        "hpf_hz": 160.0,
+        "lpf_hz": 11500.0
       },
       "eq": {
         "enabled": true,
@@ -785,8 +785,8 @@
     "surface_gravel_skid": {
       "volume": 0.85,
       "filter": {
-        "hpf_hz": 380.0,
-        "lpf_hz": 8400.0
+        "hpf_hz": 200.0,
+        "lpf_hz": 12500.0
       },
       "eq": {
         "enabled": true,
@@ -800,8 +800,8 @@
     "surface_dirt_roll": {
       "volume": 0.9,
       "filter": {
-        "hpf_hz": 300.0,
-        "lpf_hz": 7200.0
+        "hpf_hz": 140.0,
+        "lpf_hz": 11000.0
       },
       "eq": {
         "enabled": true,
@@ -814,8 +814,8 @@
     "surface_dirt_skid": {
       "volume": 0.85,
       "filter": {
-        "hpf_hz": 360.0,
-        "lpf_hz": 7800.0
+        "hpf_hz": 180.0,
+        "lpf_hz": 12000.0
       },
       "eq": {
         "enabled": true,
@@ -828,15 +828,15 @@
     "surface_grass_roll": {
       "volume": 0.85,
       "filter": {
-        "hpf_hz": 350.0,
-        "lpf_hz": 6960.0
+        "hpf_hz": 180.0,
+        "lpf_hz": 10500.0
       }
     },
     "surface_grass_skid": {
       "volume": 0.8,
       "filter": {
-        "hpf_hz": 400.0,
-        "lpf_hz": 7440.0
+        "hpf_hz": 220.0,
+        "lpf_hz": 11500.0
       },
       "eq": {
         "enabled": true,
@@ -848,15 +848,15 @@
     "surface_tarmac_roll": {
       "volume": 0.9,
       "filter": {
-        "hpf_hz": 280.0,
-        "lpf_hz": 6600.0
+        "hpf_hz": 120.0,
+        "lpf_hz": 11000.0
       }
     },
     "surface_tarmac_skid": {
       "volume": 0.8,
       "filter": {
-        "hpf_hz": 420.0,
-        "lpf_hz": 8160.0
+        "hpf_hz": 220.0,
+        "lpf_hz": 12500.0
       },
       "eq": {
         "enabled": true,
@@ -869,8 +869,8 @@
     "surface_tarmac_peel": {
       "volume": 0.8,
       "filter": {
-        "hpf_hz": 420.0,
-        "lpf_hz": 8160.0
+        "hpf_hz": 220.0,
+        "lpf_hz": 12500.0
       },
       "eq": {
         "enabled": true,
@@ -883,8 +883,8 @@
     "surface_tarmac_lock": {
       "volume": 0.82,
       "filter": {
-        "hpf_hz": 400.0,
-        "lpf_hz": 7800.0
+        "hpf_hz": 200.0,
+        "lpf_hz": 12000.0
       },
       "eq": {
         "enabled": true,
@@ -915,14 +915,26 @@
     },
     "surface_sand_roll": {
       "filter": {
-        "hpf_hz": 300.0,
-        "lpf_hz": 8000.0
+        "hpf_hz": 150.0,
+        "lpf_hz": 12000.0
       }
     },
     "surface_rumble_roll": {
       "filter": {
-        "hpf_hz": 280.0,
-        "lpf_hz": 8000.0
+        "hpf_hz": 100.0,
+        "lpf_hz": 11000.0
+      }
+    },
+    "surface_snow_roll": {
+      "filter": {
+        "hpf_hz": 140.0,
+        "lpf_hz": 12000.0
+      }
+    },
+    "surface_snow_skid": {
+      "filter": {
+        "hpf_hz": 180.0,
+        "lpf_hz": 12500.0
       }
     }
   },
@@ -958,14 +970,14 @@
       "wet_db": -11.0
     },
     "exhaust_mid": {
-      "enabled": true,
+      "enabled": false,
       "pre_delay_ms": 11.0,
-      "decay_s": 0.52,
-      "damping": 0.82,
+      "decay_s": 0.62,
+      "damping": 0.8,
       "low_cut_hz": 420.0,
       "high_cut_hz": 2200.0,
       "stereo_width": 0.12,
-      "wet_db": -13.0
+      "wet_db": -10.0
     }
   },
   "exhaust": {
@@ -975,7 +987,7 @@
     "gas_flow_gain": 0.08,
     "crackle_gain": 0.08,
     "reverb": {
-      "enabled": true,
+      "enabled": false,
       "bus": "exhaust_mid",
       "send_db": 0.0
     }

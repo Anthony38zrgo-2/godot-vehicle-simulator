@@ -975,7 +975,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if vertical_impulse > 0.0:
 			_apply_vertical_alignment(vertical_speed, vertical_impulse / mass, vertical_moment / vertical_impulse)
 		_update_underbody_damage(frame_dt, belly_impulse / mass, belly_speed, belly_work / mass, belly_moment / maxf(belly_impulse, 0.00001), collision_cfg)
-	body_contact_audio = {"count": contact_count, "impulse_ns": impulse_peak, "lateral_impulse_ns": lateral_impulse_peak, "lateral_speed_kph": lateral_speed_ms * 3.6, "lateral_position": lateral_position, "impact_speed_kph": impact_speed_ms * 3.6, "impact_position": impact_position, "landing_speed_ms": landing_speed_ms, "scrape_power_w": scrape_power, "ground_drag_power_w": ground_drag_power, "height_m": state.transform.origin.y}
+	body_contact_audio = {"count": contact_count, "impulse_ns": impulse_peak, "lateral_impulse_ns": lateral_impulse_peak, "lateral_speed_kph": lateral_speed_ms * 3.6, "lateral_position": lateral_position, "impact_speed_kph": impact_speed_ms * 3.6, "impact_position": impact_position, "landing_speed_ms": landing_speed_ms, "belly_impulse_ns": belly_impulse, "belly_speed_ms": belly_speed, "scrape_power_w": scrape_power, "ground_drag_power_w": ground_drag_power, "height_m": state.transform.origin.y}
 	# Primeros ticks tras teletransporte (Â§2): capturan el asentamiento por
 	# gravedad/contacto sin arrastre previo. Aceptar cuando los hubs estÃ©n en
 	# la pose esperada y la primera fuerza de amortiguador corresponda a la

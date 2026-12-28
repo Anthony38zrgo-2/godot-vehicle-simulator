@@ -2,4 +2,7 @@ __pycache__/
 remaster_*/build/
 remaster_*/out/
 remaster_*/originals/
+ac_common_extract/wavs/
+ac_common_extract/ab_*/
+ac_common_extract/*.wav
 
