@@ -43,8 +43,8 @@ func reset() -> void:
 	priorities.fill(FULL)
 	forecasts.fill({})
 
-func begin(state: PhysicsDirectBodyState3D, tandem: bool) -> void:
-	var frame := Engine.get_physics_frames()
+func begin(state: PhysicsDirectBodyState3D, tandem: bool, local_tick: int = -1) -> void:
+	var frame := local_tick if local_tick >= 0 else Engine.get_physics_frames()
 	if frame != _last_frame + 1:
 		reset()
 	_prior_selected = selected

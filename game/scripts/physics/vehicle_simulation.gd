@@ -10,6 +10,10 @@ const TIRE_FREQUENCY_HZ := 120
 const TIRE_THERMAL_PERIOD := 1.0 / 60.0
 const ENGINE_THERMAL_PERIOD := 1.0 / 60.0
 const FUEL_PERIOD := 1.0 / 120.0
+const SubstepOrchestrator = preload("res://scripts/physics/vehicle_substep_orchestrator.gd")
+const SUBSTEP_PLANNER_LEGACY := 0
+const SUBSTEP_PLANNER_SHADOW := 1
+const SUBSTEP_PLANNER_ORCHESTRATOR := 2
 
 const WHEEL_KEYS := ["front_left", "front_right", "rear_left", "rear_right"]
 
@@ -60,11 +64,37 @@ class TireStepKinematics:
 var use_rust_tire_batch := false
 var native_wheels := not OS.get_cmdline_user_args().has("--wheel-dynamics=legacy")
 var log_contact_frequency := OS.get_cmdline_user_args().has("--log-contact-frequency")
+var substep_orchestrator: SubstepOrchestrator = _create_substep_orchestrator()
+var substep_planner_mode: int = _default_substep_planner_mode()
 var native_wheel_steps := 0
+var _adaptive_pred_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+var _adaptive_pred_exclude: Array[RID] = []
+
+
+static func _create_substep_orchestrator() -> SubstepOrchestrator:
+	var orch := SubstepOrchestrator.new()
+	if _default_substep_planner_mode() == SUBSTEP_PLANNER_ORCHESTRATOR and not OS.get_cmdline_user_args().has("--substep-fixed"):
+		orch.adaptive_substeps_enabled = true
+	return orch
+
+
+static func _default_substep_planner_mode() -> int:
+	var args := OS.get_cmdline_user_args()
+	if args.has("--substep-planner=legacy"):
+		return SUBSTEP_PLANNER_LEGACY
+	if args.has("--substep-planner=shadow"):
+		return SUBSTEP_PLANNER_SHADOW
+	return SUBSTEP_PLANNER_ORCHESTRATOR
+
+
 var _wheel_geometry := PackedVector3Array()
 var _wheel_params := PackedFloat64Array()
 var _wheel_chassis := PackedFloat64Array()
+var _wheel_cached_arms_axes := PackedVector3Array()
+var _wheel_cached_scalars := PackedFloat64Array()
 var _wheel_config_version := -1
+var _wheel_chassis_elasto_dt := -1.0
+var _rust_tire_cache_populated := false
 var _tire_step_kinematics: Array[TireStepKinematics] = [
 	TireStepKinematics.new(), TireStepKinematics.new(),
 	TireStepKinematics.new(), TireStepKinematics.new(),
@@ -87,6 +117,16 @@ var profile_tire_transients := false
 # Timestamp, total step, contact preparation, tire solver, airborne solver,
 # internal substeps, wheels unloaded at tick end, sweeps, overlaps, radial inversions.
 var tire_transient_sample := PackedInt64Array()
+var audit_step_timing_only := false
+var audit_substep_metrics := false
+var audit_last_step_us: int = 0
+var substep_audit: Dictionary = {}
+# Experimento de Fase 6 (aislado del planificador, desactivado por defecto):
+# acoplamiento predictor-corrector acotado rueda-neumático con commit único.
+var wheel_tire_iterative_coupling_enabled := false
+var wheel_tire_coupling_iterations := 2
+var _coupled_eval_spins := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+var _coupled_prov_passes := 0
 var presentation_build_count: int = 0
 var wheel_contact_casts: Array[ShapeCast3D] = []
 var _overlap_query := PhysicsShapeQueryParameters3D.new()
@@ -132,9 +172,14 @@ var configured_substep_hz: int = 120
 var configured_powertrain_hz: int = 120
 var configured_tangential_tire_hz: int = TIRE_FREQUENCY_HZ
 var _powertrain_step_samples: int = 0
+var _powertrain_acc_time_s: float = 0.0
 var _powertrain_tire_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _powertrain_brake_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _powertrain_spin_damp_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _powertrain_spin_stiff_acc: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _pt_step_spin_damping: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _pt_avg_tire_reactions: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _pt_avg_brake_torques: Array[float] = [0.0, 0.0, 0.0, 0.0]
 # Caché de subpaso para desacoplar evaluación tangencial de neumáticos / charcos / jacking
 # cuando la suspensión corre a mayor frecuencia que configured_tangential_tire_hz.
 var _substep_cached_valid: Array[bool] = [false, false, false, false]
@@ -144,14 +189,22 @@ var _substep_cached_sat_torque: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Ve
 var _substep_cached_mz_nm: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_raw_tire_torque: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_spin_damp: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_spin_stiff: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_tire_power: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_ejection_power: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_lat_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_lon_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_cached_load_scale: Array[float] = [1.0, 1.0, 1.0, 1.0]
+var _substep_cached_thermal_speed: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_thermal_camber: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_thermal_slip_speed: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_thermal_surface: Array[String] = ["Gravel", "Gravel", "Gravel", "Gravel"]
+var _substep_cached_thermal_vx: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_cached_thermal_fy: Array[float] = [0.0, 0.0, 0.0, 0.0]
 # Buffers preasignados para el bucle de subpasos (cero asignaciones por subpaso).
 var _substep_tire_reactions: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_spin_damping: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _substep_spin_stiffness: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_j_tang_hub: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_lat_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _substep_lon_n: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -346,6 +399,16 @@ func configure(asset_document: Dictionary, manifest_path: String = PROFILE_PATH)
 			float(coupled_suspension.get("maximum_substep_seconds", maximum_substep_seconds)),
 			0.0005,
 		)
+	substep_orchestrator.configure(
+		configured_substeps_per_tick,
+		configured_substep_hz,
+		configured_powertrain_hz,
+		configured_tangential_tire_hz,
+		maximum_substep_seconds,
+		TIRE_THERMAL_PERIOD,
+		ENGINE_THERMAL_PERIOD,
+		FUEL_PERIOD,
+	)
 	var pivot_doc: Dictionary = asset_manifest.get("wheel_pivots", { })
 	wheel_positions_local.clear()
 	wheel_radii.clear()
@@ -408,6 +471,7 @@ func set_compound(compound_id: String, catalog: Dictionary = {}) -> bool:
 	compound_catalog = cat
 	active_compound_id = compound_id
 	unsprung_rig.invalidate_radial_templates()
+	_invalidate_substep_caches_on_reconfigure()
 	return true
 
 
@@ -433,6 +497,7 @@ func reload_tire_catalog_runtime() -> bool:
 	thermal_model.reload_tire_metadata(domains, cat)
 	unsprung_rig.invalidate_radial_templates()
 	compound_catalog = cat
+	_invalidate_substep_caches_on_reconfigure()
 	return true
 
 
@@ -806,7 +871,13 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	var aero: Dictionary = domains.get("aerodynamics", { }).get("aero", { })
 	aero_model.aero_model = aero.get("model", { }).duplicate(true)
 	_apply_setup_pressures(effective_values)
+	_invalidate_substep_caches_on_reconfigure()
 	return {"ok": true, "values": effective_values}
+
+
+func _invalidate_substep_caches_on_reconfigure() -> void:
+	_substep_cached_valid.fill(false)
+	substep_orchestrator.on_reconfigure()
 
 
 func _apply_setup_pressures(values: Dictionary) -> void:
@@ -907,6 +978,8 @@ func invalidate_contact_schedule() -> void:
 	_landing_full_ticks = 0
 	_last_contact_frame = -1
 	predicted_wheels = 0
+	if substep_orchestrator != null:
+		substep_orchestrator.invalidate_contact_schedule()
 	if contact_scheduler != null:
 		contact_scheduler.reset()
 
@@ -1660,10 +1733,11 @@ func _query_tandem_contact(
 
 
 # Per corner: roll centre, axes, anti-dive/squat, compliance, travel and cardan impulse.
-func _prepare_wheel_chassis(h: float) -> void:
+func _prepare_wheel_chassis(h: float, dt_elasto: float = -1.0) -> void:
 	var sm := suspension_model
 	if not sm._flat_ready:
 		sm.sync_flat_parameters()
+	var eff_elasto_dt := h if dt_elasto <= 0.0 else dt_elasto
 	if _wheel_config_version != sm._param_version:
 		_wheel_chassis.resize(81)
 		for i in 4:
@@ -1681,8 +1755,13 @@ func _prepare_wheel_chassis(h: float) -> void:
 			_wheel_chassis[k + 10] = sm._comp_toe_lon[i]
 			_wheel_chassis[k + 11] = sm._comp_camber_lat[i]
 			_wheel_chassis[k + 12] = sm._comp_camber_lon[i]
-			_wheel_chassis[k + 13] = 1.0 - exp(-h / sm._comp_tau[i])
+			_wheel_chassis[k + 13] = 1.0 - exp(-eff_elasto_dt / sm._comp_tau[i])
 		_wheel_config_version = sm._param_version
+		_wheel_chassis_elasto_dt = eff_elasto_dt
+	elif absf(eff_elasto_dt - _wheel_chassis_elasto_dt) > 1.0e-9:
+		for i in 4:
+			_wheel_chassis[20 * i + 13] = 1.0 - exp(-eff_elasto_dt / sm._comp_tau[i])
+		_wheel_chassis_elasto_dt = eff_elasto_dt
 	_wheel_chassis[80] = h
 	for i in 4:
 		var k := 20 * i
@@ -1729,6 +1808,87 @@ func _can_step_native(contacts: Array[Dictionary], mud: Array[float]) -> bool:
 		):
 			return false
 	return true
+
+
+func reset_substep_audit() -> void:
+	audit_last_step_us = 0
+	substep_audit = {
+		"ticks": 0,
+		"tick_time_s": 0.0,
+		"mechanical_substeps": 0,
+		"mechanical_time_s": 0.0,
+		"tire_wheel_eval_calls": [0, 0, 0, 0],
+		"tire_wheel_unloaded_eval_calls": [0, 0, 0, 0],
+		"tire_wheel_cached_calls": [0, 0, 0, 0],
+		"tire_wheel_integrated_s": [0.0, 0.0, 0.0, 0.0],
+		"powertrain_calls": 0,
+		"powertrain_integrated_s": 0.0,
+		"tire_thermal_calls": 0,
+		"tire_thermal_integrated_s": 0.0,
+		"engine_thermal_calls": 0,
+		"engine_thermal_integrated_s": 0.0,
+		"fuel_calls": 0,
+		"fuel_integrated_s": 0.0,
+		"native_substeps": 0,
+		"non_native_substeps": 0,
+		"native_fallback_reasons": {},
+		"contact_queries": 0,
+		"contact_overlap_queries": 0,
+		"held_wheel_slots": 0,
+		"total_tire_friction_work_j": 0.0,
+		"total_brake_work_j": 0.0,
+		"total_radial_work_j": 0.0,
+		"total_ejection_work_j": 0.0,
+		"total_engine_work_j": 0.0,
+		"total_fuel_work_j": 0.0,
+	}
+
+
+func _record_native_fallback_reason(reason: String) -> void:
+	if substep_audit.is_empty():
+		reset_substep_audit()
+	var reasons: Dictionary = substep_audit["native_fallback_reasons"]
+	reasons[reason] = int(reasons.get(reason, 0)) + 1
+
+
+func _classify_native_fallback_reason(
+	h: float, count: int, tire_stride: int, contacts: Array[Dictionary], mud: Array[float],
+	batch_tires: bool, had_method: bool, returned_empty: bool, allow_multifreq: bool = false,
+) -> String:
+	if not native_wheels:
+		return "disabled_flag"
+	if unsprung_rig._rust_rig == null:
+		return "no_rust_rig"
+	if not instant_center_kinematics_enabled or not elastokinematics_enabled:
+		return "kinematics_disabled"
+	if not allow_multifreq:
+		if count != 1:
+			return "multi_substep"
+		if tire_stride != 1:
+			return "tire_stride_gt_1"
+		if absf(h - 1.0 / 120.0) >= 1e-8:
+			return "non_120hz_h"
+	for i in 4:
+		if not contacts[i].get("hit", false):
+			continue
+		var local: Dictionary = last_local_conditions[i]
+		if contacts[i].get("collider") is RigidBody3D:
+			return "rigid_body_collider"
+		if mud[i] > 0.0:
+			return "mud"
+		if float(local.get("puddle_depth_mm", 0.0)) > 0.001:
+			return "puddle"
+		if float(local.get("snow_patch_depth_mm", 0.0)) > 0.001:
+			return "snow_patch"
+		if float(thermal_model.tire_states[i].get("rim_deformation", 0.0)) > 0.0001:
+			return "rim_deformation"
+	if not batch_tires:
+		return "batch_unavailable"
+	if not had_method:
+		return "missing_step_wheels_4"
+	if returned_empty:
+		return "native_empty_return"
+	return "unknown"
 
 
 func _tire_step_load(index: int, low_confidence: bool) -> float:
@@ -1781,6 +1941,12 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	if dt <= 0.0 or wheel_positions_local.size() != 4 or wheel_contact_casts.size() != 4:
 		return
 	var profile_start := Time.get_ticks_usec() if profile_tire_transients else 0
+	var audit_t0 := Time.get_ticks_usec() if (audit_step_timing_only or audit_substep_metrics) else 0
+	if audit_substep_metrics:
+		if substep_audit.is_empty():
+			reset_substep_audit()
+		substep_audit["ticks"] = int(substep_audit["ticks"]) + 1
+		substep_audit["tick_time_s"] = float(substep_audit["tick_time_s"]) + dt
 	var profile_solver_us := 0
 	var profile_batch_us := 0
 	var profile_batch_calls := 0
@@ -1811,21 +1977,50 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	if debug_overlap_signature_requested:
 		debug_overlap_signature_requested = false
 		_run_overlap_signature_diagnostic(body, state, chassis_up)
+	var planner_mode := substep_planner_mode
+	var use_orchestrator := planner_mode == SUBSTEP_PLANNER_ORCHESTRATOR
+	var use_shadow := planner_mode == SUBSTEP_PLANNER_SHADOW
+	var local_vehicle_tick := -1
+	if use_orchestrator:
+		local_vehicle_tick = substep_orchestrator.advance_vehicle_tick()
 	var profile_contact_start := Time.get_ticks_usec() if profile_start else 0
 	predicted_wheels = 0
 	if contact_scheduler != null:
-		contact_scheduler.begin(state, tandem_cam_enabled)
+		contact_scheduler.begin(state, tandem_cam_enabled, local_vehicle_tick)
 	held_wheels = 0
-	if fixed_60_contacts and not tandem_cam_enabled and Engine.physics_ticks_per_second == 120:
-		var frame := Engine.get_physics_frames()
-		# Seed all four contacts on entry, reset or a discontinuity. No extrapolation.
-		# Include pitch and roll so a fast descending corner also refreshes all casts.
+	var max_corner_down_speed := 0.0
+	var lowest_hub_pos := state.transform.origin
+	var lowest_hub_reach := 0.5
+	var lowest_extended_y := INF
+	var descending_fast := false
+	var need_corner_scan := (
+		(fixed_60_contacts and not tandem_cam_enabled and Engine.physics_ticks_per_second == 120)
+		or (use_orchestrator and substep_orchestrator.adaptive_substeps_enabled)
+	)
+	if need_corner_scan:
 		for corner in 4:
 			var arm := state.transform.basis * (wheel_positions_local[corner] - body.center_of_mass)
 			var velocity := state.linear_velocity + state.angular_velocity.cross(arm)
-			if velocity.dot(chassis_up) < -2.5 or velocity.y < -2.5:
-				_landing_full_ticks = 8
-				break
+			var down_speed := maxf(-velocity.dot(chassis_up), -velocity.y)
+			if down_speed > max_corner_down_speed:
+				max_corner_down_speed = down_speed
+			if down_speed > 2.5:
+				descending_fast = true
+			var hub_world := state.transform * wheel_positions_local[corner]
+			var reach_c := wheel_radii[corner] + float(suspension_model.axle_parameters[corner].get("droop_m", 0.18))
+			var extended_bottom_y := hub_world.y - reach_c
+			if extended_bottom_y < lowest_extended_y:
+				lowest_extended_y = extended_bottom_y
+				lowest_hub_pos = hub_world
+				lowest_hub_reach = reach_c
+	if use_orchestrator:
+		held_wheels = substep_orchestrator.resolve_fixed_60_held_mask(
+			fixed_60_contacts, tandem_cam_enabled, Engine.physics_ticks_per_second, descending_fast,
+		)
+	elif fixed_60_contacts and not tandem_cam_enabled and Engine.physics_ticks_per_second == 120:
+		var frame := Engine.get_physics_frames()
+		if descending_fast:
+			_landing_full_ticks = 8
 		if _landing_full_ticks > 0:
 			_landing_full_ticks -= 1
 		elif frame == _last_contact_frame + 1:
@@ -1957,6 +2152,15 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		else:
 			contact_audit.observe(contacts, state.linear_velocity.length(), contact_query_count, contact_overlap_query_count)
 	var profile_contact_us := Time.get_ticks_usec() - profile_contact_start if profile_start else 0
+	if audit_substep_metrics:
+		substep_audit["contact_queries"] = int(substep_audit["contact_queries"]) + contact_query_count
+		substep_audit["contact_overlap_queries"] = int(substep_audit["contact_overlap_queries"]) + contact_overlap_query_count
+		if held_wheels != 0:
+			var held_n := 0
+			for hi in 4:
+				if (held_wheels & (1 << hi)) != 0:
+					held_n += 1
+			substep_audit["held_wheel_slots"] = int(substep_audit["held_wheel_slots"]) + held_n
 	last_contacts = contacts
 	var fade_factors: Array[float] = []
 	for i in 4:
@@ -1972,18 +2176,75 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		brake_torques[i] *= (1.0 - brake_collision_loss[i]) * thermal_model.brake_wear_factor(i)
 	var tire_powers: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var ejection_powers: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var target_count := 1
-	if configured_substeps_per_tick > 0:
-		target_count = configured_substeps_per_tick
-	elif configured_substep_hz > 0:
-		var base_hz := maxi(1, Engine.physics_ticks_per_second)
-		target_count = maxi(1, roundi(float(configured_substep_hz) / float(base_hz)))
+	var count := 1
+	var h := dt
+	if use_orchestrator:
+		if substep_orchestrator.adaptive_substeps_enabled:
+			var grounded_mask := 0
+			for ci in 4:
+				if bool(contacts[ci].get("hit", false)):
+					grounded_mask |= (1 << ci)
+			var predicted_tti_s := INF
+			if grounded_mask == 0 and max_corner_down_speed > 0.5:
+				var ray_len := lowest_hub_reach + substep_orchestrator.adaptive_predictive_ray_length_m
+				if _adaptive_pred_exclude.size() != 1 or _adaptive_pred_exclude[0] != body.get_rid():
+					_adaptive_pred_exclude.resize(1)
+					_adaptive_pred_exclude[0] = body.get_rid()
+				_adaptive_pred_ray.from = lowest_hub_pos
+				_adaptive_pred_ray.to = lowest_hub_pos + Vector3.DOWN * ray_len
+				_adaptive_pred_ray.exclude = _adaptive_pred_exclude
+				_adaptive_pred_ray.collision_mask = body.collision_mask & ~UNDERBODY_LAYER
+				_adaptive_pred_ray.collide_with_areas = false
+				_adaptive_pred_ray.collide_with_bodies = true
+				substep_orchestrator.adaptive_predictive_ray_calls += 1
+				var ray_hit := state.get_space_state().intersect_ray(_adaptive_pred_ray)
+				if not ray_hit.is_empty():
+					var hit_pos: Vector3 = ray_hit["position"]
+					var clearance := maxf((lowest_hub_pos.y - hit_pos.y) - lowest_hub_reach, 0.0)
+					predicted_tti_s = clearance / maxf(max_corner_down_speed, 0.1)
+			substep_orchestrator.update_adaptive_fsm(
+				dt,
+				grounded_mask,
+				wheel_loads,
+				unsprung_rig.u,
+				max_corner_down_speed,
+				state.get_contact_count() > 0,
+				predicted_tti_s,
+			)
+		var cfg_ok := substep_orchestrator.sync_config(
+			configured_substeps_per_tick,
+			configured_substep_hz,
+			configured_powertrain_hz,
+			configured_tangential_tire_hz,
+			maximum_substep_seconds,
+		)
+		if not cfg_ok or not substep_orchestrator.prepare_tick(dt, Engine.physics_ticks_per_second):
+			push_error("Substep orchestrator rejected incompatible schedule: " + substep_orchestrator.config_error)
+			return
+		count = substep_orchestrator.substep_count
+		h = substep_orchestrator.dt_mechanical
 	else:
-		target_count = maxi(1, ceili((dt - 1.0e-5) / maximum_substep_seconds))
+		var target_count := 1
+		if configured_substeps_per_tick > 0:
+			target_count = configured_substeps_per_tick
+		elif configured_substep_hz > 0:
+			var base_hz := maxi(1, Engine.physics_ticks_per_second)
+			target_count = maxi(1, roundi(float(configured_substep_hz) / float(base_hz)))
+		else:
+			target_count = maxi(1, ceili((dt - 1.0e-5) / maximum_substep_seconds))
 
-	# Keep the configured rate through landings (one step per tick at 120 Hz).
-	var count := target_count
-	var h := dt / float(count)
+		# Keep the configured rate through landings (one step per tick at 120 Hz).
+		count = target_count
+		h = dt / float(count)
+		if use_shadow:
+			substep_orchestrator.sync_config(
+				configured_substeps_per_tick,
+				configured_substep_hz,
+				configured_powertrain_hz,
+				configured_tangential_tire_hz,
+				maximum_substep_seconds,
+			)
+			substep_orchestrator.prepare_tick(dt, Engine.physics_ticks_per_second)
 	# Rig 1DOF: reconcilia u, ancla contactos y prepara coeficientes del tick.
 	unsprung_rig.begin_tick(state, suspension_model, contacts, wheel_radii, domains, thermal_model)
 
@@ -2129,14 +2390,44 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	var acc_kin_jacking_imp := Vector4.ZERO
 	var acc_geo_transfer_imp := Vector4.ZERO
 	var acc_rc_heights := Vector4.ZERO
-	var effective_substep_hz := 1.0 / maxf(h, 0.0001)
-	var pt_substeps := maxi(1, roundi(float(configured_powertrain_hz) / effective_substep_hz))
-	var pt_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_powertrain_hz), 1.0))) if float(configured_powertrain_hz) < effective_substep_hz else 1
-	var h_pt := (h / float(pt_substeps)) if pt_substeps > 1 else (h * float(pt_stride))
-	var tire_stride := maxi(1, roundi(effective_substep_hz / maxf(float(configured_tangential_tire_hz), 1.0)))
-	var dt_tire := h * float(tire_stride)
+	var pt_substeps := 1
+	var pt_stride := 1
+	var h_pt := h
+	var tire_stride := 1
+	var dt_tire := h
+	if use_orchestrator:
+		pt_substeps = substep_orchestrator.powertrain_substeps
+		pt_stride = substep_orchestrator.powertrain_stride
+		h_pt = substep_orchestrator.dt_powertrain
+		tire_stride = substep_orchestrator.tire_stride
+		dt_tire = substep_orchestrator.dt_tire
+	else:
+		var effective_substep_hz := 1.0 / maxf(h, 0.0001)
+		pt_substeps = maxi(1, roundi(float(configured_powertrain_hz) / effective_substep_hz))
+		pt_stride = maxi(1, roundi(effective_substep_hz / maxf(float(configured_powertrain_hz), 1.0))) if float(configured_powertrain_hz) < effective_substep_hz else 1
+		h_pt = (h / float(pt_substeps)) if pt_substeps > 1 else (h * float(pt_stride))
+		tire_stride = maxi(1, roundi(effective_substep_hz / maxf(float(configured_tangential_tire_hz), 1.0)))
+		dt_tire = h * float(tire_stride)
+		if use_shadow:
+			substep_orchestrator.compare_shadow_tick(
+				count, h, pt_substeps, pt_stride, h_pt, tire_stride, dt_tire,
+			)
 	for _substep_index in count:
-		var run_tangential_step := (_substep_index % tire_stride) == 0
+		if audit_substep_metrics:
+			substep_audit["mechanical_substeps"] = int(substep_audit["mechanical_substeps"]) + 1
+			substep_audit["mechanical_time_s"] = float(substep_audit["mechanical_time_s"]) + h
+		if use_orchestrator or use_shadow:
+			substep_orchestrator.advance_substep_clocks()
+		var run_tangential_step := (
+			substep_orchestrator.should_run_tangential(_substep_index)
+			if use_orchestrator
+			else ((_substep_index % tire_stride) == 0)
+		)
+		var substep_dt_tire := (
+			substep_orchestrator.clock_dt(SubstepOrchestrator.ClockId.TIRE)
+			if (use_orchestrator and run_tangential_step)
+			else (dt_tire if run_tangential_step else h)
+		)
 		var pred_V: Vector3 = unsprung_rig.V_pred
 		var pred_speed := pred_V.length()
 		var pred_R: Basis = unsprung_rig.R_pred
@@ -2169,16 +2460,61 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				F_body += Fw
 				T_body += (world_off - com_off).cross(Fw)
 		unsprung_rig.step_substep_normal(h, suspension_model, F_body, T_body)
+		if use_orchestrator:
+			if substep_orchestrator.tire_cache_enabled:
+				if not run_tangential_step:
+					var first_invalidation := SubstepOrchestrator.InvalidationReason.NONE
+					for wi in 4:
+						var w_contact: Dictionary = contacts[wi]
+						var w_low_conf := bool(w_contact.get("low_confidence", w_contact.get("recovered_overlap", false)))
+						var w_load := _tire_step_load(wi, w_low_conf)
+						var w_loaded := bool(w_contact.get("hit", false)) and w_load > 0.0
+						if not w_loaded:
+							_substep_cached_valid[wi] = false
+							_substep_cached_fz_n[wi] = 0.0
+						var w_surf := str(w_contact.get("surface", "Unknown")) if w_loaded else ""
+						var w_local: Dictionary = last_local_conditions[wi] if w_loaded else {}
+						var w_has_puddle := w_loaded and float(w_local.get("puddle_depth_mm", 0.0)) > 0.001
+						var w_has_snow := w_loaded and float(w_local.get("snow_patch_depth_mm", 0.0)) > 0.001
+						var w_has_mud := w_loaded and (w_surf == "Gravel" or w_surf == "Dirt") and thermal_mud_factor[wi] > 0.0
+						var w_puncture := float((thermal_model.tire_states[wi] as Dictionary).get("pressure_loss_fraction", 0.0)) if w_loaded else 0.0
+						var w_normal: Vector3 = w_contact.get("normal", Vector3.UP) if w_loaded else Vector3.UP
+						var w_press := (
+							thermal_model.cached_pressure_kpa[wi]
+							if thermal_model._resolved_configs_valid
+							else float((thermal_model.tire_states[wi] as Dictionary).get("pressure_bar_gauge", 1.8)) * 100.0
+						) if w_loaded else 0.0
+						var w_spin_abs := absf(tire_belt_spins[wi] if carcass_windup_enabled else wheel_spins[wi])
+						var reason := substep_orchestrator.inspect_wheel_cache_invalidation(
+							wi, w_loaded, _substep_cached_valid[wi], _substep_cached_fz_n[wi],
+							w_surf, w_has_puddle, w_has_snow, w_has_mud, w_puncture,
+							w_load, w_normal, w_press, w_spin_abs, pred_speed,
+						)
+						if reason != SubstepOrchestrator.InvalidationReason.NONE and first_invalidation == SubstepOrchestrator.InvalidationReason.NONE:
+							first_invalidation = reason
+					if first_invalidation != SubstepOrchestrator.InvalidationReason.NONE:
+						substep_orchestrator.record_invalidation(first_invalidation)
+						run_tangential_step = true
+						var early_dt := substep_orchestrator.trigger_early_eval(SubstepOrchestrator.ClockId.TIRE)
+						if early_dt > 0.0:
+							substep_dt_tire = early_dt
+						substep_orchestrator.clear_pending_global_invalidations()
+				else:
+					substep_orchestrator.clear_pending_global_invalidations()
+			else:
+				substep_orchestrator.clear_pending_global_invalidations()
 		if steering_rack_enabled:
 			_step_steering_rack_1dof(h, float(inputs.get("steering", 0.0)), _last_front_road_torque_nm)
 		var tire_reactions := _substep_tire_reactions
 		var spin_damping := _substep_spin_damping
+		var spin_stiffness := _substep_spin_stiffness
 		var J_tang_hub := _substep_j_tang_hub
 		var substep_lat_n := _substep_lat_n
 		var substep_lon_n := _substep_lon_n
 		var substep_cg_h := _substep_cg_h
 		tire_reactions.fill(0.0)
 		spin_damping.fill(0.0)
+		spin_stiffness.fill(0.0)
 		J_tang_hub.fill(0.0)
 		substep_lat_n.fill(0.0)
 		substep_lon_n.fill(0.0)
@@ -2187,17 +2523,33 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		var F_patch := Vector3.ZERO
 		var T_patch := Vector3.ZERO
 		var steering_input := float(inputs.get("steering", 0.0))
-		var native := (
-			native_wheels and unsprung_rig._rust_rig != null
+		var use_coupled_spins := wheel_tire_iterative_coupling_enabled and run_tangential_step
+		if use_coupled_spins:
+			_predict_coupled_tire_spins(
+				substep_dt_tire, contacts, pred_V, pred_R, pred_up, pred_C, steering_input,
+				brake_torques, background_water, thermal_snow, thermal_ground,
+				thermal_ice, thermal_snow_cov, thermal_ice_cov, thermal_loose_gravel_cov, thermal_mud_factor,
+			)
+		var native_schedule_ok := (
+			substep_orchestrator.native_schedule_eligible
+			if use_orchestrator
+			else (absf(h - 1.0 / 120.0) < 1e-8 and count == 1 and tire_stride == 1)
+		)
+		var native_base_ok := (
+			native_wheels and not wheel_tire_iterative_coupling_enabled and unsprung_rig._rust_rig != null
 			and instant_center_kinematics_enabled and elastokinematics_enabled
-			and absf(h - 1.0 / 120.0) < 1e-8 and count == 1 and tire_stride == 1
+			and native_schedule_ok
 			and _can_step_native(contacts, thermal_mud_factor)
 		)
+		var native := native_base_ok and (run_tangential_step or not use_orchestrator)
+		var native_cached := false
 		var dynamics := PackedFloat64Array()
-		var batch_tires := (native or use_rust_tire_batch) and tire_model.begin_rust_batch()
-		native = native and batch_tires and tire_model._rust_solver.has_method(&"step_wheels_4")
+		var batch_tires := not wheel_tire_iterative_coupling_enabled and (native or use_rust_tire_batch) and tire_model.begin_rust_batch()
+		var has_native_method := batch_tires and tire_model._rust_solver.has_method(&"step_wheels_4")
+		native = native and has_native_method
+		var native_returned_empty := false
 		if native:
-			_prepare_wheel_chassis(h)
+			_prepare_wheel_chassis(h, substep_dt_tire)
 			_wheel_geometry.resize(21)
 			_wheel_params.resize(20)
 			_wheel_geometry[0] = pred_V
@@ -2205,6 +2557,52 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			_wheel_geometry[2] = pred_up
 			_wheel_geometry[3] = pred_right_chassis
 			_wheel_geometry[4] = pred_fwd_chassis
+		elif use_orchestrator and native_base_ok and not run_tangential_step and tire_model._rust_solver != null and tire_model._rust_solver.has_method(&"step_wheels_4_cached"):
+			if _wheel_cached_arms_axes.size() != 8:
+				_wheel_cached_arms_axes.resize(8)
+			if _wheel_cached_scalars.size() != 12:
+				_wheel_cached_scalars.resize(12)
+			var cardan_left := -1
+			var cardan_imp := 0.0
+			if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
+				var dl := 2 if powertrain_model.front_torque_split < 0.5 else 0
+				var trk := absf(wheel_positions_local[dl + 1].x - wheel_positions_local[dl].x)
+				if trk > 0.2:
+					cardan_left = dl
+					cardan_imp = (powertrain_model.driveshaft_roll_torque_nm / trk) * h
+			var cached_loaded_mask := 0
+			var ic_hub_cached := suspension_model.ic_hub_forces_n
+			for i in 4:
+				var c_w: Dictionary = contacts[i]
+				var c_low := bool(c_w.get("low_confidence", c_w.get("recovered_overlap", false)))
+				var c_load := _tire_step_load(i, c_low)
+				_tire_step_loads[i] = c_load
+				var c_cardan := cardan_imp if i == cardan_left else (-cardan_imp if i == cardan_left + 1 else 0.0)
+				if bool(c_w.get("hit", false)) and c_load > 0.0 and _substep_cached_valid[i] and _substep_cached_fz_n[i] > 1.0:
+					cached_loaded_mask |= (1 << i)
+					var l_scale := clampf(c_load / _substep_cached_fz_n[i], 0.0, 2.0)
+					_substep_cached_load_scale[i] = l_scale
+					var pt := unsprung_rig.contact_patch_position(i, c_w["position"])
+					_wheel_cached_arms_axes[2 * i] = pt - pred_C
+					_wheel_cached_arms_axes[2 * i + 1] = unsprung_rig.tick_e_wheel[i]
+					_wheel_cached_scalars[3 * i] = l_scale
+					_wheel_cached_scalars[3 * i + 1] = ic_hub_cached[i]
+					_wheel_cached_scalars[3 * i + 2] = c_cardan
+				else:
+					_substep_cached_load_scale[i] = 0.0
+					_wheel_cached_arms_axes[2 * i] = Vector3.ZERO
+					_wheel_cached_arms_axes[2 * i + 1] = Vector3.ZERO
+					_wheel_cached_scalars[3 * i] = 0.0
+					_wheel_cached_scalars[3 * i + 1] = ic_hub_cached[i]
+					_wheel_cached_scalars[3 * i + 2] = c_cardan
+			if _rust_tire_cache_populated or cached_loaded_mask == 0:
+				var cached_end := tire_model.finish_wheel_dynamics_cached(
+					cached_loaded_mask, h, _wheel_cached_arms_axes, _wheel_cached_scalars, unsprung_rig._rust_rig,
+				)
+				if not cached_end.is_empty():
+					native_cached = true
+					native_wheel_steps += 1
+					unsprung_rig._unpack_rust_end(cached_end)
 		if batch_tires:
 			# Gather solver inputs before any wheel changes its carcass reaction.
 			var batch_started := Time.get_ticks_usec() if profile_start else 0
@@ -2227,7 +2625,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					tire_model.evaluate_fast_with_frame(
 						i, Vector3.ZERO, Vector3.ZERO, false,
 						0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
-						grip, press, dt_tire, carc,
+						grip, press, substep_dt_tire, carc,
 						0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 					)
 					continue
@@ -2248,20 +2646,22 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					kin.wheel_camber = suspension_model.dynamic_wheel_camber(i)
 				else:
 					kin = _prepare_tire_kinematics(i, contact, point, point - pred_C, normal, pred_R, pred_up, steering_input)
-				var spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
+				var spin := _coupled_eval_spins[i] if use_coupled_spins else (tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i])
 				tire_model.evaluate_fast_with_frame(
 					i, kin.forward, kin.right, true, normal_load, str(contact["surface"]),
 					kin.longitudinal_speed, kin.lateral_speed, spin, wheel_radii[i],
-					kin.camber, grip, press, dt_tire if run_tangential_step else h, carc,
+					kin.camber, grip, press, substep_dt_tire, carc,
 					background_water[i], thermal_snow[i], thermal_ground[i], str(contact.get("winter_layer_id", "")),
 					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i], unsprung_rig.s_defl[i],
 				)
 			if native:
 				dynamics = tire_model.finish_wheel_dynamics(_wheel_geometry, _wheel_params, unsprung_rig._rust_rig, _wheel_chassis)
-				native = not dynamics.is_empty()
+				native_returned_empty = dynamics.is_empty()
+				native = not native_returned_empty
 				batch_tires = native
 				if native:
 					native_wheel_steps += 1
+					_rust_tire_cache_populated = true
 					_publish_wheel_geometry(dynamics)
 			else:
 				tire_model.finish_rust_batch()
@@ -2269,18 +2669,31 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				profile_batch_us += Time.get_ticks_usec() - batch_started
 				if tire_model._batch_active_mask != 0:
 					profile_batch_calls += 1
+		if audit_substep_metrics:
+			if native or native_cached:
+				substep_audit["native_substeps"] = int(substep_audit["native_substeps"]) + 1
+			else:
+				substep_audit["non_native_substeps"] = int(substep_audit["non_native_substeps"]) + 1
+				_record_native_fallback_reason(_classify_native_fallback_reason(
+					h, count, tire_stride, contacts, thermal_mud_factor,
+					batch_tires, has_native_method, native_returned_empty, use_orchestrator,
+				))
 		for i in 4:
 			var contact: Dictionary = contacts[i]
 			var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
 			if not batch_tires:
 				tire_model._fast_recovery_low_conf[i] = low_conf
-			var normal_load := _tire_step_loads[i] if batch_tires else _tire_step_load(i, low_conf)
+			var normal_load := _tire_step_loads[i] if (batch_tires or native_cached) else _tire_step_load(i, low_conf)
 			effective_load_impulses[i] += normal_load * h
 			if not bool(contact.get("hit", false)) or normal_load <= 0.0:
 				_substep_cached_valid[i] = false
 				_substep_cached_fz_n[i] = 0.0
 				_substep_cached_load_scale[i] = 0.0
+				if use_orchestrator and substep_orchestrator.tire_cache_enabled:
+					substep_orchestrator.commit_wheel_cache_state(i, false, "", false, false, false, 0.0)
 				if run_tangential_step:
+					if audit_substep_metrics and not tire_model.is_wheel_unloaded_settled(i):
+						substep_audit["tire_wheel_unloaded_eval_calls"][i] = int(substep_audit["tire_wheel_unloaded_eval_calls"][i]) + 1
 					if batch_tires or tire_model.is_wheel_unloaded_settled(i):
 						wheel_slips[i] = Vector2.ZERO
 					else:
@@ -2291,7 +2704,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 						var free_out := tire_model.evaluate_fast_with_frame(
 							i, Vector3.ZERO, Vector3.ZERO, false,
 							0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
-							free_grip, free_press, dt_tire, free_carc,
+							free_grip, free_press, substep_dt_tire, free_carc,
 							0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 						)
 						if free_out.size() >= 43:
@@ -2300,7 +2713,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 							tire_model.states[i]["recovery_low_confidence"] = low_conf
 							var free_result := tire_model.evaluate(
 								i, 0.0, "Gravel", 0.0, 0.0, wheel_spins[i], wheel_radii[i], 0.0,
-								free_grip, free_press, dt_tire, free_carc,
+								free_grip, free_press, substep_dt_tire, free_carc,
 							0.0, 0.0, 30.0, "", 0.0, -1.0, -1.0, 0.0, 0.0, unsprung_rig.s_defl[i],
 							)
 							wheel_slips[i] = Vector2(
@@ -2321,6 +2734,9 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				continue
 			var normal: Vector3 = contact["normal"]
 			if native:
+				if audit_substep_metrics:
+					substep_audit["tire_wheel_eval_calls"][i] = int(substep_audit["tire_wheel_eval_calls"][i]) + 1
+					substep_audit["tire_wheel_integrated_s"][i] = float(substep_audit["tire_wheel_integrated_s"][i]) + substep_dt_tire
 				var k := 172 + i * 14
 				J_tang_hub[i] = dynamics[k]
 				substep_lat_n[i] = dynamics[k + 1]
@@ -2328,6 +2744,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				substep_cg_h[i] = dynamics[k + 3]
 				tire_reactions[i] = dynamics[k + 4]
 				spin_damping[i] = dynamics[k + 5]
+				var k_tors_native := dynamics[k + 5] / maxf(h, 1.0e-9)
+				spin_stiffness[i] = k_tors_native
 				thermal_speeds[i] = dynamics[k + 6]
 				thermal_slip_speeds[i] = dynamics[k + 7]
 				thermal_vx[i] = dynamics[k + 8]
@@ -2341,12 +2759,75 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				last_local_conditions[i]["puddle_support"] = 1.0
 				last_local_conditions[i]["puddle_drag_n"] = 0.0
 				last_local_conditions[i]["mud_drag_n"] = 0.0
+				if use_orchestrator and substep_orchestrator.tire_cache_enabled:
+					var inv_h_nat := 1.0 / maxf(h, 1.0e-9)
+					# Replicar cached_force y cached_sat de wheel_dynamics.rs con
+					# la geometría previa al cierre, por si el siguiente paso
+					# reutiliza en GDScript. La carga se escala solo al consumir.
+					var heading := _wheel_geometry[17 + i]
+					var fwd := (heading - normal * heading.dot(normal)).normalized()
+					if fwd == Vector3.ZERO:
+						fwd = _wheel_geometry[4]
+					var lateral := fwd.cross(normal).normalized()
+					var flat := -clampf(dynamics[k + 8], -1.0, 1.0) * normal_load * 0.045 * _wheel_params[5 * i + 1]
+					_substep_cached_tire_force[i] = fwd * (dynamics[43 * i] + flat) + lateral * dynamics[43 * i + 2]
+					_substep_cached_sat_torque[i] = normal * dynamics[k + 13]
+					_substep_cached_valid[i] = true
+					_substep_cached_fz_n[i] = normal_load
+					_substep_cached_mz_nm[i] = dynamics[k + 13]
+					_substep_cached_raw_tire_torque[i] = dynamics[k + 4]
+					_substep_cached_spin_damp[i] = dynamics[k + 5]
+					_substep_cached_spin_stiff[i] = k_tors_native
+					_substep_cached_tire_power[i] = dynamics[k + 10] * inv_h_nat
+					_substep_cached_ejection_power[i] = dynamics[k + 11] * inv_h_nat
+					_substep_cached_lat_n[i] = dynamics[k + 1]
+					_substep_cached_lon_n[i] = dynamics[k + 2]
+					_substep_cached_load_scale[i] = 1.0
+					_substep_cached_thermal_speed[i] = dynamics[k + 6]
+					_substep_cached_thermal_camber[i] = _tire_step_kinematics[i].wheel_camber
+					_substep_cached_thermal_slip_speed[i] = dynamics[k + 7]
+					_substep_cached_thermal_surface[i] = str(contact.surface)
+					_substep_cached_thermal_vx[i] = dynamics[k + 8]
+					_substep_cached_thermal_fy[i] = dynamics[k + 9]
+					var press_commit := (
+						thermal_model.cached_pressure_kpa[i]
+						if thermal_model._resolved_configs_valid
+						else float((thermal_model.tire_states[i] as Dictionary).get("pressure_bar_gauge", 1.8)) * 100.0
+					)
+					substep_orchestrator.commit_wheel_cache_state(
+						i, true, str(contact.surface), false, false, false,
+						float((thermal_model.tire_states[i] as Dictionary).get("pressure_loss_fraction", 0.0)),
+						normal, press_commit, absf(tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]),
+					)
+				continue
+			if native_cached:
+				if audit_substep_metrics:
+					substep_audit["tire_wheel_cached_calls"][i] = int(substep_audit["tire_wheel_cached_calls"][i]) + 1
+				var load_scale := _substep_cached_load_scale[i]
+				_accumulate_thermal_contact(i, normal_load, h)
+				if i < 2:
+					front_road_torque_nm += _substep_cached_mz_nm[i] * load_scale
+				substep_lat_n[i] = _substep_cached_lat_n[i] * load_scale
+				substep_lon_n[i] = _substep_cached_lon_n[i] * load_scale
+				tire_powers[i] = _substep_cached_tire_power[i] * load_scale
+				ejection_powers[i] = _substep_cached_ejection_power[i] * load_scale
+				spin_damping[i] = _substep_cached_spin_damp[i] * load_scale
+				spin_stiffness[i] = _substep_cached_spin_stiff[i] * load_scale
+				tire_reactions[i] = _substep_cached_raw_tire_torque[i] * load_scale
+				thermal_speeds[i] = _substep_cached_thermal_speed[i]
+				thermal_cambers[i] = _substep_cached_thermal_camber[i]
+				thermal_slip_speeds[i] = _substep_cached_thermal_slip_speed[i]
+				thermal_surfaces[i] = _substep_cached_thermal_surface[i]
+				thermal_vx[i] = _substep_cached_thermal_vx[i]
+				thermal_fy[i] = _substep_cached_thermal_fy[i] * load_scale
 				continue
 			var eval_wheel_full := run_tangential_step or (not _substep_cached_valid[i]) or _substep_cached_fz_n[i] <= 1.0
 			var point := _tire_step_kinematics[i].point if batch_tires and eval_wheel_full else unsprung_rig.contact_patch_position(i, contact["position"])
 			var r_patch := point - pred_C
 			var raw_tire_state: Dictionary = thermal_model.tire_states[i]
 			if not eval_wheel_full:
+				if audit_substep_metrics:
+					substep_audit["tire_wheel_cached_calls"][i] = int(substep_audit["tire_wheel_cached_calls"][i]) + 1
 				var load_scale := clampf(normal_load / _substep_cached_fz_n[i], 0.0, 2.0)
 				_accumulate_thermal_contact(i, normal_load, h)
 				_substep_cached_load_scale[i] = load_scale
@@ -2373,11 +2854,21 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				tire_powers[i] = _substep_cached_tire_power[i] * load_scale
 				ejection_powers[i] = _substep_cached_ejection_power[i] * load_scale
 				spin_damping[i] = _substep_cached_spin_damp[i] * load_scale
+				spin_stiffness[i] = _substep_cached_spin_stiff[i] * load_scale
 				tire_reactions[i] = _substep_cached_raw_tire_torque[i] * load_scale
+				thermal_speeds[i] = _substep_cached_thermal_speed[i]
+				thermal_cambers[i] = _substep_cached_thermal_camber[i]
+				thermal_slip_speeds[i] = _substep_cached_thermal_slip_speed[i]
+				thermal_surfaces[i] = _substep_cached_thermal_surface[i]
+				thermal_vx[i] = _substep_cached_thermal_vx[i]
+				thermal_fy[i] = _substep_cached_thermal_fy[i] * load_scale
 				continue
 			var kinematics := _tire_step_kinematics[i] if batch_tires else _prepare_tire_kinematics(
 				i, contact, point, r_patch, normal, pred_R, pred_up, steering_input,
 			)
+			if audit_substep_metrics:
+				substep_audit["tire_wheel_eval_calls"][i] = int(substep_audit["tire_wheel_eval_calls"][i]) + 1
+				substep_audit["tire_wheel_integrated_s"][i] = float(substep_audit["tire_wheel_integrated_s"][i]) + substep_dt_tire
 			var point_velocity := kinematics.point_velocity
 			var forward := kinematics.forward
 			var right := kinematics.right
@@ -2385,12 +2876,26 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var wheel_camber := kinematics.wheel_camber
 			var longitudinal_speed := kinematics.longitudinal_speed
 			var lateral_speed := kinematics.lateral_speed
-			var contact_spin := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
+			var contact_spin := _coupled_eval_spins[i] if use_coupled_spins else (tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i])
 			var surf_i := str(contact["surface"])
 			var profile_loaded_start := Time.get_ticks_usec() if profile_start else 0
 			var fast_out: PackedFloat64Array
 			var output_base := 0
-			if batch_tires:
+			if use_coupled_spins:
+				var prev_rust_commit := tire_model.use_rust_backend
+				tire_model.use_rust_backend = false
+				var press_c := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0
+				var carc_c := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(raw_tire_state.get("carcass_c", 25.0))
+				var grip_c := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
+				fast_out = tire_model.evaluate_fast_with_frame(
+					i, forward, right, true, normal_load, surf_i,
+					longitudinal_speed, lateral_speed, contact_spin, wheel_radii[i],
+					camber, grip_c, press_c, substep_dt_tire, carc_c,
+					background_water[i], thermal_snow[i], thermal_ground[i], str(contact.get("winter_layer_id", "")),
+					thermal_ice[i], thermal_snow_cov[i], thermal_ice_cov[i], thermal_loose_gravel_cov[i], thermal_mud_factor[i], unsprung_rig.s_defl[i],
+				)
+				tire_model.use_rust_backend = prev_rust_commit
+			elif batch_tires:
 				fast_out = tire_model._last_rust_out[i]
 				output_base = tire_model._rust_out_base[i]
 			else:
@@ -2411,7 +2916,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 					camber,
 					grip_i,
 					press_i,
-					dt_tire if run_tangential_step else h,
+					substep_dt_tire,
 					carc_i,
 					background_water[i],
 					thermal_snow[i],
@@ -2452,7 +2957,7 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				tire_model.rotate_patch_frame(i, forward, right)
 				var tire_result := _solve_contact_wheel(
 					i,
-					dt_tire if run_tangential_step else h,
+					substep_dt_tire,
 					normal_load,
 					surf_i,
 					longitudinal_speed,
@@ -2580,9 +3085,18 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			var util := clampf(util_val, 0.0, 1.0)
 			var relax_m := maxf(relax_val, 0.05)
 			var k_patch_x := (normal_load / relax_m) * (1.0 - util) * (1.0 - util)
-			var c_spin_i := h * k_patch_x * eff_radius * eff_radius
+			var k_tors_i := k_patch_x * eff_radius * eff_radius
+			var c_spin_i := h * k_tors_i
+			spin_stiffness[i] = k_tors_i
 			spin_damping[i] = c_spin_i
-			if count > 1 and tire_stride > 1:
+			var should_cache_tire := (
+				substep_orchestrator.tire_cache_enabled
+				if use_orchestrator
+				else (count > 1 and tire_stride > 1)
+			)
+			var pt_speed_i := point_velocity.length()
+			if should_cache_tire:
+				_rust_tire_cache_populated = false
 				_substep_cached_valid[i] = true
 				_substep_cached_fz_n[i] = normal_load
 				_substep_cached_tire_force[i] = tire_force
@@ -2590,16 +3104,41 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				_substep_cached_mz_nm[i] = mz
 				_substep_cached_raw_tire_torque[i] = raw_tire_torque
 				_substep_cached_spin_damp[i] = c_spin_i
+				_substep_cached_spin_stiff[i] = k_tors_i
 				_substep_cached_tire_power[i] = tire_powers[i]
 				_substep_cached_ejection_power[i] = ejection_powers[i]
 				_substep_cached_lat_n[i] = substep_lat_n[i]
 				_substep_cached_lon_n[i] = substep_lon_n[i]
 				_substep_cached_load_scale[i] = 1.0
+				_substep_cached_thermal_speed[i] = pt_speed_i
+				_substep_cached_thermal_camber[i] = wheel_camber
+				_substep_cached_thermal_slip_speed[i] = thermal_slip
+				_substep_cached_thermal_surface[i] = surf_i
+				_substep_cached_thermal_vx[i] = longitudinal_speed
+				_substep_cached_thermal_fy[i] = fy
+				if use_orchestrator:
+					var press_commit_gd := (
+						thermal_model.cached_pressure_kpa[i]
+						if thermal_model._resolved_configs_valid
+						else float(raw_tire_state.get("pressure_bar_gauge", 1.8)) * 100.0
+					)
+					substep_orchestrator.commit_wheel_cache_state(
+						i,
+						true,
+						surf_i,
+						puddle_depth_here > 0.001,
+						snow_patch_depth_here > 0.001,
+						mud_factor_here > 0.0,
+						float(raw_tire_state.get("pressure_loss_fraction", 0.0)),
+						normal,
+						press_commit_gd,
+						absf(tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]),
+					)
 			tire_reactions[i] = raw_tire_torque
-			thermal_speeds[i] = point_velocity.length()
+			thermal_speeds[i] = pt_speed_i
 			thermal_cambers[i] = wheel_camber
 			thermal_slip_speeds[i] = thermal_slip
-			thermal_surfaces[i] = str(contact["surface"])
+			thermal_surfaces[i] = surf_i
 			thermal_vx[i] = longitudinal_speed
 			thermal_fy[i] = fy
 		_last_front_road_torque_nm = front_road_torque_nm
@@ -2622,10 +3161,10 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				acc_kin_jacking_imp[i] += q_kin * h
 				acc_geo_transfer_imp[i] += ic_geo[i] * ic_scale * h
 				acc_rc_heights[i] += ic_rc[i] * h
-		if not native:
+		if not native and not native_cached:
 			if elastokinematics_enabled:
 				if run_tangential_step:
-					suspension_model.step_elastokinematics(dt_tire, substep_lat_n, substep_lon_n)
+					suspension_model.step_elastokinematics(substep_dt_tire, substep_lat_n, substep_lon_n)
 			else:
 				suspension_model.clear_compliance_state()
 			if powertrain_model.chassis_reaction_enabled and absf(powertrain_model.driveshaft_roll_torque_nm) > 1.0e-6:
@@ -2649,24 +3188,43 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 				J_tang_hub[3],
 			)
 		var brake_work: Array = [0.0, 0.0, 0.0, 0.0]
-		if pt_substeps > 1 or pt_stride <= 1:
+		var pt_orch_hits := substep_orchestrator.clock_hits(SubstepOrchestrator.ClockId.POWERTRAIN) if use_orchestrator else 0
+		var pt_step_dt := substep_orchestrator.clock_dt(SubstepOrchestrator.ClockId.POWERTRAIN) if (use_orchestrator and pt_orch_hits > 0) else h_pt
+		var pt_step_count := pt_orch_hits if (use_orchestrator and pt_orch_hits > 0) else pt_substeps
+		var run_pt_direct := (
+			(pt_orch_hits > 0 and _powertrain_step_samples == 0)
+			if use_orchestrator
+			else (pt_substeps > 1 or pt_stride <= 1)
+		)
+		if run_pt_direct:
 			var curr_chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
 			var start_chassis_omega_local := (
 				_prev_pt_chassis_omega_local
 				if _prev_pt_chassis_omega_valid
 				else curr_chassis_omega_local
 			)
-			for _pt_i in pt_substeps:
-				var frac := float(_pt_i + 1) / float(pt_substeps)
+			# Fase 2C: en el orquestador, el estabilizador de rigidez implícita
+			# c_spin = h_pt * K_tors se escala con el intervalo real del tren motriz
+			# (idéntico bit a bit a spin_damping cuando h_pt == h en 120/120/120 Hz).
+			var pt_damping_arg := spin_damping
+			if use_orchestrator and absf(pt_step_dt - h) > 1.0e-12:
+				for i in 4:
+					_pt_step_spin_damping[i] = pt_step_dt * spin_stiffness[i]
+				pt_damping_arg = _pt_step_spin_damping
+			for _pt_i in pt_step_count:
+				var frac := float(_pt_i + 1) / float(pt_step_count)
 				var interp_chassis_omega := start_chassis_omega_local.lerp(curr_chassis_omega_local, frac)
-				_prepare_powertrain(h_pt, inputs)
+				_prepare_powertrain(pt_step_dt, inputs)
 				var rotation := _solve_wheel_rotation(
-					h_pt,
+					pt_step_dt,
 					tire_reactions,
 					brake_torques,
-					spin_damping,
+					pt_damping_arg,
 					interp_chassis_omega,
 				)
+				if audit_substep_metrics:
+					substep_audit["powertrain_calls"] = int(substep_audit["powertrain_calls"]) + 1
+					substep_audit["powertrain_integrated_s"] = float(substep_audit["powertrain_integrated_s"]) + pt_step_dt
 				var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
 				if engine_overrev_dmg > 0.0:
 					thermal_model.apply_damage(0.0, engine_overrev_dmg)
@@ -2677,61 +3235,137 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			_prev_pt_chassis_omega_local = curr_chassis_omega_local
 			_prev_pt_chassis_omega_valid = true
 		else:
-			for i in 4:
-				_powertrain_tire_acc[i] += tire_reactions[i]
-				_powertrain_brake_acc[i] += brake_torques[i]
-				_powertrain_spin_damp_acc[i] += spin_damping[i]
-			_powertrain_step_samples += 1
-			if _powertrain_step_samples >= pt_stride:
-				var inv_pt_samples := 1.0 / float(_powertrain_step_samples)
-				var pt_tire_reactions: Array[float] = [
-					_powertrain_tire_acc[0] * inv_pt_samples,
-					_powertrain_tire_acc[1] * inv_pt_samples,
-					_powertrain_tire_acc[2] * inv_pt_samples,
-					_powertrain_tire_acc[3] * inv_pt_samples,
-				]
-				var pt_brake_torques: Array[float] = [
-					_powertrain_brake_acc[0] * inv_pt_samples,
-					_powertrain_brake_acc[1] * inv_pt_samples,
-					_powertrain_brake_acc[2] * inv_pt_samples,
-					_powertrain_brake_acc[3] * inv_pt_samples,
-				]
-				var pt_spin_damping: Array[float] = [
-					_powertrain_spin_damp_acc[0] * inv_pt_samples,
-					_powertrain_spin_damp_acc[1] * inv_pt_samples,
-					_powertrain_spin_damp_acc[2] * inv_pt_samples,
-					_powertrain_spin_damp_acc[3] * inv_pt_samples,
-				]
-				_powertrain_tire_acc.fill(0.0)
-				_powertrain_brake_acc.fill(0.0)
-				_powertrain_spin_damp_acc.fill(0.0)
-				_powertrain_step_samples = 0
-				_prepare_powertrain(h_pt, inputs)
-				var chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
-				var rotation := _solve_wheel_rotation(
-					h_pt,
-					pt_tire_reactions,
-					pt_brake_torques,
-					pt_spin_damping,
-					chassis_omega_local,
-				)
-				_prev_pt_chassis_omega_local = chassis_omega_local
-				_prev_pt_chassis_omega_valid = true
-				var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
-				if engine_overrev_dmg > 0.0:
-					thermal_model.apply_damage(0.0, engine_overrev_dmg)
-				_engine_thermal_peak_rpm = maxf(_engine_thermal_peak_rpm, powertrain_model.engine_rpm)
-				brake_work = rotation.brake_work_j
+			if use_orchestrator:
+				for i in 4:
+					_powertrain_tire_acc[i] += tire_reactions[i] * h
+					_powertrain_brake_acc[i] += brake_torques[i] * h
+					_powertrain_spin_stiff_acc[i] += spin_stiffness[i] * h
+				_powertrain_acc_time_s += h
+				_powertrain_step_samples += 1
+				if pt_orch_hits > 0:
+					var inv_pt_time := 1.0 / maxf(_powertrain_acc_time_s, 1.0e-9)
+					for i in 4:
+						_pt_avg_tire_reactions[i] = _powertrain_tire_acc[i] * inv_pt_time
+						_pt_avg_brake_torques[i] = _powertrain_brake_acc[i] * inv_pt_time
+						_pt_step_spin_damping[i] = pt_step_dt * (_powertrain_spin_stiff_acc[i] * inv_pt_time)
+					_powertrain_tire_acc.fill(0.0)
+					_powertrain_brake_acc.fill(0.0)
+					_powertrain_spin_stiff_acc.fill(0.0)
+					_powertrain_acc_time_s = 0.0
+					_powertrain_step_samples = 0
+					_prepare_powertrain(pt_step_dt, inputs)
+					var chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
+					var rotation := _solve_wheel_rotation(
+						pt_step_dt,
+						_pt_avg_tire_reactions,
+						_pt_avg_brake_torques,
+						_pt_step_spin_damping,
+						chassis_omega_local,
+					)
+					if audit_substep_metrics:
+						substep_audit["powertrain_calls"] = int(substep_audit["powertrain_calls"]) + 1
+						substep_audit["powertrain_integrated_s"] = float(substep_audit["powertrain_integrated_s"]) + pt_step_dt
+					_prev_pt_chassis_omega_local = chassis_omega_local
+					_prev_pt_chassis_omega_valid = true
+					var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
+					if engine_overrev_dmg > 0.0:
+						thermal_model.apply_damage(0.0, engine_overrev_dmg)
+					_engine_thermal_peak_rpm = maxf(_engine_thermal_peak_rpm, powertrain_model.engine_rpm)
+					brake_work = rotation.brake_work_j
+			else:
+				for i in 4:
+					_powertrain_tire_acc[i] += tire_reactions[i]
+					_powertrain_brake_acc[i] += brake_torques[i]
+					_powertrain_spin_damp_acc[i] += spin_damping[i]
+				_powertrain_step_samples += 1
+				if _powertrain_step_samples >= pt_stride:
+					var inv_pt_samples := 1.0 / float(_powertrain_step_samples)
+					var pt_tire_reactions: Array[float] = [
+						_powertrain_tire_acc[0] * inv_pt_samples,
+						_powertrain_tire_acc[1] * inv_pt_samples,
+						_powertrain_tire_acc[2] * inv_pt_samples,
+						_powertrain_tire_acc[3] * inv_pt_samples,
+					]
+					var pt_brake_torques: Array[float] = [
+						_powertrain_brake_acc[0] * inv_pt_samples,
+						_powertrain_brake_acc[1] * inv_pt_samples,
+						_powertrain_brake_acc[2] * inv_pt_samples,
+						_powertrain_brake_acc[3] * inv_pt_samples,
+					]
+					var pt_spin_damping: Array[float] = [
+						_powertrain_spin_damp_acc[0] * inv_pt_samples,
+						_powertrain_spin_damp_acc[1] * inv_pt_samples,
+						_powertrain_spin_damp_acc[2] * inv_pt_samples,
+						_powertrain_spin_damp_acc[3] * inv_pt_samples,
+					]
+					_powertrain_tire_acc.fill(0.0)
+					_powertrain_brake_acc.fill(0.0)
+					_powertrain_spin_damp_acc.fill(0.0)
+					_powertrain_step_samples = 0
+					_prepare_powertrain(pt_step_dt, inputs)
+					var chassis_omega_local := unsprung_rig.R_pred.transposed() * unsprung_rig.omega_pred
+					var rotation := _solve_wheel_rotation(
+						pt_step_dt,
+						pt_tire_reactions,
+						pt_brake_torques,
+						pt_spin_damping,
+						chassis_omega_local,
+					)
+					if audit_substep_metrics:
+						substep_audit["powertrain_calls"] = int(substep_audit["powertrain_calls"]) + 1
+						substep_audit["powertrain_integrated_s"] = float(substep_audit["powertrain_integrated_s"]) + pt_step_dt
+					_prev_pt_chassis_omega_local = chassis_omega_local
+					_prev_pt_chassis_omega_valid = true
+					var engine_overrev_dmg := float(rotation.get("engine_overrev_damage", 0.0))
+					if engine_overrev_dmg > 0.0:
+						thermal_model.apply_damage(0.0, engine_overrev_dmg)
+					_engine_thermal_peak_rpm = maxf(_engine_thermal_peak_rpm, powertrain_model.engine_rpm)
+					brake_work = rotation.brake_work_j
 		for i in 4:
 			wheel_rotation_angles[i] = fposmod(wheel_rotation_angles[i] + wheel_spins[i] * h, TAU)
 			var radial_power := unsprung_rig.s_diss[i] if float(unsprung_rig.s_Fz[i]) > 0.0 else 0.0
 			if native:
 				var k := 172 + i * 14
-				_wheel_thermal_work[i] += Vector4(dynamics[k + 10], float(brake_work[i]), radial_power * h, dynamics[k + 11])
+				var w_fric := dynamics[k + 10]
+				var w_brk := float(brake_work[i])
+				var w_rad := radial_power * h
+				var w_ej := dynamics[k + 11]
+				_wheel_thermal_work[i] += Vector4(w_fric, w_brk, w_rad, w_ej)
+				if audit_substep_metrics:
+					substep_audit["total_tire_friction_work_j"] = float(substep_audit["total_tire_friction_work_j"]) + w_fric
+					substep_audit["total_brake_work_j"] = float(substep_audit["total_brake_work_j"]) + w_brk
+					substep_audit["total_radial_work_j"] = float(substep_audit["total_radial_work_j"]) + w_rad
+					substep_audit["total_ejection_work_j"] = float(substep_audit["total_ejection_work_j"]) + w_ej
 			else:
-				_wheel_thermal_work[i] += Vector4(tire_powers[i] * h, float(brake_work[i]), radial_power * h, ejection_powers[i] * h)
+				var w_fric := tire_powers[i] * h
+				var w_brk := float(brake_work[i])
+				var w_rad := radial_power * h
+				var w_ej := ejection_powers[i] * h
+				_wheel_thermal_work[i] += Vector4(w_fric, w_brk, w_rad, w_ej)
+				if audit_substep_metrics:
+					substep_audit["total_tire_friction_work_j"] = float(substep_audit["total_tire_friction_work_j"]) + w_fric
+					substep_audit["total_brake_work_j"] = float(substep_audit["total_brake_work_j"]) + w_brk
+					substep_audit["total_radial_work_j"] = float(substep_audit["total_radial_work_j"]) + w_rad
+					substep_audit["total_ejection_work_j"] = float(substep_audit["total_ejection_work_j"]) + w_ej
 		_tire_thermal_elapsed += h
-		if _tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD:
+		var run_tire_thermal := (
+			substep_orchestrator.should_run_tire_thermal(_tire_thermal_elapsed)
+			if use_orchestrator
+			else (_tire_thermal_elapsed + 1.0e-6 >= TIRE_THERMAL_PERIOD)
+		)
+		if use_shadow:
+			substep_orchestrator.compare_shadow_substep(
+				_substep_index,
+				run_tangential_step,
+				native_schedule_ok,
+				run_pt_direct,
+				run_tire_thermal,
+				_tire_thermal_elapsed,
+			)
+		if run_tire_thermal:
+			if audit_substep_metrics:
+				substep_audit["tire_thermal_calls"] = int(substep_audit["tire_thermal_calls"]) + 1
+				substep_audit["tire_thermal_integrated_s"] = float(substep_audit["tire_thermal_integrated_s"]) + _tire_thermal_elapsed
 			for i in 4:
 				var average_power := _wheel_thermal_work[i] / _tire_thermal_elapsed
 				var normal_load := maxf(float(unsprung_rig.s_Fz[i]), 0.0)
@@ -2761,13 +3395,27 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	var velocity := state.linear_velocity
 	var rpm := powertrain_model.engine_rpm
 	var torque := powertrain_model.engine_torque_nm
-	_engine_positive_work_j += maxf(torque * rpm * TAU / 60.0, 0.0) * dt
+	var eng_work_step_j := maxf(torque * rpm * TAU / 60.0, 0.0) * dt
+	_engine_positive_work_j += eng_work_step_j
+	if audit_substep_metrics:
+		substep_audit["total_engine_work_j"] = float(substep_audit["total_engine_work_j"]) + eng_work_step_j
 	_engine_thermal_elapsed += dt
 	var cooling_density := aero_model.air_density_kg_m3
 	if powertrain_model.displacement_l > 0.0:
 		cooling_density = thermal_model.cooling_air_density(powertrain_model.atmospheric_pressure_kpa)
 	_engine_thermal_inputs += Vector4(rpm, torque, velocity.length(), cooling_density) * dt
-	if _engine_thermal_elapsed + 1.0e-6 >= ENGINE_THERMAL_PERIOD:
+	if use_orchestrator or use_shadow:
+		substep_orchestrator.advance_tick_end_clocks()
+	var engine_thermal_elapsed_pre := _engine_thermal_elapsed
+	var run_engine_thermal := (
+		substep_orchestrator.should_run_engine_thermal(engine_thermal_elapsed_pre)
+		if use_orchestrator
+		else (engine_thermal_elapsed_pre + 1.0e-6 >= ENGINE_THERMAL_PERIOD)
+	)
+	if run_engine_thermal:
+		if audit_substep_metrics:
+			substep_audit["engine_thermal_calls"] = int(substep_audit["engine_thermal_calls"]) + 1
+			substep_audit["engine_thermal_integrated_s"] = float(substep_audit["engine_thermal_integrated_s"]) + _engine_thermal_elapsed
 		var average := _engine_thermal_inputs / _engine_thermal_elapsed
 		thermal_model.advance_engine(
 			_engine_thermal_elapsed,
@@ -2786,8 +3434,26 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 		_engine_thermal_peak_rpm = 0.0
 
 	_fuel_elapsed += dt
-	_fuel_work_j += maxf(torque * rpm * TAU / 60.0, 0.0) * dt
-	if _fuel_elapsed + 1.0e-6 >= FUEL_PERIOD:
+	var fuel_work_step_j := maxf(torque * rpm * TAU / 60.0, 0.0) * dt
+	_fuel_work_j += fuel_work_step_j
+	if audit_substep_metrics:
+		substep_audit["total_fuel_work_j"] = float(substep_audit["total_fuel_work_j"]) + fuel_work_step_j
+	var run_fuel := (
+		substep_orchestrator.should_flush_fuel(_fuel_elapsed)
+		if use_orchestrator
+		else (_fuel_elapsed + 1.0e-6 >= FUEL_PERIOD)
+	)
+	if use_shadow:
+		substep_orchestrator.compare_shadow_tick_end(
+			run_engine_thermal,
+			engine_thermal_elapsed_pre,
+			run_fuel,
+			_fuel_elapsed,
+		)
+	if run_fuel:
+		if audit_substep_metrics:
+			substep_audit["fuel_calls"] = int(substep_audit["fuel_calls"]) + 1
+			substep_audit["fuel_integrated_s"] = float(substep_audit["fuel_integrated_s"]) + _fuel_elapsed
 		_flush_fuel_work()
 	if bool(inputs.get("automatic_transmission", false)):
 		_update_automatic_shift(float(inputs.get("throttle", 0.0)))
@@ -2819,6 +3485,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 	for i in 4:
 		_pub_brake_demand[i] = float(brake_demand[i])
 	_pub_missgear_event = powertrain_model.consume_missgear_event()
+	if audit_t0 != 0:
+		audit_last_step_us = Time.get_ticks_usec() - audit_t0
 	if profile_start:
 		var unloaded := 0
 		for load_n in normal_loads:
@@ -3192,6 +3860,83 @@ func _rebuild_carcass_windup_cache() -> void:
 	_carcass_cache_valid = true
 
 
+func _predict_coupled_tire_spins(
+	dt_step: float,
+	contacts: Array[Dictionary],
+	pred_V: Vector3,
+	pred_R: Basis,
+	pred_up: Vector3,
+	pred_C: Vector3,
+	steering_input: float,
+	brake_torques: Array[float],
+	bg_water: Array[float],
+	t_snow: Array[float],
+	t_ground: Array[float],
+	t_ice: Array[float],
+	t_snow_cov: Array[float],
+	t_ice_cov: Array[float],
+	t_gravel_cov: Array[float],
+	t_mud: Array[float],
+) -> void:
+	# Predictor-corrector provisional acotado (Fase 6):
+	# evalúa el estado provisional del neumático sobre una instantánea de tire_model.states
+	# sin mutar el solver Rust, el tren motriz, calor, desgaste, daño ni combustible.
+	var iters := clampi(wheel_tire_coupling_iterations, 1, 2)
+	var prev_rust := tire_model.use_rust_backend
+	tire_model.use_rust_backend = false
+	var wheel_inertias := mass_model.wheel_spin_inertia
+	var front_split := clampf(powertrain_model.front_torque_split, 0.0, 1.0)
+	var rear_split := 1.0 - front_split
+	var total_ratio: float = powertrain_model.gear_ratio() * powertrain_model.final_drive_ratio
+	var clutch_t := powertrain_model.clutch_torque_nm if powertrain_model.current_gear != 0 else 0.0
+	for i in 4:
+		var w0 := tire_belt_spins[i] if carcass_windup_enabled else wheel_spins[i]
+		_coupled_eval_spins[i] = w0
+		var contact: Dictionary = contacts[i]
+		var low_conf := bool(contact.get("low_confidence", contact.get("recovered_overlap", false)))
+		var normal_load := _tire_step_load(i, low_conf)
+		if not bool(contact.get("hit", false)) or normal_load <= 0.0:
+			continue
+		var point := unsprung_rig.contact_patch_position(i, contact["position"])
+		var normal: Vector3 = contact["normal"]
+		var kin := _prepare_tire_kinematics(i, contact, point, point - pred_C, normal, pred_R, pred_up, steering_input)
+		var press := thermal_model.cached_pressure_kpa[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("pressure_bar_gauge", 1.8)) * 100.0
+		var carc := thermal_model.cached_carcass_c[i] if thermal_model._resolved_configs_valid else float(thermal_model.tire_states[i].get("carcass_c", 25.0))
+		var grip := thermal_model.cached_grip_factor[i] if thermal_model._resolved_configs_valid else thermal_model.tire_grip_factor(i)
+		var surf_i := str(contact["surface"])
+		var winter_id := str(contact.get("winter_layer_id", ""))
+		var saved_state: Dictionary = (tire_model.states[i] as Dictionary).duplicate(true)
+		var w_drive := (0.5 * front_split) if i < 2 else (0.5 * rear_split)
+		var drive_t := clutch_t * total_ratio * w_drive
+		var inertia_i := maxf(wheel_inertias[i], 0.1)
+		var w_eval := w0
+		for _it in iters:
+			tire_model.states[i] = saved_state.duplicate(true)
+			var prov := tire_model.evaluate(
+				i, normal_load, surf_i, kin.longitudinal_speed, kin.lateral_speed,
+				w_eval, wheel_radii[i], kin.camber, grip, press, dt_step, carc,
+				bg_water[i], t_snow[i], t_ground[i], winter_id,
+				t_ice[i], t_snow_cov[i], t_ice_cov[i], t_gravel_cov[i], t_mud[i], unsprung_rig.s_defl[i],
+			)
+			var fx_p := float(prov.get("longitudinal_force_n", 0.0))
+			var roll_p := float(prov.get("rolling_resistance_n", 0.0))
+			var eff_r_p := float(prov.get("effective_radius_m", wheel_radii[i]))
+			var util_p := clampf(float(prov.get("brush_utilization", 0.0)), 0.0, 1.0)
+			var relax_p := maxf(float(prov.get("relaxation_length_m", 0.2)), 0.05)
+			var k_x_p := (normal_load / relax_p) * (1.0 - util_p) * (1.0 - util_p)
+			var c_spin_p := dt_step * k_x_p * eff_r_p * eff_r_p
+			var road_t_p := (fx_p + roll_p) * eff_r_p
+			var denom := inertia_i + dt_step * c_spin_p
+			var w_free := w0 + dt_step * (drive_t - road_t_p) / denom
+			var brake_dv := maxf(brake_torques[i], 0.0) * dt_step / denom
+			var w_next := move_toward(w_free, 0.0, brake_dv)
+			w_eval = 0.5 * (w0 + w_next)
+			_coupled_prov_passes += 1
+		tire_model.states[i] = saved_state
+		_coupled_eval_spins[i] = w_eval
+	tire_model.use_rust_backend = prev_rust
+
+
 func _solve_wheel_rotation(
 	h: float,
 	road_torques: Array[float],
@@ -3469,6 +4214,7 @@ func suspension_calibration_report() -> Dictionary:
 
 
 func reset_dynamics() -> void:
+	substep_orchestrator.reset()
 	invalidate_contact_schedule()
 	if contact_audit != null:
 		contact_audit.invalidate()
@@ -3479,10 +4225,16 @@ func reset_dynamics() -> void:
 	_engine_positive_work_j = 0.0
 	_engine_thermal_elapsed = 0.0
 	_engine_thermal_inputs = Vector4.ZERO
+	_engine_thermal_peak_rpm = 0.0
 	_powertrain_step_samples = 0
+	_powertrain_acc_time_s = 0.0
 	_powertrain_tire_acc.fill(0.0)
 	_powertrain_brake_acc.fill(0.0)
 	_powertrain_spin_damp_acc.fill(0.0)
+	_powertrain_spin_stiff_acc.fill(0.0)
+	_pt_step_spin_damping.fill(0.0)
+	_pt_avg_tire_reactions.fill(0.0)
+	_pt_avg_brake_torques.fill(0.0)
 	_substep_cached_valid.fill(false)
 	_substep_cached_fz_n.fill(0.0)
 	_substep_cached_tire_force.fill(Vector3.ZERO)
@@ -3490,11 +4242,19 @@ func reset_dynamics() -> void:
 	_substep_cached_mz_nm.fill(0.0)
 	_substep_cached_raw_tire_torque.fill(0.0)
 	_substep_cached_spin_damp.fill(0.0)
+	_substep_cached_spin_stiff.fill(0.0)
 	_substep_cached_tire_power.fill(0.0)
 	_substep_cached_ejection_power.fill(0.0)
 	_substep_cached_lat_n.fill(0.0)
 	_substep_cached_lon_n.fill(0.0)
 	_substep_cached_load_scale.fill(1.0)
+	_substep_cached_thermal_speed.fill(0.0)
+	_substep_cached_thermal_camber.fill(0.0)
+	_substep_cached_thermal_slip_speed.fill(0.0)
+	_substep_cached_thermal_surface.fill("Gravel")
+	_substep_cached_thermal_vx.fill(0.0)
+	_substep_cached_thermal_fy.fill(0.0)
+	_rust_tire_cache_populated = false
 	if is_instance_valid(unsprung_rig.chassis):
 		unsprung_rig.reset_at(unsprung_rig.chassis.global_transform, suspension_model)
 	else:
