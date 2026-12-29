@@ -521,7 +521,7 @@ func update_carousel_ui() -> void:
 		btn_carousel_next.modulate.a = 0.35 if btn_carousel_next.disabled else 1.0
 	if carousel_page_label != null:
 		var total := maxi(1, _stage_count)
-		carousel_page_label.text = "ETAPAS %d-%d DE %d" % [carousel_scroll_index + 1, mini(carousel_scroll_index + _visible_card_count(), total), total]
+		carousel_page_label.text = _I18n.t("stage_select.pages_full", {"from": carousel_scroll_index + 1, "to": mini(carousel_scroll_index + _visible_card_count(), total), "total": total})
 
 
 func _style_arrow_button(btn: Button) -> void:

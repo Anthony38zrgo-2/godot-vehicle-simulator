@@ -6,8 +6,8 @@
   "fitment": "per_axle",
   "brake_types": {
     "solid_disc": {
-      "label": "Disco macizo",
-      "short_label": "D-MAC",
+      "label": "@brakes.solid_disc",
+      "short_label": "@brakes.solid_disc_short",
       "hardware": "disc",
       "response": {
         "apply_tau_s": 0.015,
@@ -16,8 +16,8 @@
       }
     },
     "ventilated_disc": {
-      "label": "Disco ventilado",
-      "short_label": "D-VENT",
+      "label": "@brakes.ventilated_disc",
+      "short_label": "@brakes.ventilated_disc_short",
       "hardware": "disc",
       "response": {
         "apply_tau_s": 0.02,
@@ -26,8 +26,8 @@
       }
     },
     "self_energizing_drum": {
-      "label": "Tambor autoenergizante",
-      "short_label": "T-AUTO",
+      "label": "@brakes.self_energizing_drum",
+      "short_label": "@brakes.self_energizing_drum_short",
       "hardware": "drum",
       "thermal": {
         "shell_width_m": 0.045,

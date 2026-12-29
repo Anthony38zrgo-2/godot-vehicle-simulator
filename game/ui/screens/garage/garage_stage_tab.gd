@@ -85,7 +85,7 @@ func populate(data: Dictionary) -> void:
 	var route_pts: PackedVector2Array = data.get("route_points", PackedVector2Array())
 	var altitudes: PackedFloat32Array = data.get("altitudes", PackedFloat32Array())
 	var dist_text := str(data.get("distance_text", "5.0 KM"))
-	var weather_text := str(data.get("weather_text", "SOLEADO"))
+	var weather_text := str(data.get("weather_text", _I18n.t("weather.names.soleado").to_upper()))
 	var total_km := maxf(float(data.get("length_m", 5000.0)) / 1000.0, 0.1)
 
 	var air_sum := 0.0

@@ -216,6 +216,10 @@ func _init_data() -> void:
 
 
 func _sync_board() -> void:
+	if _btn_reset != null:
+		_btn_reset.text = _I18n.t("strategy.reset")
+	if _btn_primary != null:
+		_btn_primary.text = _I18n.t("strategy.confirm")
 	if _board_3d != null and is_instance_valid(_board_3d):
 		_board_3d.sync_from_screen()
 

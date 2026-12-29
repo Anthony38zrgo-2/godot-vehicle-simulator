@@ -101,9 +101,30 @@ func set_controls(steering: float, throttle: float, brake: float) -> void:
 
 
 var _engine_temperature_label := _I18n.t("hud.water")
+var _engine_temperature_key := "hud.water"
+
+
+func _enter_tree() -> void:
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if not _engine_temperature_key.is_empty():
+		_engine_temperature_label = _I18n.t(_engine_temperature_key)
+	queue_redraw()
 
 
 func set_engine_temperature_label(label: String) -> void:
+	if label == _I18n.t("hud.water"):
+		_engine_temperature_key = "hud.water"
+	elif label == _I18n.t("hud.engine"):
+		_engine_temperature_key = "hud.engine"
+	else:
+		_engine_temperature_key = ""
 	if _engine_temperature_label != label:
 		_engine_temperature_label = label
 		queue_redraw()
@@ -788,13 +809,13 @@ func _draw_readouts_section(rect: Rect2) -> void:
 	var top := rect.position.y + (rect.size.y - (box_h * 2.0 + gap)) * 0.5
 	_field_box(
 		Rect2(left, top, box_w, box_h),
-		"%d rpm" % roundi(rpm),
+		"%d %s" % [roundi(rpm), _I18n.t("hud.units.rpm")],
 		17,
 		C_ROSE if urgent else (C_GOLD if in_window else C_TEXT)
 	)
 	_field_box(
 		Rect2(left, top + box_h + gap, box_w, box_h),
-		"%d km/h" % roundi(maxf(state.speed_kilometers_per_hour, 0.0)),
+		"%d %s" % [roundi(maxf(state.speed_kilometers_per_hour, 0.0)), _I18n.t("hud.units.kmh")],
 		17,
 		C_TEXT
 	)
@@ -839,9 +860,10 @@ func _draw_fuel(rect: Rect2) -> void:
 			HORIZONTAL_ALIGNMENT_CENTER
 		)
 
-	var litres := "-- L"
+	var unit_l := _I18n.t("hud.units.liters")
+	var litres := "-- %s" % unit_l
 	if state.fuel_remaining_kg >= 0.0:
-		litres = "%d L" % roundi(state.fuel_remaining_kg)
+		litres = "%d %s" % [roundi(state.fuel_remaining_kg), unit_l]
 	_text(
 		Box(body.position.x + 6, body.position.y, body.size.x - 42, 24),
 		litres,
@@ -856,7 +878,7 @@ func _draw_fuel(rect: Rect2) -> void:
 	if state.has_fuel_delta:
 		delta = ("+%.1f" % state.fuel_delta_laps) if state.fuel_delta_laps >= 0.0 \
 			else ("-%.1f" % absf(state.fuel_delta_laps))
-	_text(Box(body.position.x + 6, body.position.y + 26, body.size.x - 42, 11), "DELTA", 8, C_DIM)
+	_text(Box(body.position.x + 6, body.position.y + 26, body.size.x - 42, 11), _I18n.t("hud.delta"), 8, C_DIM)
 	_field_box(
 		Rect2(body.position.x + 6, body.position.y + 38, body.size.x - 42, 24),
 		delta,
@@ -890,9 +912,10 @@ func _pressure(value: float) -> String:
 
 
 func _temperature(value: float) -> String:
+	var unit_c := _I18n.t("hud.units.celsius")
 	if value < 0.0:
-		return "-- °C"
-	return "%d °C" % roundi(value)
+		return "-- %s" % unit_c
+	return "%d %s" % [roundi(value), unit_c]
 
 
 # -----------------------------------------------------------------------------

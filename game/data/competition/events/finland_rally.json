@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "event_id": "finland_rally",
-  "event_name": "Rally de Finlandia",
+  "event_name": "@events.finland_rally",
   "season": "2026",
   "base_date": "2026-08-01",
   "base_latitude_deg": 62.2415,
@@ -21,7 +21,7 @@
     "mode": "two_day",
     "days": [
       {
-        "label": "Sábado",
+        "label": "@events.days.saturday",
         "date": "2026-08-01",
         "starts": [
           "08:00",
@@ -37,7 +37,7 @@
         ]
       },
       {
-        "label": "Domingo",
+        "label": "@events.days.sunday",
         "date": "2026-08-02",
         "starts": [
           "08:00",

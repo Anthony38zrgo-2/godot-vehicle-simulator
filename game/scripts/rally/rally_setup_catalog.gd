@@ -1,11 +1,14 @@
 class_name RallySetupCatalog
 extends RefCounted
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
 const PRESSURE_MIN := 100.0
 const PRESSURE_MAX := 200.0
 const RAD_TO_DEG := 180.0 / PI
 const ANGLE_STEP := PI / 1800.0
 const POSITION_LABELS := ["Rígida", "Semi-rígida", "Equilibrada", "Semi-blanda", "Blanda"]
+const POSITION_LABEL_KEYS := ["garage.pos.stiff", "garage.pos.semi_stiff", "garage.pos.balanced", "garage.pos.semi_soft", "garage.pos.soft"]
 const SPRING_FACTORS := [1.20, 1.10, 1.0, 0.90, 0.80]
 const ARB_FACTORS := [1.30, 1.15, 1.0, 0.85, 0.70]
 const DIFFERENTIAL_PREFIX := "powertrain.differential."
@@ -17,11 +20,11 @@ const POWER_RAMP_PATH := DIFFERENTIAL_PREFIX + "power_ramp_angle_deg"
 const COAST_RAMP_PATH := DIFFERENTIAL_PREFIX + "coast_ramp_angle_deg"
 # Saved setup IDs are the one-based positions in this list. Zero is manual.
 const LSD_PRESETS := [
-	["Equilibrado", 50, 50, "Respuesta similar al acelerar y al retener."],
-	["Tracción", 30, 70, "Más bloqueo al dar gas para ganar tracción a la salida."],
-	["Entrada ágil", 50, 85, "Gira más libre al levantar el pie y puede sentirse más nervioso."],
-	["Entrada estable", 70, 30, "Más bloqueo en retención para estabilizar la entrada."],
-	["Bloqueo suave", 75, 75, "Más libertad entre ruedas al acelerar y al retener."],
+	["@garage.lsd_presets.balanced_name", 50, 50, "@garage.lsd_presets.balanced_desc"],
+	["@garage.lsd_presets.traction_name", 30, 70, "@garage.lsd_presets.traction_desc"],
+	["@garage.lsd_presets.agile_entry_name", 50, 85, "@garage.lsd_presets.agile_entry_desc"],
+	["@garage.lsd_presets.stable_entry_name", 70, 30, "@garage.lsd_presets.stable_entry_desc"],
+	["@garage.lsd_presets.soft_lock_name", 75, 75, "@garage.lsd_presets.soft_lock_desc"],
 ]
 const MINIMUM_COOLING_OPENING := 0.03
 
@@ -45,11 +48,25 @@ const FIELDS: Array[Dictionary] = [
 	{"path": PRELOAD_PATH, "min": 0, "max": 100, "step": 5, "suffix": " Nm", "scale": 1, "digits": 0},
 	{"path": POWER_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
 	{"path": COAST_RAMP_PATH, "min": 30, "max": 90, "step": 5, "suffix": "°", "scale": 1, "digits": 0},
-	{"page": 1, "label": "Fuerza de frenado", "path": "garage.brake_force_step", "min": 16, "max": 20, "step": 1, "group": "FRENOS"},
-	{"page": 1, "label": "Reparto de frenada", "path": "garage.brake_balance_position", "min": 0, "max": 0, "step": 1, "group": "FRENOS"},
-	{"page": 2, "label": "Relación final", "path": "powertrain.final_drive", "min": 2.0, "max": 6.0, "step": 0.01, "suffix": "", "scale": 1.0, "digits": 2, "group": "TRANSMISIÓN"},
-	{"page": 3, "label": "Combustible inicial", "path": "fuel.initial_kg", "min": 5.0, "max": 55.0, "step": 0.5, "suffix": " kg", "scale": 1.0, "digits": 1, "group": "ESTRATEGIA", "default": 25.0},
+	{"page": 1, "label": "@garage.catalog.brake_force", "path": "garage.brake_force_step", "min": 16, "max": 20, "step": 1, "group": "@garage.catalog.group_brakes"},
+	{"page": 1, "label": "@garage.catalog.brake_bias", "path": "garage.brake_balance_position", "min": 0, "max": 0, "step": 1, "group": "@garage.catalog.group_brakes"},
+	{"page": 2, "label": "@garage.catalog.final_drive", "path": "powertrain.final_drive", "min": 2.0, "max": 6.0, "step": 0.01, "suffix": "", "scale": 1.0, "digits": 2, "group": "@garage.catalog.group_drivetrain"},
+	{"page": 3, "label": "@garage.catalog.fuel_initial", "path": "fuel.initial_kg", "min": 5.0, "max": 55.0, "step": 0.5, "suffix": " kg", "scale": 1.0, "digits": 1, "group": "@garage.catalog.group_strategy", "default": 25.0},
 ]
+
+
+static func position_label(idx: int) -> String:
+	return _I18n.t(POSITION_LABEL_KEYS[clampi(idx, 0, POSITION_LABEL_KEYS.size() - 1)])
+
+
+static func lsd_preset_name(preset_index: int) -> String:
+	var preset: Array = LSD_PRESETS[clampi(preset_index, 0, LSD_PRESETS.size() - 1)]
+	return _I18n.resolve_text(preset[0])
+
+
+static func lsd_preset_description(preset_index: int) -> String:
+	var preset: Array = LSD_PRESETS[clampi(preset_index, 0, LSD_PRESETS.size() - 1)]
+	return _I18n.resolve_text(preset[3])
 
 const LEGACY_PATHS := [
 	"brakes.front_brake_bias",
@@ -152,10 +169,10 @@ static func validate(values: Dictionary, design: Dictionary, stock_suspension: D
 		if key == DIFFERENTIAL_PRESET_PATH:
 			continue
 		if not key in LEGACY_PATHS and field_for_path(key).is_empty():
-			return {"ok": false, "error": "Campo de reglaje no reconocido: " + key}
+			return {"ok": false, "error": _I18n.t("garage.catalog.err_unknown_field", {"path": key})}
 		var value: Variant = values[raw_key]
 		if not (value is int or value is float) or not is_finite(float(value)):
-			return {"ok": false, "error": "Valor numérico inválido en " + key}
+			return {"ok": false, "error": _I18n.t("garage.catalog.err_invalid_number", {"path": key})}
 	if not values.has("garage.suspension"):
 		values = _migrate_suspension(values, stock_suspension)
 	if brake_model != null and (values.has("brakes.front_brake_bias") or values.has("brakes.max_brake_torque")):

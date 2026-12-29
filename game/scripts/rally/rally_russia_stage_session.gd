@@ -168,7 +168,7 @@ func _ready() -> void:
 		return
 	if practice_mode:
 		if competition.restore() and not competition.complete and competition.started:
-			competition.retire_player("Abandono — sesión interrumpida")
+			competition.retire_player(_I18n.t("hud.session.retire_interrupted"))
 	build_environment()
 	event_clock.attach_adapters(weather_sky_node, weather_controller_node)
 	var use_procedural_env := _is_procedural_climate_active(resolved_stage)
@@ -1061,7 +1061,7 @@ func _on_oob_trigger_entered(body: Node3D, _trigger_area: Area3D) -> void:
 		return
 	if competition.complete or awaiting_setup or stage_transition_running or get_tree().paused:
 		return
-	_start_rescue_sequence("Rescate — salida de pista")
+	_start_rescue_sequence(_I18n.t("hud.session.rescue_off_road"))
 
 
 func _start_rescue_sequence(reason: String, extra_penalty_ms: int = 0) -> void:
@@ -1111,7 +1111,7 @@ func _start_rescue_sequence(reason: String, extra_penalty_ms: int = 0) -> void:
 	if should_penalize:
 		head_up_display.show_penalty(penalty_ms)
 	else:
-		head_up_display.show_status("COCHE RESTABLECIDO", Color(0.95, 0.72, 0.24), 2.2)
+		head_up_display.show_status(_I18n.t("hud.session.status_car_reset"), Color(0.95, 0.72, 0.24), 2.2)
 	if use_fade:
 		await _rescue_fade_overlay.fade_in(RESCUE_FADE_IN_S)
 		if token != _rescue_sequence_token or not is_inside_tree():
@@ -1225,7 +1225,7 @@ func _rescue_pose_on_road(
 func on_vehicle_reset_requested(extra_penalty_ms: int = 0) -> void:
 	if competition.complete or rescue_in_progress:
 		return
-	_start_rescue_sequence("Reparación en tramo" if extra_penalty_ms > 0 else "Rescate", extra_penalty_ms)
+	_start_rescue_sequence(_I18n.t("hud.session.repair_on_stage") if extra_penalty_ms > 0 else _I18n.t("hud.session.rescue"), extra_penalty_ms)
 
 
 func on_quick_repair_radiator_requested(heavy: bool = false) -> bool:
@@ -1285,7 +1285,7 @@ func _repair_headlights_with_kit(kit_index: int) -> bool:
 		return false
 	vehicle.tire_inventory.repair_kits[kit_index] = false
 	if practice_mode or event_manager == null:
-		competition.add_penalty("player", 30000, "Reparación de faros")
+		competition.add_penalty("player", 30000, _I18n.t("hud.session.penalty_headlights"))
 	else:
 		var charges: Dictionary = event_manager.service_penalties_ms
 		var previous_charge: Variant = charges.get(session_track_id)
@@ -1427,8 +1427,8 @@ func _physics_process(delta: float) -> void:
 				start_horn.play()
 				pacenotes.on_start_countdown(0)
 			elif event == "false_start":
-				competition.add_penalty("player", 10000, "Salida anticipada")
-				head_up_display.show_status("FALSE START +10 s", Color(1.0, 0.25, 0.1), 3.0)
+				competition.add_penalty("player", 10000, _I18n.t("hud.session.penalty_false_start"))
+				head_up_display.show_status(_I18n.t("hud.session.status_false_start"), Color(1.0, 0.25, 0.1), 3.0)
 		var previous_sector: int = competition.sector
 		course.advance(vehicle.global_position, float(signal_state.racing_dt), vehicle.simulation.session_generation, vehicle.linear_velocity.length())
 		pacenotes.advance(vehicle.global_position, float(signal_state.racing_dt) if course.clock_started else delta)
@@ -1442,7 +1442,7 @@ func _physics_process(delta: float) -> void:
 	if not competition.complete and not rescue_in_progress:
 		if _has_last_vehicle_position_for_oob and _rescue_cooldown_s <= 0.0 and track_collision != null:
 			if track_collision.intersects_oob_segment(_last_vehicle_position_for_oob, vehicle.global_position):
-				_start_rescue_sequence("Rescate — salida de pista")
+				_start_rescue_sequence(_I18n.t("hud.session.rescue_off_road"))
 				head_up_display.set_session_state(get_session_state())
 				return
 	_last_vehicle_position_for_oob = vehicle.global_position
@@ -1450,7 +1450,7 @@ func _physics_process(delta: float) -> void:
 	# Deep descents can legitimately pass below the world's origin.
 	var collision_floor := minf(0.0, track_collision.minimum_collision_height_m) if track_collision != null else 0.0
 	if vehicle.global_position.y < collision_floor - FALL_DISTANCE_BELOW_STAGE_METRES and not competition.complete and not rescue_in_progress:
-		_start_rescue_sequence("Rescate — salida de pista")
+		_start_rescue_sequence(_I18n.t("hud.session.rescue_off_road"))
 	vehicle.simulation.dirt_accumulating = course.clock_started and not competition.complete and not competition.player_retired
 	if vehicle.sleeping:
 		vehicle.sleeping = false
@@ -1619,7 +1619,7 @@ func start_new_competition() -> void:
 			get_tree().change_scene_to_file("res://scenes/rally/rally_maniac_menu.tscn")
 			return
 		if head_up_display != null:
-			head_up_display.show_status("MODO EVENTO: usa el menú del rally", Color(1.0, 0.45, 0.2), 2.5)
+			head_up_display.show_status(_I18n.t("hud.session.status_event_mode"), Color(1.0, 0.45, 0.2), 2.5)
 		return
 	competition.leg = 1
 	competition.history.clear()
@@ -1632,7 +1632,9 @@ func start_new_competition() -> void:
 	competition.save()
 	reset_competition_car()
 
-func withdraw_event_definitive(reason: String = "Retiro definitivo") -> void:
+func withdraw_event_definitive(reason: String = "") -> void:
+	if reason.is_empty():
+		reason = _I18n.t("hud.session.withdraw_definitive")
 	if practice_mode or event_manager == null:
 		retire_competition_player()
 		return
@@ -1905,7 +1907,7 @@ func _swap_stage_geometry(resolved: Dictionary) -> bool:
 	return true
 
 
-func _show_loading_overlay(text: String = "Loading...") -> void:
+func _show_loading_overlay(text: String = "") -> void:
 	var overlay := get_node_or_null("/root/RallyLoadingOverlay")
 	if overlay != null and overlay.has_method("show_loading"):
 		overlay.call("show_loading", text)
@@ -2122,9 +2124,12 @@ func _player_setup_forecast() -> Dictionary:
 	if not allowed.is_empty() and compound not in allowed:
 		compound = event_manager.confirmed_compound_id
 	return {
-		"summary": "Este SS · Seco %d/%d · Húmedo %d/%d · Nieve/hielo %d/%d" % [
-			sectors.size() - wet - winter, sectors.size(), wet, sectors.size(), winter, sectors.size()
-		],
+		"summary": _I18n.t("hud.session.forecast_summary", {
+			"dry": sectors.size() - wet - winter,
+			"wet": wet,
+			"snow": winter,
+			"total": sectors.size(),
+		}),
 		"suggested_compound": compound,
 	}
 
@@ -2279,7 +2284,8 @@ func _resolve_stage_country() -> String:
 	if cut > 0:
 		place = place.substr(0, cut)
 	place = place.replace("_", " ").strip_edges()
-	return place.capitalize() if not place.is_empty() else "Russia"
+	var country_key := place.to_lower()
+	return _I18n.t("countries." + country_key, {}, place.capitalize() if not place.is_empty() else _I18n.t("countries.russia"))
 
 
 func _resolve_stage_route_path_for_garage() -> String:
@@ -2323,28 +2329,28 @@ func _resolve_stage_weather_label() -> String:
 	var choice := _practice_weather_choice().strip_edges().to_lower()
 	match choice:
 		"sunny", "soleado":
-			return "Soleado"
+			return _I18n.t("weather.names.soleado")
 		"clear":
-			return "Despejado"
+			return _I18n.t("weather.names.despejado")
 		"partly_cloudy":
-			return "Intervalos nubosos"
+			return _I18n.t("weather.names.intervalos nubosos")
 		"cloudy", "nublado":
-			return "Nublado"
+			return _I18n.t("weather.names.nublado")
 		"overcast":
-			return "Cubierto"
+			return _I18n.t("weather.names.cubierto")
 		"mist_fog":
-			return "Niebla"
+			return _I18n.t("weather.names.niebla")
 		"drizzle":
-			return "Llovizna"
+			return _I18n.t("weather.names.llovizna")
 		"rain", "lluvia", "light_precipitation", "medium_precipitation":
-			return "Lluvia"
+			return _I18n.t("weather.names.lluvia")
 		"heavy_precipitation":
-			return "Lluvia intensa"
+			return _I18n.t("weather.names.lluvia intensa")
 	if weather_is_raining or weather_start_weather == _resolve_tca_rain_weather_index():
-		return "Lluvia"
+		return _I18n.t("weather.names.lluvia")
 	if weather_start_weather == 1:
-		return "Nublado"
-	return "Soleado"
+		return _I18n.t("weather.names.nublado")
+	return _I18n.t("weather.names.soleado")
 
 
 func _collect_garage_stage_metadata() -> Dictionary:
@@ -2524,7 +2530,7 @@ func _sync_garage_stage_metadata() -> void:
 		garage_panel.call("set_stage_metadata", meta)
 	else:
 		garage_panel.set("circuit_id", meta.get("stage_id", session_track_id))
-		garage_panel.set("circuit_country", meta.get("stage_country", "Russia"))
+		garage_panel.set("circuit_country", meta.get("stage_country", _I18n.t("countries.russia")))
 		garage_panel.set("circuit_length_m", meta.get("stage_length_m", 5500.0))
 
 
@@ -2605,12 +2611,12 @@ func _open_setup_window() -> void:
 		var forecast_text := str(forecast.get("summary", ""))
 		if not start_summary.is_empty():
 			forecast_text = start_summary + ("  ·  " + forecast_text if not forecast_text.is_empty() else "")
-		var label := "SERVICIO"
+		var label := _I18n.t("hud.session.window_service")
 		if str(window.get("window_key", "initial")) == "initial":
 			var num := _get_stage_number(session_track_id)
-			label = "INICIO · STAGE %d" % num
+			label = _I18n.t("hud.session.window_start_stage", {"num": num})
 		elif window.has("before_stage_id"):
-			label = "SERVICIO · " + str(window.get("before_stage_id", "")).to_upper()
+			label = _I18n.t("hud.session.window_service_stage", {"stage": str(window.get("before_stage_id", "")).to_upper()})
 		if not start_summary.is_empty():
 			label += " · " + start_summary.split(" · ")[0]
 		garage_panel.circuit_name = label
@@ -2619,7 +2625,7 @@ func _open_setup_window() -> void:
 		# justo antes de abrir el garaje para que guarde _restore_tree_paused = false.
 		get_tree().paused = false
 		var label_overrides := get_session_compound_label_overrides()
-		var forecast_advice := "Nieve con clavos" if str(session_track_id).begins_with("sweden_") else str(forecast.get("suggested_compound", ""))
+		var forecast_advice := "snow_studded" if str(session_track_id).begins_with("sweden_") else str(forecast.get("suggested_compound", ""))
 		if RallyTireCompound.is_valid(forecast_advice):
 			forecast_advice = RallyTireCompound.compound_label(forecast_advice, false, label_overrides)
 		garage_panel.call("open_garage_for_event", {
@@ -2643,7 +2649,7 @@ func _open_setup_window() -> void:
 			),
 		})
 		if head_up_display != null:
-			var hud_msg := "REGLAJE OBLIGATORIO — AJUSTES RÁPIDOS + ACEPTAR" if open_tab == "quick" else "REGLAJE OBLIGATORIO — NEUMÁTICOS + ACEPTAR"
+			var hud_msg := _I18n.t("hud.session.status_setup_quick") if open_tab == "quick" else _I18n.t("hud.session.status_setup_tires")
 			head_up_display.show_status(hud_msg, Color(0.95, 0.72, 0.24), 4.0)
 	else:
 		# Modo Single Stage / Championship / práctica
@@ -2654,7 +2660,7 @@ func _open_setup_window() -> void:
 		event_clock.set_paused(true)
 		reset_start_sequence()
 		var num := _get_stage_number(session_track_id)
-		var label := "INICIO · STAGE %d" % num
+		var label := _I18n.t("hud.session.window_start_stage", {"num": num})
 		garage_panel.circuit_name = label
 		var current_compound: String = "gravel_normal"
 		if vehicle != null and vehicle.tire_inventory != null and not vehicle.tire_inventory.mounted.is_empty():
@@ -2683,7 +2689,7 @@ func _open_setup_window() -> void:
 			),
 		})
 		if head_up_display != null:
-			head_up_display.show_status("REGLAJE OBLIGATORIO — NEUMÁTICOS + ACEPTAR", Color(0.95, 0.72, 0.24), 4.0)
+			head_up_display.show_status(_I18n.t("hud.session.status_setup_tires"), Color(0.95, 0.72, 0.24), 4.0)
 
 
 func _apply_initial_tire_strategy(data: Dictionary) -> void:
@@ -2888,7 +2894,7 @@ func get_competition_panel_state() -> Dictionary:
 	if session_track_id.begins_with("cdi_stage"):
 		state["event_next_is_service"] = session_track_id in event_manager.event_doc.get("service", {}).get("after_stage_ids", [])
 	state["event_stage_id"] = session_track_id
-	state["event_name"] = str(event_manager.event_doc.get("event_name", "Rally de Rusia"))
+	state["event_name"] = _I18n.resolve_text(event_manager.event_doc.get("event_name", "@events.russia_rally"), _I18n.t("hud.russia_rally"))
 	state["rejoin_penalty_s"] = int(int((event_manager.event_doc.get("retirement_policy", {}) as Dictionary).get("rejoin_penalty_ms", 300000)) / 1000)
 	state["event_cursor"] = event_manager.cursor
 	state["event_total"] = event_manager.stage_order.size()

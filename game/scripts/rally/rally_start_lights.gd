@@ -6,6 +6,11 @@ var state: Dictionary = {}
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_I18n.subscribe(_on_locale_changed)
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+func _on_locale_changed(_locale: String) -> void:
+	queue_redraw()
 func present(value: Dictionary) -> void:
 	state = value
 	visible = bool(state.get("visible", false))

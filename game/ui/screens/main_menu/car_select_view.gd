@@ -262,7 +262,7 @@ func _ensure_nodes() -> void:
 		preview_car_category = Label.new()
 		preview_car_category.name = "PreviewCategory"
 		title_vbox.add_child(preview_car_category)
-	preview_car_category.text = "HISTORIC RALLY SPECIFICATION"
+	preview_car_category.text = _I18n.t("car_select.spec_header")
 	preview_car_category.add_theme_font_override("font", _Tokens.get_font("regular"))
 	preview_car_category.add_theme_font_size_override("font_size", 10)
 	preview_car_category.add_theme_color_override("font_color", c_muted)
@@ -302,12 +302,12 @@ func _ensure_nodes() -> void:
 		preview_difficulty_badge = Label.new()
 		preview_difficulty_badge.name = "DifficultyBadge"
 		preview_difficulty_badge_box.add_child(preview_difficulty_badge)
-	preview_difficulty_badge.text = "FÁCIL"
+	preview_difficulty_badge.text = _I18n.t("car_select.tier_easy")
 	preview_difficulty_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_difficulty_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	preview_difficulty_badge.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	preview_difficulty_badge.add_theme_font_size_override("font_size", 13)
-	_apply_difficulty_badge_style("FÁCIL", "status_success")
+	_apply_difficulty_badge_style(_I18n.t("car_select.tier_easy"), "status_success")
 
 	var badge_box := title_bar.get_node_or_null("LayoutBadgeBox") as PanelContainer
 	if badge_box == null:

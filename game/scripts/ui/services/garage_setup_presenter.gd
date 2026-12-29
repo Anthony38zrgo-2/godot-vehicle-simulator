@@ -286,84 +286,84 @@ static func gear_top_kmh(max_rpm: float, gear_ratio: float, final_drive: float, 
 static func differential_behavior_lines(draft_values: Dictionary, lsd_enabled: bool) -> Array[String]:
 	if not lsd_enabled:
 		return [
-			"Diferencial ABIERTO activo: sin resistencia interna al girar.",
-			"Máxima agilidad en curvas lentas, menor tracción si patina una rueda.",
-			"Activa AUTOBLOCANTE arriba para habilitar discos y rampas.",
+			_I18n.t("garage.diff_behavior.open_1"),
+			_I18n.t("garage.diff_behavior.open_2"),
+			_I18n.t("garage.diff_behavior.open_3"),
 		]
 	var clutches := int(draft_values.get("powertrain.differential.clutches", 4.0))
 	var power_deg := float(draft_values.get("powertrain.differential.power_ramp_angle_deg", 60.0))
 	var coast_deg := float(draft_values.get("powertrain.differential.coast_ramp_angle_deg", 60.0))
-	var accel_desc := "ALTO (tracción agresiva)" if power_deg <= 55.0 else ("MEDIO (equilibrado)" if power_deg <= 75.0 else "SUAVE (giro libre)")
-	var coast_desc := "ESTABLE al frenar" if coast_deg <= 55.0 else ("EQUILIBRADO en retención" if coast_deg <= 75.0 else "ÁGIL al soltar gas")
+	var accel_desc := _I18n.t("garage.diff_behavior.accel_high") if power_deg <= 55.0 else (_I18n.t("garage.diff_behavior.accel_mid") if power_deg <= 75.0 else _I18n.t("garage.diff_behavior.accel_soft"))
+	var coast_desc := _I18n.t("garage.diff_behavior.coast_stable") if coast_deg <= 55.0 else (_I18n.t("garage.diff_behavior.coast_mid") if coast_deg <= 75.0 else _I18n.t("garage.diff_behavior.coast_agile"))
 	return [
-		"Autoblocante %d superficies · Bloqueo en gas: %s." % [clutches, accel_desc],
-		"Comportamiento en retención: %s (%0.0f°)." % [coast_desc, coast_deg],
-		"Menor ángulo (30°) = mayor bloqueo · Mayor ángulo (90°) = menos bloqueo.",
+		_I18n.t("garage.diff_behavior.lsd_1", {"clutches": clutches, "accel": accel_desc}),
+		_I18n.t("garage.diff_behavior.lsd_2", {"coast": coast_desc, "deg": "%0.0f" % coast_deg}),
+		_I18n.t("garage.diff_behavior.lsd_3"),
 	]
 
 
 static func field_description(path: String) -> String:
 	match path:
 		"garage.suspension":
-			return "Suspensión: BLANDA absorbe baches en tierra; RÍGIDA da precisión en asfalto liso."
+			return _I18n.t("garage.desc.suspension")
 		"garage.front_arb":
-			return "Estabilizadora del.: más RÍGIDA reduce balanceo pero aumenta el subviraje al entrar."
+			return _I18n.t("garage.desc.front_arb")
 		"garage.rear_arb":
-			return "Estabilizadora tras.: más RÍGIDA ayuda a rotar el coche en curva (más sobreviraje)."
+			return _I18n.t("garage.desc.rear_arb")
 		"garage.brake_force_step":
-			return "Par total de servicio a fondo en las cuatro ruedas."
+			return _I18n.t("garage.desc.brake_force")
 		"garage.brake_balance_position":
-			return "Reparto del par a fondo, delantero / trasero."
+			return _I18n.t("garage.desc.brake_balance")
 		"suspension.front.camber":
-			return "Caída del.: valores negativos mejoran apoyo en curva; cercanos a 0° mejoran frenada recta."
+			return _I18n.t("garage.desc.front_camber")
 		"suspension.rear.camber":
-			return "Caída tras.: negativa sujeta la trasera en apoyo lateral; 0° maximiza tracción recta."
+			return _I18n.t("garage.desc.rear_camber")
 		"suspension.front.toe":
-			return "Convergencia del.: abierta (-) agiliza entrada en giro; cerrada (+) estabiliza en recta."
+			return _I18n.t("garage.desc.front_toe")
 		"suspension.rear.toe":
-			return "Convergencia tras.: cerrada (+) estabiliza la zaga; abierta (-) hace la trasera más viva."
+			return _I18n.t("garage.desc.rear_toe")
 		"powertrain.final_drive":
-			return "Relación final: valores BAJOS alargan marchas (vel. punta); ALTOS acortan (aceleración)."
+			return _I18n.t("garage.desc.final_drive")
 		"powertrain.max_rpm":
-			return "Limitador RPM: bajar el corte reduce consumo, calor y desgaste mecánico del motor en tramos largos."
+			return _I18n.t("garage.desc.max_rpm")
 		"garage.cooling":
-			return "Radiador de agua. El porcentaje indica el área respecto a la de serie. Abrir más aumenta la refrigeración y la resistencia."
+			return _I18n.t("garage.desc.cooling")
 		"garage.lsd":
-			return "Diferencial: ABIERTO gira libre; AUTOBLOCANTE reparte par para traccionar en salida."
+			return _I18n.t("garage.desc.lsd")
 		RallySetupCatalog.PRELOAD_PATH:
-			return "Una precarga baja permite que las ruedas giren más libremente al entrar en curva, incluso sin gas."
+			return _I18n.t("garage.desc.preload")
 		"powertrain.differential.clutches":
-			return "Discos de fricción: más superficies aumentan la fuerza máxima de bloqueo del autoblocante."
+			return _I18n.t("garage.desc.clutches")
 		"powertrain.differential.power_ramp_angle_deg":
-			return "Rampa aceleración: 30° bloquea FUERTE al dar gas (+tracción); 90° deja girar más libre."
+			return _I18n.t("garage.desc.power_ramp")
 		"powertrain.differential.coast_ramp_angle_deg":
-			return "Rampa retención: 30° estabiliza al soltar gas/frenar; 90° permite girar con más agilidad."
+			return _I18n.t("garage.desc.coast_ramp")
 		"fuel.initial_kg":
-			return "Combustible: cada litro extra añade peso (~0.74 kg/L). Ajusta lo necesario para el tramo."
+			return _I18n.t("garage.desc.fuel")
 		"garage.front_pressure":
-			return "Presión del.: baja (130-160 kPa) da agarre en tierra; alta (180+ kPa) da precisión en asfalto."
+			return _I18n.t("garage.desc.front_pressure")
 		"garage.rear_pressure":
-			return "Presión tras.: ajusta el agarre y temperatura de trabajo del eje trasero."
+			return _I18n.t("garage.desc.rear_pressure")
 	if path.begins_with("mounted:") or path.begins_with("spare:") or path.begins_with("stock:"):
-		return "Ruedas 3D: arrastra para mover entre coche, maletero (+18 kg c/u) y parque. Clic origen -> destino."
+		return _I18n.t("garage.desc.wheels_3d")
 	return ""
 
 
 static func format_field(field: Dictionary, path: String, draft_values: Dictionary, fuel_density: float) -> String:
 	if path == "fuel.initial_kg":
-		return "%.1f L" % (float(draft_values.get(path, 0.0)) / maxf(fuel_density, 0.1))
+		return "%.1f %s" % [float(draft_values.get(path, 0.0)) / maxf(fuel_density, 0.1), _I18n.t("hud.units.liters")]
 	var value := float(draft_values.get(path, 0.0))
 	if path in ["garage.suspension", "garage.front_arb", "garage.rear_arb"]:
-		return RallySetupCatalog.POSITION_LABELS[clampi(int(value) - 1, 0, 4)]
+		return RallySetupCatalog.position_label(int(value) - 1)
 	if path == "garage.cooling":
-		return "De serie (100 %)" if value == 0.0 else "%d %% de serie" % RallySetupCatalog.radiator_area_percent(int(value))
+		return _I18n.t("garage.format.stock_100") if value == 0.0 else _I18n.t("garage.format.pct_of_stock", {"pct": RallySetupCatalog.radiator_area_percent(int(value))})
 	if path == "garage.lsd":
-		return "Autoblocante" if bool(value) else "Abierto"
+		return _I18n.t("garage.format.lsd") if bool(value) else _I18n.t("garage.format.open")
 	var scaled := value * float(field.get("scale", 1.0))
 	var pattern := "%." + str(int(field.get("digits", 2))) + "f"
 	var formatted := (pattern % scaled) + str(field.get("suffix", ""))
 	if path.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX) and value < float(field.get("min", 0.0)):
-		formatted += " serie"
+		formatted += _I18n.t("garage.format.stock_suffix")
 	return formatted
 
 
@@ -372,20 +372,23 @@ static func get_surface_presets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p in layout.get("surface_presets", []):
 		if p is Dictionary:
-			out.append(p as Dictionary)
+			var entry := (p as Dictionary).duplicate(true)
+			entry["title"] = _I18n.resolve_text(entry.get("title", ""))
+			entry["subtitle"] = _I18n.resolve_text(entry.get("subtitle", ""))
+			out.append(entry)
 	if not out.is_empty():
 		return out
 	return [
 		{
-			"id": "gravel", "title": "BASE GRAVA / MIXTO", "subtitle": "Equilibrada · +altura",
+			"id": "gravel", "title": _I18n.t("garage.preset_gravel"), "subtitle": _I18n.t("garage.preset_gravel_sub"),
 			"values": {"garage.suspension": 3.0, "garage.front_arb": 3.0, "garage.rear_arb": 3.0, "garage.cooling": 1.0}
 		},
 		{
-			"id": "tarmac", "title": "BASE ASFALTO LISO", "subtitle": "Rígida · barras firmes",
+			"id": "tarmac", "title": _I18n.t("garage.preset_tarmac"), "subtitle": _I18n.t("garage.preset_tarmac_sub"),
 			"values": {"garage.suspension": 1.0, "garage.front_arb": 1.0, "garage.rear_arb": 2.0, "garage.cooling": 2.0}
 		},
 		{
-			"id": "wet_rough", "title": "BASE LLUVIA / BACHES", "subtitle": "Blanda · tracción suave",
+			"id": "wet_rough", "title": _I18n.t("garage.preset_wet_rough"), "subtitle": _I18n.t("garage.preset_wet_rough_sub"),
 			"values": {"garage.suspension": 5.0, "garage.front_arb": 5.0, "garage.rear_arb": 5.0, "garage.cooling": 0.0}
 		},
 	]

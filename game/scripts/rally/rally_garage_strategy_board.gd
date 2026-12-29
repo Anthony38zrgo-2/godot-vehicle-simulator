@@ -413,18 +413,19 @@ class GarageTireSlot3D extends Control:
 		var td := inv.find_tire(tire_id) if (inv != null and tire_id > 0) else {}
 
 		if unload_btn != null:
+			unload_btn.text = _I18n.t("garage.unload")
 			var can_service := bool(g.get("compound_change_allowed")) and bool(g.call("_may_service_tires")) if is_instance_valid(g) else false
 			unload_btn.visible = not td.is_empty() and can_service
 
 		if td.is_empty():
 			wheel_view.visible = false
 			life_bar.visible = false
-			title_lbl.text = "LIBRE #%d" % (slot_index + 1)
+			title_lbl.text = _I18n.t("tires.board.free_slot", {"n": slot_index + 1})
 			compound_lbl.text = _I18n.t("garage.trunk_empty")
 			compound_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_MUTED)
-			sub_lbl.text = "Arrastra rueda del parque"
+			sub_lbl.text = _I18n.t("tires.board.free_slot_hint")
 			sub_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
-			status_lbl.text = "LIBRE"
+			status_lbl.text = _I18n.t("tires.board.free_tag")
 			status_lbl.add_theme_color_override("font_color", RallyUITheme.TEXT_DIM)
 			_rendered_signature = "empty"
 			refresh_visual_style()

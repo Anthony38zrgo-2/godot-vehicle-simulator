@@ -81,7 +81,7 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 	d_vbox.add_child(d_title)
 
 	var crit := _I18n.t("pause.critical")
-	var rad_hint := ("LEAK" if _I18n.get_locale() == "en" else "FUGA") if rad_dmg >= 0.05 and rad_dmg < 0.70 else (crit if rad_dmg >= 0.70 else "")
+	var rad_hint := _I18n.t("hud.leak") if rad_dmg >= 0.05 and rad_dmg < 0.70 else (crit if rad_dmg >= 0.70 else "")
 	var eng_hint := crit if eng_dmg >= 0.70 else ""
 	var trans_hint := crit if trans_dmg >= 0.70 else ""
 	d_vbox.add_child(_create_damage_bar_row(_I18n.t("pause.radiator"), rad_dmg, rad_hint))
@@ -108,7 +108,12 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 		t_title.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 		t_vbox.add_child(t_title)
 
-		var corners := ["FL", "FR", "RL", "RR"]
+		var corners := [
+			_I18n.t("hud.wheels.fl"),
+			_I18n.t("hud.wheels.fr"),
+			_I18n.t("hud.wheels.rl"),
+			_I18n.t("hud.wheels.rr"),
+		]
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 8)
@@ -132,20 +137,20 @@ func populate(session: Node, compound_label_cb: Callable) -> void:
 			var c_stat := _I18n.t("pause.life_tag", {"pct": "%.0f" % life})
 			var col := c_green if wear < 30.0 else (c_gold if wear < 65.0 else c_danger)
 			if is_dest:
-				c_stat = "DESTALONADO · %.0f%%" % life
+				c_stat = "%s · %.0f%%" % [_I18n.t("tires.status.blown"), life]
 				col = c_danger
 			elif has_leak:
-				c_stat = "FUGA · %.0f%%" % life
+				c_stat = "%s · %.0f%%" % [_I18n.t("tires.status.leak"), life]
 				col = c_danger
 			elif has_rim:
-				c_stat = "ARO · %.0f%%" % life
+				c_stat = "%s · %.0f%%" % [_I18n.t("tires.status.rim"), life]
 				col = c_danger if wear >= 50.0 else c_gold
 
 			var extras := PackedStringArray()
 			if align_dmg > 0.005:
-				extras.append("ALIN %d%%" % roundi(align_dmg * 100.0))
+				extras.append(_I18n.t("pause.align_tag", {"pct": roundi(align_dmg * 100.0)}))
 			if brake_loss > 0.005:
-				extras.append("FREN -%d%%" % roundi(brake_loss * 100.0))
+				extras.append(_I18n.t("pause.brake_tag", {"pct": roundi(brake_loss * 100.0)}))
 			var extra_suffix := (" · " + " ".join(extras)) if not extras.is_empty() else ""
 
 			var cid := str(tire.get("compound_id", ""))

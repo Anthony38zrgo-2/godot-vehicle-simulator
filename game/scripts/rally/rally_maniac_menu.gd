@@ -210,16 +210,25 @@ func _exit_tree() -> void:
 	_I18n.unsubscribe(_on_locale_changed)
 
 
+func _localized_mode_label(mode_id: String) -> String:
+	return _I18n.t("stage_select.modes." + mode_id.to_lower(), {}, mode_id.to_upper())
+
+
 func _on_locale_changed(_locale_id: String) -> void:
 	_refresh_footer_labels()
-	if current_screen == "options":
+	_load_all_vehicle_specs()
+	if header_subtitle != null:
+		header_subtitle.text = _I18n.t("main_menu.subtitle_full")
+	if current_screen == "menu":
+		badge_top.text = _I18n.t("common.screen")
+	elif current_screen == "options":
 		badge_top.text = _I18n.t("options.badge_top")
 		badge_bottom.text = _I18n.t("options.badge_bottom")
 	elif current_screen == "weather_select":
 		badge_top.text = _I18n.t("weather.badge_top")
 		badge_bottom.text = _I18n.t("weather.badge_bottom")
 	elif current_screen == "stage_select":
-		badge_top.text = _I18n.t("stage_select.badge_top", {"mode": selected_mode.to_upper()})
+		badge_top.text = _I18n.t("stage_select.badge_top", {"mode": _localized_mode_label(selected_mode)})
 		badge_bottom.text = _I18n.t("stage_select.badge_bottom")
 	elif current_screen == "car_select":
 		badge_top.text = _I18n.t("car_select.badge_top")
@@ -356,7 +365,7 @@ func _build_ui() -> void:
 	title_vbox.add_child(header_title)
 
 	header_subtitle = Label.new()
-	header_subtitle.text = "HISTORIC RALLY SIMULATION · CAMPEONATO HISTÓRICO"
+	header_subtitle.text = _I18n.t("main_menu.subtitle_full")
 	header_subtitle.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	header_subtitle.add_theme_font_size_override("font_size", 11)
 	header_subtitle.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
@@ -374,7 +383,7 @@ func _build_ui() -> void:
 	header_badge_vbox = badge_vbox
 
 	badge_top = Label.new()
-	badge_top.text = "PANTALLA"
+	badge_top.text = _I18n.t("common.screen")
 	badge_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge_top.add_theme_font_override("font", _Tokens.get_font("medium"))
 	badge_top.add_theme_font_size_override("font_size", 9)
@@ -584,10 +593,10 @@ func _country_stage_ids() -> Array[String]:
 
 func _stage_select_title() -> String:
 	if _cdi_launch:
-		return "Caminos del Inca"
+		return _I18n.t("stage_select.title_cdi")
 	var count := int(COUNTRY_STAGE_COUNTS.get(selected_country, 10))
-	var label := str(COUNTRY_LABELS.get(selected_country, selected_country.capitalize()))
-	return "%s Stages · Especiales 1 a %d" % [label, count]
+	var label := _I18n.t("countries." + selected_country, {}, str(COUNTRY_LABELS.get(selected_country, selected_country.capitalize())))
+	return _I18n.t("stage_select.title_country", {"country": label, "count": count})
 
 
 func _carousel_max_index() -> int:
@@ -819,7 +828,7 @@ func show_stage_select() -> void:
 		header_subtitle.hide()
 	if header_badge_vbox != null:
 		header_badge_vbox.hide()
-	badge_top.text = _I18n.t("stage_select.badge_top", {"mode": selected_mode.to_upper()})
+	badge_top.text = _I18n.t("stage_select.badge_top", {"mode": _localized_mode_label(selected_mode)})
 	badge_bottom.text = _I18n.t("stage_select.badge_bottom")
 
 	_stop_photo_slideshow(false)
@@ -1029,11 +1038,11 @@ func _apply_preview_livery() -> void:
 
 func _launch_session() -> void:
 	_set_loading(true)
-	_show_notice("Cargando sesión... Por favor, espere.", false)
+	_show_notice(_I18n.t("common.loading"), false)
 
 	# 1. Validar ID del tramo
 	if not StageLoaderScript.is_valid_track_id(selected_stage_id):
-		_show_error("ID de tramo no válido: %s (sin sustitución por Stage 1)" % selected_stage_id)
+		_show_error(_I18n.t("stage_select.errors.invalid_stage", {"id": selected_stage_id}))
 		_set_loading(false)
 		return
 
@@ -1041,14 +1050,14 @@ func _launch_session() -> void:
 	var stage_loader := StageLoaderScript.new()
 	var resolved := stage_loader.resolve(selected_stage_id)
 	if resolved.is_empty():
-		_show_error("Fallo al resolver recursos para %s:\n%s" % [selected_stage_id, stage_loader.error])
+		_show_error(_I18n.t("stage_select.errors.resolve_failed", {"id": selected_stage_id, "error": stage_loader.error}))
 		_set_loading(false)
 		return
 
 	# 3. Validar coche en el registro
 	var vehicles: Dictionary = vehicle_registry.get("vehicles", {})
 	if not vehicles.has(selected_car_key):
-		_show_error("Coche no encontrado en registro: %s" % selected_car_key)
+		_show_error(_I18n.t("stage_select.errors.car_not_found", {"id": selected_car_key}))
 		_set_loading(false)
 		return
 
@@ -1056,7 +1065,7 @@ func _launch_session() -> void:
 	var stage_scene_name := str(v_data.get("Stage", ""))
 	var scene_path := "res://scenes/rally/%s.tscn" % stage_scene_name
 	if not ResourceLoader.exists(scene_path):
-		_show_error("Escena base del coche ausente: %s" % scene_path)
+		_show_error(_I18n.t("stage_select.errors.car_scene_missing", {"path": scene_path}))
 		_set_loading(false)
 		return
 
@@ -1064,14 +1073,14 @@ func _launch_session() -> void:
 	var profile_name := str(v_data.get("Profile", ""))
 	var profile_path := "res://data/vehicles/%s/vehicle.json" % profile_name
 	if not FileAccess.file_exists(profile_path):
-		_show_error("Perfil del vehículo ausente: %s" % profile_path)
+		_show_error(_I18n.t("stage_select.errors.car_profile_missing", {"path": profile_path}))
 		_set_loading(false)
 		return
 
 	# 5. Instanciar escena base y configurar ANTES de _ready()
 	var loading_overlay := get_node_or_null("/root/RallyLoadingOverlay")
 	if loading_overlay != null and loading_overlay.has_method("show_loading"):
-		loading_overlay.call("show_loading", "Loading...")
+		loading_overlay.call("show_loading", "")
 		await get_tree().process_frame
 	var packed: PackedScene = null
 	if loading_overlay != null and loading_overlay.has_method("load_packed_scene_async"):
@@ -1081,7 +1090,7 @@ func _launch_session() -> void:
 	if packed == null:
 		if loading_overlay != null and loading_overlay.has_method("hide_loading"):
 			loading_overlay.call("hide_loading")
-		_show_error("No se pudo cargar la escena: %s" % scene_path)
+		_show_error(_I18n.t("stage_select.errors.scene_load_failed", {"path": scene_path}))
 		_set_loading(false)
 		return
 
@@ -1089,7 +1098,7 @@ func _launch_session() -> void:
 	if session == null:
 		if loading_overlay != null and loading_overlay.has_method("hide_loading"):
 			loading_overlay.call("hide_loading")
-		_show_error("La escena %s no es un RallyRussiaStageSession válido." % scene_path)
+		_show_error(_I18n.t("stage_select.errors.invalid_session", {"path": scene_path}))
 		_set_loading(false)
 		return
 
@@ -1105,7 +1114,7 @@ func _launch_session() -> void:
 	session.set("selected_weather", selected_weather)
 	if CDI_STAGES.has(selected_stage_id):
 		session.stage_place = str(CDI_STAGES[selected_stage_id].name)
-		session.stage_country = "Perú"
+		session.stage_country = _I18n.t("countries.cdi")
 		var stage_camera := session.get_node_or_null("RallyCameraRig/Camera3D") as Camera3D
 		if stage_camera != null:
 			stage_camera.far = 18000.0
@@ -1130,7 +1139,7 @@ func _launch_session() -> void:
 		if not manager.begin_event(choices):
 			if loading_overlay != null and loading_overlay.has_method("hide_loading"):
 				loading_overlay.call("hide_loading")
-			_show_error("Error al iniciar el evento: %s" % manager.error)
+			_show_error(_I18n.t("stage_select.errors.event_start_failed", {"error": manager.error}))
 			_set_loading(false)
 			return
 		session.begin_event_session(manager, selected_stage_id)
@@ -1280,23 +1289,23 @@ func _load_all_vehicle_specs() -> void:
 				break
 
 		var layout_code := "FR"
-		var layout_name := "Motor delantero / Propulsión trasera"
+		var layout_name := _I18n.t("car_select.layout_fr")
 		if split >= 0.9:
 			layout_code = "FF"
-			layout_name = "Motor delantero / Tracción delantera"
+			layout_name = _I18n.t("car_select.layout_ff")
 		elif split <= 0.1:
 			if engine_z > wb * 0.5:
 				layout_code = "RR"
-				layout_name = "Motor trasero / Propulsión trasera"
+				layout_name = _I18n.t("car_select.layout_rr")
 			elif engine_z > 0.1:
 				layout_code = "MR"
-				layout_name = "Motor central / Propulsión trasera"
+				layout_name = _I18n.t("car_select.layout_mr")
 			else:
 				layout_code = "FR"
-				layout_name = "Motor delantero / Propulsión trasera"
+				layout_name = _I18n.t("car_select.layout_fr")
 		else:
 			layout_code = "4WD"
-			layout_name = "Tracción integral permanente"
+			layout_name = _I18n.t("car_select.layout_awd")
 
 		var tier_id := str(v_data.get("DifficultyTier", "medium"))
 		var tier_info: Dictionary = tier_map.get(tier_id, {})
@@ -1306,18 +1315,18 @@ func _load_all_vehicle_specs() -> void:
 			"power_sub": "@ %d RPM" % int(round(peak_rpm_val if peak_rpm_val > 0 else max_rpm)),
 			"gears_count": gears,
 			"gears_str": _I18n.t("car_select.spec_gears_val", {"n": gears}),
-			"gears_sub": "Manual sincronizada",
+			"gears_sub": _I18n.t("car_select.spec_sub_gearbox"),
 			"wb_str": "%.2f m" % wb,
-			"wb_sub": "Distancia entre ejes",
+			"wb_sub": _I18n.t("car_select.spec_sub_wb"),
 			"track_str": "%.2f / %.2f m" % [ft, rt],
-			"track_sub": "Vía delantera / trasera",
+			"track_sub": _I18n.t("car_select.spec_sub_track"),
 			"mass_str": "%d kg" % mass,
-			"mass_sub": "Peso mínimo homologado",
+			"mass_sub": _I18n.t("car_select.spec_sub_mass"),
 			"layout_code": layout_code,
 			"layout_name": layout_name,
-			"layout_sub": "Configuración tren motriz",
+			"layout_sub": _I18n.t("car_select.spec_sub_layout"),
 			"difficulty_tier": tier_id,
-			"difficulty_label": str(tier_info.get("label", "INTERMEDIO")),
+			"difficulty_label": str(tier_info.get("label", _I18n.t("car_select.tier_medium"))),
 			"difficulty_color_token": str(tier_info.get("color_token", "status_warning")),
 			"handling_note": str(v_data.get("HandlingNote", "")),
 		}

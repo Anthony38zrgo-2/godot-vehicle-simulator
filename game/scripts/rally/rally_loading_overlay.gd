@@ -6,12 +6,14 @@ extends CanvasLayer
 const ShaderMaterialFactory := preload("res://scripts/shaders/shader_material_factory.gd")
 const UISpinnerScript := preload("res://ui/atoms/ui_spinner.gd")
 const UIThemeBuilder := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 var _root: Control
 var _blur_rect: ColorRect
 var _spinner: Control
 var _label: Label
 var _is_showing: bool = false
+var _using_default_text: bool = true
 
 
 func _ready() -> void:
@@ -55,16 +57,27 @@ func _ready() -> void:
 	vbox.add_child(_spinner)
 
 	_label = Label.new()
-	_label.text = "Loading..."
+	_label.text = _I18n.t("common.loading_short")
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UIThemeBuilder.apply_label(_label, "primary", 18, false, true)
 	vbox.add_child(_label)
+	_I18n.subscribe(_on_locale_changed)
 
 
-func show_loading(text: String = "Loading...") -> void:
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _label != null and _using_default_text:
+		_label.text = _I18n.t("common.loading_short")
+
+
+func show_loading(text: String = "") -> void:
+	_using_default_text = text.is_empty() or text == "Loading..."
 	if _label != null:
-		_label.text = text
+		_label.text = _I18n.t("common.loading_short") if _using_default_text else _I18n.resolve_text(text)
 	_is_showing = true
 	visible = true
 	if _spinner != null:

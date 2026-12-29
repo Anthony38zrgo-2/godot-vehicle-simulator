@@ -15,7 +15,7 @@
       },
       "surface": {"es": "Grava seca / Polvo", "en": "Dry gravel / Dust"},
       "temp": "19°C ~ 24°C",
-      "grip": "100% Grip",
+      "grip": {"es": "100% Agarre", "en": "100% Grip"},
       "accent": "#f59e0b"
     },
     {
@@ -30,7 +30,7 @@
       },
       "surface": {"es": "Grava compacta", "en": "Compact gravel"},
       "temp": "14°C ~ 18°C",
-      "grip": "98% Grip",
+      "grip": {"es": "98% Agarre", "en": "98% Grip"},
       "accent": "#94a3b8"
     },
     {
@@ -45,7 +45,7 @@
       },
       "surface": {"es": "Grava mojada / Barro", "en": "Wet gravel / Mud"},
       "temp": "10°C ~ 14°C",
-      "grip": "85% Grip",
+      "grip": {"es": "85% Agarre", "en": "85% Grip"},
       "accent": "#38bdf8"
     },
     {

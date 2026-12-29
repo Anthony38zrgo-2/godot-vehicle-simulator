@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "event_id": "switzerland_rally",
-  "event_name": "Rally de Suiza",
+  "event_name": "@events.switzerland_rally",
   "season": "2026",
   "base_date": "2026-09-12",
   "base_latitude_deg": 46.233,
@@ -21,7 +21,7 @@
     "mode": "two_day",
     "days": [
       {
-        "label": "Sábado",
+        "label": "@events.days.saturday",
         "date": "2026-09-12",
         "starts": [
           "08:00",
@@ -37,7 +37,7 @@
         ]
       },
       {
-        "label": "Domingo",
+        "label": "@events.days.sunday",
         "date": "2026-09-13",
         "starts": [
           "08:00",

@@ -35,5 +35,40 @@
     "garage.suspension",
     "garage.front_arb",
     "garage.rear_arb"
+  ],
+  "surface_presets": [
+    {
+      "id": "gravel",
+      "title": "@garage.preset_gravel",
+      "subtitle": "@garage.preset_gravel_sub",
+      "values": {
+        "garage.suspension": 3.0,
+        "garage.front_arb": 3.0,
+        "garage.rear_arb": 3.0,
+        "garage.cooling": 1.0
+      }
+    },
+    {
+      "id": "tarmac",
+      "title": "@garage.preset_tarmac",
+      "subtitle": "@garage.preset_tarmac_sub",
+      "values": {
+        "garage.suspension": 1.0,
+        "garage.front_arb": 1.0,
+        "garage.rear_arb": 2.0,
+        "garage.cooling": 2.0
+      }
+    },
+    {
+      "id": "wet_rough",
+      "title": "@garage.preset_wet_rough",
+      "subtitle": "@garage.preset_wet_rough_sub",
+      "values": {
+        "garage.suspension": 5.0,
+        "garage.front_arb": 5.0,
+        "garage.rear_arb": 5.0,
+        "garage.cooling": 0.0
+      }
+    }
   ]
 }

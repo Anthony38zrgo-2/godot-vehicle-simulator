@@ -13,6 +13,7 @@ var _s1_value: Label
 var _s2_value: Label
 var _prob_label: Label
 var _selector_title: Label
+var _drag_hint: Label
 var _preset_row: HBoxContainer
 var _preset_buttons: Array[Button] = []
 var _initialized: bool = false
@@ -20,6 +21,16 @@ var _initialized: bool = false
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _drag_hint != null:
+		_drag_hint.text = _I18n.t("strategy.drag_hint")
 
 
 func _ensure_nodes() -> void:
@@ -38,7 +49,7 @@ func _ensure_nodes() -> void:
 	weather.add_theme_constant_override("separation", 5)
 	weather_panel.add_child(weather)
 	var title := Label.new()
-	title.text = "INFORMACIÓN CLIMÁTICA DEL EVENTO"
+	title.text = _I18n.t("weather.title")
 	_Theme.apply_label(title, "muted", 15, false, true)
 	title.hide()
 	weather.add_child(title)
@@ -66,11 +77,11 @@ func _ensure_nodes() -> void:
 	_selector_title.hide()
 	add_child(_selector_title)
 
-	var drag_hint := Label.new()
-	drag_hint.position = Vector2(72, 108)
-	drag_hint.text = _I18n.t("strategy.drag_hint")
-	_Theme.apply_label(drag_hint, "muted", 13, false, false)
-	add_child(drag_hint)
+	_drag_hint = Label.new()
+	_drag_hint.position = Vector2(72, 108)
+	_drag_hint.text = _I18n.t("strategy.drag_hint")
+	_Theme.apply_label(_drag_hint, "muted", 13, false, false)
+	add_child(_drag_hint)
 
 	_preset_row = HBoxContainer.new()
 	_preset_row.position = Vector2(72, 187)
@@ -84,8 +95,8 @@ func update_view(data: Dictionary) -> void:
 	_ensure_nodes()
 	var s1: Dictionary = data.get("forecast_stage1", {})
 	var s2: Dictionary = data.get("forecast_stage2", {})
-	var s1_raw := str(s1.get("name", "Despejado"))
-	var s2_raw := str(s2.get("name", "Pronóstico"))
+	var s1_raw := str(s1.get("name", "despejado"))
+	var s2_raw := str(s2.get("name", "pronóstico"))
 	var s1_name := _I18n.t("weather.names." + s1_raw.to_lower(), {}, s1_raw)
 	var s2_name := _I18n.t("weather.names." + s2_raw.to_lower(), {}, s2_raw)
 	_s1_value.text = _I18n.t("strategy.current_weather", {"icon": str(s1.get("icon", "")), "name": s1_name.to_upper(), "temp": "%0.0f" % float(s1.get("temp_c", 18.0))})

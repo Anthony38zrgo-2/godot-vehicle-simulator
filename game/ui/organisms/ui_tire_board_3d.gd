@@ -5,16 +5,18 @@ extends VBoxContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _SlotScript := preload("res://ui/organisms/ui_tire_slot_card.gd")
 
 signal slot_activated(group_name: String, index: int)
 signal transfer_requested(src_group: String, src_index: int, dst_group: String, dst_index: int)
 
-const MOUNTED_LABELS := ["FL", "FR", "RL", "RR"]
-
 var mounted_grid: GridContainer
 var spares_row: HBoxContainer
 var stock_grid: GridContainer
+var _mounted_header_lbl: Label
+var _spares_header_lbl: Label
+var _stock_header_lbl: Label
 var slots: Array = []
 var selected_group: String = ""
 var selected_index: int = -1
@@ -37,7 +39,8 @@ func _ensure_nodes() -> void:
 	top_hbox.add_theme_constant_override("separation", 12)
 	add_child(top_hbox)
 
-	var mounted_panel := _make_section_box("MONTADAS (4)")
+	var mounted_panel := _make_section_box(_I18n.t("tires.board.mounted_header"))
+	_mounted_header_lbl = mounted_panel.get_meta("header") as Label
 	mounted_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(mounted_panel)
 	mounted_grid = GridContainer.new()
@@ -46,14 +49,16 @@ func _ensure_nodes() -> void:
 	mounted_grid.add_theme_constant_override("v_separation", 8)
 	mounted_panel.get_child(0).add_child(mounted_grid)
 
-	var spares_panel := _make_section_box("REPUESTOS (MALETERO)")
+	var spares_panel := _make_section_box(_I18n.t("tires.board.spares_header"))
+	_spares_header_lbl = spares_panel.get_meta("header") as Label
 	spares_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(spares_panel)
 	spares_row = HBoxContainer.new()
 	spares_row.add_theme_constant_override("separation", 8)
 	spares_panel.get_child(0).add_child(spares_row)
 
-	var stock_panel := _make_section_box("STOCK DE ASISTENCIA")
+	var stock_panel := _make_section_box(_I18n.t("tires.board.stock_header"))
+	_stock_header_lbl = stock_panel.get_meta("header") as Label
 	add_child(stock_panel)
 	stock_grid = GridContainer.new()
 	stock_grid.columns = 4
@@ -72,29 +77,42 @@ func _make_section_box(title_text: String) -> PanelContainer:
 	lbl.text = title_text
 	_Theme.apply_label(lbl, "muted", 11, false, true)
 	vb.add_child(lbl)
+	panel.set_meta("header", lbl)
 	return panel
 
 
 func populate(mounted: Array, spares: Array, stock: Array, label_lookup: Callable = Callable()) -> void:
 	_ensure_nodes()
+	if _mounted_header_lbl != null:
+		_mounted_header_lbl.text = _I18n.t("tires.board.mounted_header")
+	if _spares_header_lbl != null:
+		_spares_header_lbl.text = _I18n.t("tires.board.spares_header")
+	if _stock_header_lbl != null:
+		_stock_header_lbl.text = _I18n.t("tires.board.stock_header")
 	for box in [mounted_grid, spares_row, stock_grid]:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
 	slots.clear()
 
+	var wheel_codes := [
+		_I18n.t("hud.wheels.fl"),
+		_I18n.t("hud.wheels.fr"),
+		_I18n.t("hud.wheels.rl"),
+		_I18n.t("hud.wheels.rr"),
+	]
 	for i in 4:
 		var td: Dictionary = mounted[i] as Dictionary if i < mounted.size() and mounted[i] is Dictionary else {}
-		_add_slot(mounted_grid, "mounted", i, MOUNTED_LABELS[i], td, label_lookup)
+		_add_slot(mounted_grid, "mounted", i, wheel_codes[i], td, label_lookup)
 
 	var spare_slots := maxi(2, spares.size())
 	for i in spare_slots:
 		var td: Dictionary = spares[i] as Dictionary if i < spares.size() and spares[i] is Dictionary else {}
-		_add_slot(spares_row, "spares", i, "REP %d" % (i + 1), td, label_lookup)
+		_add_slot(spares_row, "spares", i, _I18n.t("tires.board.spare_short", {"n": i + 1}), td, label_lookup)
 
 	for i in stock.size():
 		var td: Dictionary = stock[i] as Dictionary if stock[i] is Dictionary else {}
-		_add_slot(stock_grid, "stock", i, "STK %d" % (i + 1), td, label_lookup)
+		_add_slot(stock_grid, "stock", i, _I18n.t("tires.board.stock_short", {"n": i + 1}), td, label_lookup)
 
 	refresh_selection()
 

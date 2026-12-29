@@ -5,6 +5,7 @@ extends Control
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Focus := preload("res://scripts/ui/core/ui_focus_navigator.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 
 signal confirmed(input_text: String)
 signal cancelled
@@ -90,15 +91,15 @@ func _ensure_nodes() -> void:
 	if cancel_button == null:
 		cancel_button = Button.new()
 		cancel_button.name = "CancelButton"
-		cancel_button.text = "Cancelar"
 		btns.add_child(cancel_button)
+	cancel_button.text = _I18n.t("common.cancel")
 
 	confirm_button = btns.get_node_or_null("ConfirmButton") as Button
 	if confirm_button == null:
 		confirm_button = Button.new()
 		confirm_button.name = "ConfirmButton"
-		confirm_button.text = "Confirmar"
 		btns.add_child(confirm_button)
+	confirm_button.text = _I18n.t("common.confirm")
 
 	if not confirm_button.pressed.is_connected(_on_confirm):
 		confirm_button.pressed.connect(_on_confirm)
@@ -117,7 +118,7 @@ func _apply_style() -> void:
 	_Theme.apply_tone_button(confirm_button, "gold", 13, 18, 8)
 
 
-func open_dialog(title_text: String, body_text: String, show_input: bool = false, initial_text: String = "", confirm_text: String = "Confirmar", cancel_text: String = "Cancelar", danger_confirm: bool = false) -> void:
+func open_dialog(title_text: String, body_text: String, show_input: bool = false, initial_text: String = "", confirm_text: String = "", cancel_text: String = "", danger_confirm: bool = false) -> void:
 	_ensure_nodes()
 	_apply_style()
 	title_label.text = title_text
@@ -125,8 +126,8 @@ func open_dialog(title_text: String, body_text: String, show_input: bool = false
 	message_label.visible = not body_text.is_empty()
 	input_field.visible = show_input
 	input_field.text = initial_text
-	confirm_button.text = confirm_text
-	cancel_button.text = cancel_text
+	confirm_button.text = _I18n.t("common.confirm") if confirm_text.is_empty() else confirm_text
+	cancel_button.text = _I18n.t("common.cancel") if cancel_text.is_empty() else cancel_text
 	_Theme.apply_tone_button(confirm_button, "danger" if danger_confirm else "gold", 13, 18, 8)
 	visible = true
 	_Theme.transition_control(self, true, 0.10)

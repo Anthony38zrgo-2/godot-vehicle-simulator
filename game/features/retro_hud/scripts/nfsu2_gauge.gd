@@ -404,10 +404,25 @@ func _rpm_to_degrees(rpm_val: float) -> float:
 	return lerpf(ANGLE_AT_ZERO_DEG, ANGLE_AT_MAX_DEG, clampf(rpm_val, 0.0, safe_max) / safe_max)
 
 
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
+
+func _enter_tree() -> void:
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _unit_label != null:
+		_refresh_visuals()
+
+
 func _refresh_visuals() -> void:
 	var shown_speed: float = _speed_kmh * (0.621371 if show_mph else 1.0)
 	_speed_label.text = str(roundi(shown_speed))
-	_unit_label.text = "MPH" if show_mph else "KM/H"
+	_unit_label.text = _I18n.t("hud.units.mph_upper") if show_mph else _I18n.t("hud.units.kmh_upper")
 	_gear_label.text = _gear_text
 
 	var next_shift_state := 0

@@ -25,11 +25,54 @@ var _classic_compounds_grid: GridContainer
 var _classic_new_tires_btn: Button
 var _classic_spare_btns: Array[Button] = []
 var _classic_corners_grid: GridContainer
+var _fit_btn: Button
+var _fp_header_lbl: Label
+var _sp_title_lbl: Label
+var _cl_left_header_lbl: Label
+var _cl_right_header_lbl: Label
+var _srv_lbl: Label
+var _spares_lbl: Label
 var _initialized: bool = false
 
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	refresh_translations()
+
+
+func refresh_translations() -> void:
+	if not _initialized:
+		return
+	if _fp_header_lbl != null:
+		_fp_header_lbl.text = _I18n.t("garage.section_fuel_press")
+	if _sliders.has("fuel.initial_kg"):
+		_sliders["fuel.initial_kg"].set_meta("label", _I18n.t("garage.fuel"))
+	if _sliders.has("garage.front_pressure"):
+		_sliders["garage.front_pressure"].set_meta("label", _I18n.t("garage.press_front"))
+	if _sliders.has("garage.rear_pressure"):
+		_sliders["garage.rear_pressure"].set_meta("label", _I18n.t("garage.press_rear"))
+	if _fit_btn != null:
+		_fit_btn.text = _I18n.t("garage.fit_stage_fuel")
+	if _pool_title != null:
+		_pool_title.text = _I18n.t("garage.trunk")
+	if _sp_title_lbl != null:
+		_sp_title_lbl.text = _I18n.t("garage.reserve")
+	if _cl_left_header_lbl != null:
+		_cl_left_header_lbl.text = _I18n.t("garage.section_compound_service")
+	if _cl_right_header_lbl != null:
+		_cl_right_header_lbl.text = _I18n.t("garage.mounting_telemetry")
+	if _srv_lbl != null:
+		_srv_lbl.text = _I18n.t("garage.tire_new_service")
+	if _spares_lbl != null:
+		_spares_lbl.text = _I18n.t("garage.spares_heading")
 
 
 func _ensure_nodes() -> void:
@@ -46,6 +89,7 @@ func _ensure_nodes() -> void:
 
 	# Top-left: Fuel & Pressures (36, 156, 596, 228) — leaves 394..674 completely clear for 3D board!
 	var fp_panel := _make_group(Rect2(36, 156, 596, 228), _I18n.t("garage.section_fuel_press"), c_card, c_subtle, r)
+	_fp_header_lbl = fp_panel.get_meta("header") as Label
 	add_child(fp_panel)
 	var fp_body := fp_panel.get_meta("body") as VBoxContainer
 	var fuel_h := HBoxContainer.new()
@@ -61,13 +105,13 @@ func _ensure_nodes() -> void:
 	fuel_h.add_child(fuel_slider)
 	_sliders["fuel.initial_kg"] = fuel_slider
 
-	var fit_btn := Button.new()
-	fit_btn.text = _I18n.t("garage.fit_stage_fuel")
-	fit_btn.custom_minimum_size = Vector2(106, 28)
-	fit_btn.focus_mode = Control.FOCUS_NONE
-	_Theme.apply_tone_button(fit_btn, "chrome", 11, 8, 4)
-	fit_btn.pressed.connect(func() -> void: fit_fuel_requested.emit())
-	fuel_h.add_child(fit_btn)
+	_fit_btn = Button.new()
+	_fit_btn.text = _I18n.t("garage.fit_stage_fuel")
+	_fit_btn.custom_minimum_size = Vector2(106, 28)
+	_fit_btn.focus_mode = Control.FOCUS_NONE
+	_Theme.apply_tone_button(_fit_btn, "chrome", 11, 8, 4)
+	_fit_btn.pressed.connect(func() -> void: fit_fuel_requested.emit())
+	fuel_h.add_child(_fit_btn)
 
 	for pair in [["garage.front_pressure", _I18n.t("garage.press_front")], ["garage.rear_pressure", _I18n.t("garage.press_rear")]]:
 		var p: String = pair[0]
@@ -115,12 +159,12 @@ func _ensure_nodes() -> void:
 	stock_pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stock_pool.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_card, c_subtle, 1, r, 14, 6))
 	_pool_backdrop.add_child(stock_pool)
-	var sp_title := Label.new()
-	sp_title.text = _I18n.t("garage.reserve")
-	sp_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_Theme.apply_label(sp_title, "primary", 13, false, true)
-	sp_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stock_pool.add_child(sp_title)
+	_sp_title_lbl = Label.new()
+	_sp_title_lbl.text = _I18n.t("garage.reserve")
+	_sp_title_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_Theme.apply_label(_sp_title_lbl, "primary", 13, false, true)
+	_sp_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stock_pool.add_child(_sp_title_lbl)
 
 	var right_pool := PanelContainer.new()
 	right_pool.position = Vector2(648, 156)
@@ -165,6 +209,7 @@ func _ensure_nodes() -> void:
 	add_child(_classic_root)
 
 	var cl_left := _make_group(Rect2(36, 394, 596, 280), _I18n.t("garage.section_compound_service"), c_card, c_subtle, r)
+	_cl_left_header_lbl = cl_left.get_meta("header") as Label
 	_classic_root.add_child(cl_left)
 	var cl_body := cl_left.get_meta("body") as VBoxContainer
 	_classic_compounds_grid = GridContainer.new()
@@ -175,11 +220,11 @@ func _ensure_nodes() -> void:
 
 	var srv_row := HBoxContainer.new()
 	cl_body.add_child(srv_row)
-	var srv_lbl := Label.new()
-	srv_lbl.text = _I18n.t("garage.tire_new_service")
-	srv_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_Theme.apply_label(srv_lbl, "primary", 11, false, false)
-	srv_row.add_child(srv_lbl)
+	_srv_lbl = Label.new()
+	_srv_lbl.text = _I18n.t("garage.tire_new_service")
+	_srv_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_Theme.apply_label(_srv_lbl, "primary", 11, false, false)
+	srv_row.add_child(_srv_lbl)
 	_classic_new_tires_btn = Button.new()
 	_classic_new_tires_btn.custom_minimum_size = Vector2(120, 30)
 	_classic_new_tires_btn.focus_mode = Control.FOCUS_NONE
@@ -189,11 +234,11 @@ func _ensure_nodes() -> void:
 	var sp_row := HBoxContainer.new()
 	sp_row.add_theme_constant_override("separation", 6)
 	cl_body.add_child(sp_row)
-	var sp_lbl := Label.new()
-	sp_lbl.text = "RUEDAS DE REPUESTO (+18 KG C/U)"
-	sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_Theme.apply_label(sp_lbl, "primary", 11, false, false)
-	sp_row.add_child(sp_lbl)
+	_spares_lbl = Label.new()
+	_spares_lbl.text = _I18n.t("garage.spares_heading")
+	_spares_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_Theme.apply_label(_spares_lbl, "primary", 11, false, false)
+	sp_row.add_child(_spares_lbl)
 	for s in 3:
 		var sb_btn := Button.new()
 		sb_btn.text = str(s)
@@ -204,7 +249,8 @@ func _ensure_nodes() -> void:
 		sp_row.add_child(sb_btn)
 		_classic_spare_btns.append(sb_btn)
 
-	var cl_right := _make_group(Rect2(648, 156, 596, 518), "MONTAJE Y TELEMETRÍA", c_card, c_subtle, r)
+	var cl_right := _make_group(Rect2(648, 156, 596, 518), _I18n.t("garage.mounting_telemetry"), c_card, c_subtle, r)
+	_cl_right_header_lbl = cl_right.get_meta("header") as Label
 	_classic_root.add_child(cl_right)
 	var cr_body := cl_right.get_meta("body") as VBoxContainer
 	_classic_corners_grid = GridContainer.new()
@@ -244,12 +290,12 @@ func sync_view(data: Dictionary, field_resolver: Callable, format_cb: Callable) 
 	_pool_backdrop.visible = is_pool
 	_classic_root.visible = not is_pool
 	if is_pool:
-		_pool_title.text = "MALETERO"
+		_pool_title.text = _I18n.t("garage.trunk")
 		var raw_status := str(data.get("pool_status_text", ""))
 		var dot_idx := raw_status.find("·")
 		_pool_status.text = raw_status.substr(0, dot_idx).strip_edges() if dot_idx != -1 else raw_status
 		_pool_status.add_theme_color_override("font_color", data.get("pool_status_color", _Tokens.get_color("text_muted")))
-		_pool_pressure_lbl.text = "PRESIÓN MEDIA %0.0f kPa · DESLIZA SOBRE MONTAJE PARA INTERCAMBIAR" % float(data.get("avg_pressure", 0.0))
+		_pool_pressure_lbl.text = _I18n.t("garage.pressure_avg", {"kpa": "%0.0f" % float(data.get("avg_pressure", 0.0))})
 	else:
 		_sync_classic(data)
 
@@ -286,7 +332,7 @@ func _sync_classic(data: Dictionary) -> void:
 		_classic_compounds_grid.add_child(btn)
 
 	var new_tires := bool(data.get("new_tires_service", false))
-	_classic_new_tires_btn.text = "SÍ" if new_tires else "NO"
+	_classic_new_tires_btn.text = _I18n.t("common.yes") if new_tires else _I18n.t("common.no")
 	_classic_new_tires_btn.disabled = not bool(data.get("may_service", true))
 	_Theme.apply_tone_button(_classic_new_tires_btn, "gold" if new_tires else "chrome", 12, 10, 4)
 
@@ -319,11 +365,11 @@ func _sync_classic(data: Dictionary) -> void:
 		_Theme.apply_label(l_code, "primary", 16, false, true)
 		v.add_child(l_code)
 		var l_p := Label.new()
-		l_p.text = "PRESIÓN: %0.0f kPa" % float(corner_pressures[i])
+		l_p.text = _I18n.t("garage.pressure_val", {"kpa": "%0.0f" % float(corner_pressures[i])})
 		_Theme.apply_label(l_p, "data", 11, true, true)
 		v.add_child(l_p)
 		var l_t := Label.new()
-		l_t.text = "TEMP: %0.0f °C" % float(corner_temps[i])
+		l_t.text = _I18n.t("garage.temp_val", {"temp": "%0.0f" % float(corner_temps[i])})
 		_Theme.apply_label(l_t, "info", 11, true, true)
 		v.add_child(l_t)
 		var sp := Control.new()
@@ -361,5 +407,6 @@ func _make_group(rect: Rect2, caption: String, bg: Color, border: Color, radius:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
 	root_v.add_child(body)
+	p.set_meta("header", lbl)
 	p.set_meta("body", body)
 	return p

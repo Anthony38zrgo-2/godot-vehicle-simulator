@@ -50,7 +50,38 @@ var _opening_front_pressure_kpa: float = 180.0
 var _opening_rear_pressure_kpa: float = 180.0
 var _pressure_baseline_captured: bool = false
 var _damage_strip_container: HBoxContainer
+var _ambient_key_lbl: Label
+var _track_key_lbl: Label
 const AXLE_PRESSURE_PENALTY_MS := 30000
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if pause_button != null:
+		pause_button.text = _I18n.t("pause.pause_esc")
+	if options_button != null:
+		options_button.text = _I18n.t("options.title")
+	if _ambient_key_lbl != null:
+		_ambient_key_lbl.text = _I18n.t("pause.ambient")
+	if _track_key_lbl != null:
+		_track_key_lbl.text = _I18n.t("pause.track")
+	if modal != null and modal.visible:
+		if current_view == "inventory":
+			show_inventory()
+		else:
+			show_menu()
+
+
+func _wheel_names() -> Array[String]:
+	return [
+		_I18n.t("hud.wheels.fl_name"),
+		_I18n.t("hud.wheels.fr_name"),
+		_I18n.t("hud.wheels.rl_name"),
+		_I18n.t("hud.wheels.rr_name"),
+	]
 
 
 func _process(_delta: float) -> void:
@@ -91,7 +122,7 @@ func _ready() -> void:
 	screen.add_child(backdrop)
 
 	pause_button = Button.new()
-	pause_button.text = "PAUSA · ESC"
+	pause_button.text = _I18n.t("pause.pause_esc")
 	_Theme.apply_tone_button(pause_button, "chrome", 15, 16, 8)
 	pause_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	pause_button.size = Vector2(140, 36)
@@ -117,6 +148,7 @@ func _ready() -> void:
 	)
 
 	_build_modal_skeleton()
+	_I18n.subscribe(_on_locale_changed)
 
 
 func _build_modal_skeleton() -> void:
@@ -143,7 +175,7 @@ func _build_modal_skeleton() -> void:
 	header_margin.add_child(header_hbox)
 
 	header_title = Label.new()
-	header_title.text = "Pausa"
+	header_title.text = _I18n.t("pause.title")
 	header_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_title.add_theme_font_override("font", _Tokens.get_font("title"))
 	header_title.add_theme_font_size_override("font_size", 32)
@@ -172,13 +204,17 @@ func _build_modal_skeleton() -> void:
 	temp_hbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_hbox.add_child(temp_hbox)
 
-	ambient_temp_label = _add_header_temp_item(temp_hbox, _I18n.t("pause.ambient"))
+	var amb_pair := _add_header_temp_item(temp_hbox, _I18n.t("pause.ambient"))
+	_ambient_key_lbl = amb_pair["key"] as Label
+	ambient_temp_label = amb_pair["val"] as Label
 	var temp_sep := ColorRect.new()
 	temp_sep.custom_minimum_size = Vector2(1, 18)
 	temp_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	temp_sep.color = c_border
 	temp_hbox.add_child(temp_sep)
-	track_temp_label = _add_header_temp_item(temp_hbox, _I18n.t("pause.track"))
+	var trk_pair := _add_header_temp_item(temp_hbox, _I18n.t("pause.track"))
+	_track_key_lbl = trk_pair["key"] as Label
+	track_temp_label = trk_pair["val"] as Label
 
 	options_button = Button.new()
 	options_button.text = _I18n.t("options.title")
@@ -384,19 +420,20 @@ func set_axle_pressure_kpa(is_front: bool, target_kpa: float) -> float:
 		_capture_opening_pressures()
 	var applied: float = session.vehicle.simulation.set_axle_tire_pressure(is_front, target_kpa)
 	session.vehicle.sync_tire_inventory()
-	var axle_label := "delantera" if is_front else "trasera"
+	var axle_label := _I18n.t("pause.axle_front") if is_front else _I18n.t("pause.axle_rear")
 	var modified_axles := get_modified_pressure_axle_count()
 	if opened_from_results:
 		if modified_axles > 0:
-			notice = "Presión %s: %d kPa (+%d s al cerrar · %d %s)." % [axle_label, roundi(applied), modified_axles * 30, modified_axles, "eje" if modified_axles == 1 else "ejes"]
+			var unit_str := _I18n.t("pause.axle_one") if modified_axles == 1 else _I18n.t("pause.axle_many")
+			notice = _I18n.t("pause.pressure_on_close", {"axle": axle_label, "kpa": roundi(applied), "sec": modified_axles * 30, "count": modified_axles, "unit": unit_str})
 		else:
-			notice = "Presión %s restaurada (%d kPa · sin penalización)." % [axle_label, roundi(applied)]
+			notice = _I18n.t("pause.pressure_restored", {"axle": axle_label, "kpa": roundi(applied)})
 	else:
 		var total_s := get_pending_resume_penalty_seconds()
 		if total_s > 0:
-			notice = "Presión %s: %d kPa (+%d s al reanudar)." % [axle_label, roundi(applied), total_s]
+			notice = _I18n.t("pause.pressure_on_resume", {"axle": axle_label, "kpa": roundi(applied), "sec": total_s})
 		else:
-			notice = "Presión %s restaurada (%d kPa · sin penalización)." % [axle_label, roundi(applied)]
+			notice = _I18n.t("pause.pressure_restored", {"axle": axle_label, "kpa": roundi(applied)})
 	return applied
 
 
@@ -479,11 +516,11 @@ func clear() -> void:
 		child.queue_free()
 
 
-func label(text: String) -> void:
+func label(text: String, is_header: bool = false) -> void:
 	var node := Label.new()
 	node.text = text
 	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if text.begins_with("PAUSA") or text.begins_with("NEUMÁTICOS") or text.begins_with("REPARACIONES") or text.begins_with("OPCIONES") or text.begins_with("DIAGNÓSTICO"):
+	if is_header:
 		node.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 		node.add_theme_font_size_override("font_size", 15)
 		node.add_theme_color_override("font_color", _Tokens.get_color("accent_rally"))
@@ -494,23 +531,21 @@ func label(text: String) -> void:
 	content.add_child(node)
 
 
-func button(text: String, callback: Callable, parent: Node = null, custom_sound: bool = false) -> void:
+func button(text: String, callback: Callable, parent: Node = null, custom_sound: bool = false, tone: String = "chrome") -> void:
 	var node := Button.new()
 	if custom_sound:
 		node.set_meta("custom_button_sound", true)
 	node.text = text
 	node.pressed.connect(callback)
 	node.custom_minimum_size = Vector2(0, 46)
-
-	if text == "Reanudar" or text == _I18n.t("pause.resume") or text.begins_with("Cambiar rueda") or text.begins_with("Reparación de radiador"):
+	if tone == "gold":
 		_Theme.apply_tone_button(node, "gold", 20, 24, 10)
-	elif text.begins_with("Abandonar etapa") or text.begins_with("Abandon stage") or text.begins_with("Descartar"):
+	elif tone == "danger":
 		_Theme.apply_tone_button(node, "danger", 18, 20, 10)
-	elif text.begins_with("Pedir rescate") or text.begins_with("Request rescue"):
+	elif tone == "caution":
 		_Theme.apply_tone_button(node, "caution", 18, 20, 10)
 	else:
 		_Theme.apply_tone_button(node, "chrome", 18, 20, 10)
-
 	(parent if parent != null else content).add_child(node)
 
 
@@ -577,14 +612,14 @@ func show_menu() -> void:
 	_update_header(_I18n.t("pause.title"), "")
 	_update_telemetry_panel()
 
-	label(_I18n.t("pause.actions_header"))
-	button(_I18n.t("pause.resume"), toggle)
+	label(_I18n.t("pause.actions_header"), true)
+	button(_I18n.t("pause.resume"), toggle, null, false, "gold")
 	button(_I18n.t("pause.repairs_workshop"), show_inventory)
 	if has_quick_repairs():
-		_add_hint_label("Daño reparable en ruta: disponible en el taller 3D." if _I18n.get_locale() == "es" else "Repairable road damage available in the 3D workshop.")
-	button(_I18n.t("pause.rescue"), request_rescue)
+		_add_hint_label(_I18n.t("pause.road_damage_hint"))
+	button(_I18n.t("pause.rescue"), request_rescue, null, false, "caution")
 	_add_hint_label(_I18n.t("pause.rescue_hint"))
-	button(_I18n.t("pause.abandon"), abandon_stage)
+	button(_I18n.t("pause.abandon"), abandon_stage, null, false, "danger")
 	_add_hint_label(_I18n.t("pause.abandon_hint"))
 
 
@@ -633,17 +668,24 @@ func description(tire: Dictionary) -> String:
 	var compound := _compound_label(str(tire.compound_id), true)
 	var puncture := ""
 	if float(state.get("leak_per_second", 0.0)) > 0.0:
-		puncture = " / pinchado" if float(state.get("pressure_loss_fraction", 0.0)) > 0.85 else " / fuga"
+		puncture = _I18n.t("pause.tire_tag_punctured") if float(state.get("pressure_loss_fraction", 0.0)) > 0.85 else _I18n.t("pause.tire_tag_leak")
 	if float(state.get("rim_deformation", 0.0)) > 0.005:
-		puncture += " / aro deformado"
-	return "#%d %s · desgaste %.1f%% · daño térmico %.1f%% · %.0f °C" % [int(tire.id), compound, float(state.get("wear_fraction", 0.0)) * 100.0, float(state.get("thermal_damage_fraction", 0.0)) * 100.0, float(state.get("tread_c", 0.0))] + puncture
+		puncture += _I18n.t("pause.tire_tag_rim")
+	return _I18n.t("pause.tire_desc", {
+		"id": int(tire.id),
+		"compound": compound,
+		"wear": "%.1f" % (float(state.get("wear_fraction", 0.0)) * 100.0),
+		"heat": "%.1f" % (float(state.get("thermal_damage_fraction", 0.0)) * 100.0),
+		"temp": "%.0f" % float(state.get("tread_c", 0.0)),
+		"flags": puncture,
+	})
 
 
 func show_inventory() -> void:
 	current_view = "inventory"
 	telemetry_panel.visible = false
 	clear()
-	_update_header("Pausa", "")
+	_update_header(_I18n.t("pause.title"), "")
 	session.vehicle.sync_tire_inventory()
 	var workshop := _WorkshopScript.new()
 	workshop.host = self
@@ -689,14 +731,14 @@ func show_inventory() -> void:
 	content.add_child(nav)
 	inventory_nav = nav
 	if opened_from_results:
-		button("Volver a resultados", toggle, nav)
+		button(_I18n.t("pause.back_to_results"), toggle, nav, false, "chrome")
 	else:
-		button("Reanudar", toggle, nav)
+		button(_I18n.t("pause.resume"), toggle, nav, false, "gold")
 		var nav_spacer := Control.new()
 		nav_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nav.add_child(nav_spacer)
-		button("Pedir rescate (+30 s)", request_rescue, nav)
-		button("Abandonar etapa (+300 s)", abandon_stage, nav)
+		button(_I18n.t("pause.rescue_with_penalty"), request_rescue, nav, false, "caution")
+		button(_I18n.t("pause.abandon_with_penalty"), abandon_stage, nav, false, "danger")
 
 
 func _add_minimal_damage_strip() -> void:
@@ -815,13 +857,14 @@ func _collect_hud_damage_metrics() -> Array[Dictionary]:
 
 	var brake_dmg := (brake_sum / float(brake_count)) if brake_count > 0 else 0.0
 	var cooling_label := cooling_damage_label()
+	var cooling_display := _I18n.t("hud.ventilation") if cooling_label == "VENTILACIÓN" else (_I18n.t("hud.radiator") if cooling_label == "RADIADOR" else cooling_label)
 	var summary: Array[Dictionary] = [
-		{"key": "engine", "label": "MOTOR", "ratio": eng_dmg},
-		{"key": "air_cooling" if cooling_label == "VENTILACIÓN" else "radiator", "label": cooling_label, "ratio": cooling_dmg},
-		{"key": "transmission", "label": "TRANS.", "ratio": trans_dmg},
-		{"key": "steering", "label": "DIRECCIÓN", "ratio": worst_align},
-		{"key": "wheel", "label": "RUEDAS", "ratio": worst_wheel},
-		{"key": "brake", "label": "FRENOS", "ratio": brake_dmg},
+		{"key": "engine", "label": _I18n.t("pause.engine"), "ratio": eng_dmg},
+		{"key": "air_cooling" if cooling_label == "VENTILACIÓN" else "radiator", "label": cooling_display, "ratio": cooling_dmg},
+		{"key": "transmission", "label": _I18n.t("pause.transmission"), "ratio": trans_dmg},
+		{"key": "steering", "label": _I18n.t("pause.damage_steering"), "ratio": worst_align},
+		{"key": "wheel", "label": _I18n.t("pause.damage_wheels"), "ratio": worst_wheel},
+		{"key": "brake", "label": _I18n.t("pause.damage_brakes"), "ratio": brake_dmg},
 	]
 	if cooling_label.is_empty():
 		summary.remove_at(1)
@@ -834,12 +877,12 @@ func exchange() -> void:
 	var id := spare_picker.get_selected_id()
 	var spare_compound := spare_compound_for_id(id)
 	if not spare_compound.is_empty() and not is_compound_allowed_for_session(spare_compound):
-		notice = "Compuesto no permitido en este evento: " + spare_compound
+		notice = _I18n.t("pause.compound_not_allowed", {"comp": spare_compound})
 		show_inventory()
 		return
 	var keep: bool = keep_removed.button_pressed if keep_removed != null else true
 	if session != null and session.get("vehicle") != null and session.vehicle.exchange_tire(selected_wheel, id, keep):
-		notice = "Rueda cambiada. La condición de cada neumático se conserva."
+		notice = _I18n.t("pause.wheel_changed_simple")
 		_finish_wheel_action()
 	show_inventory()
 
@@ -849,7 +892,7 @@ func discard() -> void:
 		return
 	var id := spare_picker.get_selected_id()
 	if session != null and session.get("vehicle") != null and session.vehicle.discard_spare(id):
-		notice = "Repuesto descartado: se ha actualizado la masa del coche."
+		notice = _I18n.t("pause.spare_discarded_mass")
 		_finish_wheel_action()
 	show_inventory()
 
@@ -857,13 +900,13 @@ func discard() -> void:
 func _on_slot_clicked(slot_type: String, index: int, tire_data: Dictionary) -> void:
 	if slot_type == "mounted":
 		selected_wheel = index
-		var wheel_names: Array[String] = ["delantera izquierda", "delantera derecha", "trasera izquierda", "trasera derecha"]
-		notice = "Rueda %s seleccionada." % wheel_names[index]
+		var wheel_names := _wheel_names()
+		notice = _I18n.t("pause.wheel_selected", {"wheel": wheel_names[index]})
 		show_inventory()
 	elif slot_type == "spare":
 		if spare_picker != null and spare_picker.item_count > index:
 			spare_picker.select(index)
-			notice = "Repuesto #%d seleccionado. Haz clic en 'Cambiar rueda' o arrástralo a una posición." % int(tire_data.get("id", 0))
+			notice = _I18n.t("pause.spare_selected", {"id": int(tire_data.get("id", 0))})
 
 
 func _on_drop_action(data: Dictionary, target_type: String, target_index: int) -> void:
@@ -878,18 +921,18 @@ func _on_drop_action(data: Dictionary, target_type: String, target_index: int) -
 	var src_idx: int = int(data.get("index", 0))
 	var src_tire: Dictionary = data.get("tire", {})
 	var src_id: int = int(src_tire.get("id", 0))
-	var wheel_names: Array[String] = ["delantera izquierda", "delantera derecha", "trasera izquierda", "trasera derecha"]
+	var wheel_names := _wheel_names()
 
 	if src_type == "spare" and target_type == "mounted":
 		var dropped_compound := spare_compound_for_id(src_id)
 		if not dropped_compound.is_empty() and not is_compound_allowed_for_session(dropped_compound):
-			notice = "Compuesto no permitido en este evento: " + dropped_compound
+			notice = _I18n.t("pause.compound_not_allowed", {"comp": dropped_compound})
 			show_inventory()
 			return
 		var keep: bool = keep_removed.button_pressed if keep_removed != null else true
 		if vehicle.exchange_tire(target_index, src_id, keep):
 			selected_wheel = target_index
-			notice = "Rueda %s sustituida con éxito por el repuesto #%d." % [wheel_names[target_index], src_id]
+			notice = _I18n.t("pause.wheel_replaced", {"wheel": wheel_names[target_index], "id": src_id})
 			_finish_wheel_action()
 		show_inventory()
 		return
@@ -905,7 +948,7 @@ func _on_drop_action(data: Dictionary, target_type: String, target_index: int) -
 				vehicle.simulation.tire_model.reset_patch(src_idx)
 				vehicle.simulation.tire_model.reset_patch(target_index)
 			selected_wheel = target_index
-			notice = "Neumáticos rotados: %s ⇄ %s." % [wheel_names[src_idx], wheel_names[target_index]]
+			notice = _I18n.t("pause.wheels_rotated", {"w1": wheel_names[src_idx], "w2": wheel_names[target_index]})
 			_finish_wheel_action()
 		show_inventory()
 		return
@@ -915,21 +958,21 @@ func _on_drop_action(data: Dictionary, target_type: String, target_index: int) -
 			var spare_to_use: int = int(inventory.spares[clampi(target_index, 0, inventory.spares.size() - 1)].id)
 			var case3_compound := spare_compound_for_id(spare_to_use)
 			if not case3_compound.is_empty() and not is_compound_allowed_for_session(case3_compound):
-				notice = "Compuesto no permitido en este evento: " + case3_compound
+				notice = _I18n.t("pause.compound_not_allowed", {"comp": case3_compound})
 				show_inventory()
 				return
 			if vehicle.exchange_tire(src_idx, spare_to_use, true):
 				selected_wheel = src_idx
-				notice = "Rueda %s guardada en el maletero y sustituida por repuesto #%d." % [wheel_names[src_idx], spare_to_use]
+				notice = _I18n.t("pause.wheel_stowed_replaced", {"wheel": wheel_names[src_idx], "id": spare_to_use})
 				_finish_wheel_action()
 		else:
-			notice = "No hay repuestos en el maletero para montar en su lugar."
+			notice = _I18n.t("pause.no_spares_in_trunk")
 		show_inventory()
 		return
 
 	if src_type == "spare" and target_type == "bin":
 		if vehicle.discard_spare(src_id):
-			notice = "Repuesto #%d descartado en ruta (-18 kg). Se ha actualizado la masa." % src_id
+			notice = _I18n.t("pause.spare_discarded_route", {"id": src_id})
 			_finish_wheel_action()
 		show_inventory()
 		return
@@ -939,15 +982,15 @@ func _on_drop_action(data: Dictionary, target_type: String, target_index: int) -
 			var spare_to_use: int = int(inventory.spares[0].id)
 			var case5_compound := spare_compound_for_id(spare_to_use)
 			if not case5_compound.is_empty() and not is_compound_allowed_for_session(case5_compound):
-				notice = "Compuesto no permitido en este evento: " + case5_compound
+				notice = _I18n.t("pause.compound_not_allowed", {"comp": case5_compound})
 				show_inventory()
 				return
 			if vehicle.exchange_tire(src_idx, spare_to_use, false):
 				selected_wheel = src_idx
-				notice = "Rueda %s dañada descartada en ruta (-18 kg). Repuesto #%d montado." % [wheel_names[src_idx], spare_to_use]
+				notice = _I18n.t("pause.mounted_discarded_route", {"wheel": wheel_names[src_idx], "id": spare_to_use})
 				_finish_wheel_action()
 		else:
-			notice = "¡No puedes descartar una rueda en uso sin un repuesto disponible en el maletero!"
+			notice = _I18n.t("pause.cannot_discard_without_spare")
 		show_inventory()
 		return
 
@@ -1005,12 +1048,12 @@ func load_spare_from_stock(tire_id: int) -> void:
 		return
 	var scid := str(td.get("compound_id", ""))
 	if not is_compound_allowed_for_session(scid):
-		notice = "Compuesto no permitido en este evento: " + scid
+		notice = _I18n.t("pause.compound_not_allowed", {"comp": scid})
 		show_inventory()
 		return
 	if vehicle.tire_inventory.move_tire(tire_id, "spares"):
 		vehicle.apply_tire_inventory()
-		notice = "Rueda #%d movida del parque al maletero." % tire_id
+		notice = _I18n.t("pause.wheel_moved_stock_to_trunk", {"id": tire_id})
 		persist()
 	show_inventory()
 
@@ -1019,12 +1062,12 @@ func load_spare(compound: String) -> void:
 	if session == null or session.get("vehicle") == null:
 		return
 	if not is_compound_allowed_for_session(compound):
-		notice = "Compuesto no permitido en este evento: " + compound
+		notice = _I18n.t("pause.compound_not_allowed", {"comp": compound})
 		show_inventory()
 		return
 	var vehicle = session.vehicle
 	if vehicle.tire_inventory != null and vehicle.tire_inventory.has_method("is_pool_mode") and vehicle.tire_inventory.is_pool_mode():
-		notice = "Pool de 10: sin reposición en tramo. Gestiona tus %d ruedas restantes." % vehicle.tire_inventory.total_count()
+		notice = _I18n.t("pause.pool_no_replenish", {"n": vehicle.tire_inventory.total_count()})
 		show_inventory()
 		return
 	if session.may_service_tires() and vehicle.tire_inventory.spares.size() < vehicle.tire_inventory.capacity:
@@ -1052,13 +1095,14 @@ func _update_header(title_text: String, subtitle_text: String) -> void:
 	if badge_bottom != null:
 		if session != null and session.get("course") != null and session.course.get("elapsed_s") != null:
 			var s: float = float(session.course.elapsed_s)
-			badge_bottom.text = "%d:%02d.%03d · PAUSADO" % [int(s) / 60, int(s) % 60, int(s * 1000.0) % 1000]
+			var time_str := "%d:%02d.%03d" % [int(s) / 60, int(s) % 60, int(s * 1000.0) % 1000]
+			badge_bottom.text = _I18n.t("pause.paused_time", {"time": time_str})
 		else:
-			badge_bottom.text = "EN PAUSA"
+			badge_bottom.text = _I18n.t("pause.paused_badge")
 	_update_header_temperatures()
 
 
-func _add_header_temp_item(parent: HBoxContainer, title: String) -> Label:
+func _add_header_temp_item(parent: HBoxContainer, title: String) -> Dictionary:
 	var item := HBoxContainer.new()
 	item.add_theme_constant_override("separation", 8)
 	item.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1077,7 +1121,7 @@ func _add_header_temp_item(parent: HBoxContainer, title: String) -> Label:
 	val_lbl.add_theme_font_size_override("font_size", 18)
 	val_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	item.add_child(val_lbl)
-	return val_lbl
+	return {"key": key_lbl, "val": val_lbl}
 
 
 func _update_header_temperatures() -> void:

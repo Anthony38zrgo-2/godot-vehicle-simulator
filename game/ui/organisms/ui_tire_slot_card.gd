@@ -5,6 +5,7 @@ extends PanelContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
 
 signal slot_clicked(group_name: String, slot_index: int)
@@ -82,7 +83,7 @@ func configure_slot(p_group: String, p_index: int, p_title: String, p_tire_data:
 	tire_data = p_tire_data
 	title_label.text = p_title
 	if tire_data.is_empty():
-		compound_label.text = "VACÍO"
+		compound_label.text = _I18n.t("tires.status.empty")
 		status_label.text = "—"
 		wear_meter.visible = false
 	else:
@@ -93,10 +94,10 @@ func configure_slot(p_group: String, p_index: int, p_title: String, p_tire_data:
 		var life := 1.0 - wear
 		var punctured := bool(st.get("punctured", false))
 		var rim_bent := float(st.get("rim_damage", 0.0)) > 0.15
-		status_label.text = "PINCHADA" if punctured else ("LLANTA DAÑADA" if rim_bent else ("ID #%d" % int(tire_data.get("id", 0))))
+		status_label.text = _I18n.t("tires.status.punctured") if punctured else (_I18n.t("tires.status.rim_damaged") if rim_bent else ("ID #%d" % int(tire_data.get("id", 0))))
 		_Theme.apply_label(status_label, "danger" if (punctured or rim_bent) else "muted", 10, true, punctured or rim_bent)
 		wear_meter.visible = true
-		wear_meter.set_meter("Vida", life, "%d%%" % int(roundf(life * 100.0)), false)
+		wear_meter.set_meter(_I18n.t("garage.life_short"), life, "%d%%" % int(roundf(life * 100.0)), false)
 	_refresh_border()
 
 

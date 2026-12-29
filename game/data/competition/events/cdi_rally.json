@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "event_id": "cdi_rally",
-  "event_name": "Caminos del Inca",
+  "event_name": "@events.cdi_rally",
   "competition_profile": {
     "simulator_mode": "endurance_rally_v2",
     "profiles_path": "res://data/competition/cdi_blacklist_profiles.json",
@@ -15,14 +15,41 @@
     "rejoin_penalty_ms": 600000
   },
   "base_date": "2026-11-18",
-  "stages_explicit_order": ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4", "cdi_stage5", "cdi_stage6", "cdi_stage7", "cdi_stage8"],
+  "stages_explicit_order": [
+    "cdi_stage1",
+    "cdi_stage2",
+    "cdi_stage3",
+    "cdi_stage4",
+    "cdi_stage5",
+    "cdi_stage6",
+    "cdi_stage7",
+    "cdi_stage8"
+  ],
   "itinerary_default": {
     "days": [
       {
-        "label": "Día 1",
+        "label": "@events.days.day_1",
         "date": "2026-11-18",
-        "starts": ["08:00", "08:20", "09:15", "09:40", "16:30", "17:00", "17:55", "18:25"],
-        "stage_ids": ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4", "cdi_stage5", "cdi_stage6", "cdi_stage7", "cdi_stage8"]
+        "starts": [
+          "08:00",
+          "08:20",
+          "09:15",
+          "09:40",
+          "16:30",
+          "17:00",
+          "17:55",
+          "18:25"
+        ],
+        "stage_ids": [
+          "cdi_stage1",
+          "cdi_stage2",
+          "cdi_stage3",
+          "cdi_stage4",
+          "cdi_stage5",
+          "cdi_stage6",
+          "cdi_stage7",
+          "cdi_stage8"
+        ]
       }
     ]
   },
@@ -51,11 +78,25 @@
       "medium_precipitation",
       "heavy_precipitation"
     ],
-    "within_stage_allowed_steps": [-1, 0, 1],
-    "between_stages_allowed_steps": [-2, -1, 0, 1, 2]
+    "within_stage_allowed_steps": [
+      -1,
+      0,
+      1
+    ],
+    "between_stages_allowed_steps": [
+      -2,
+      -1,
+      0,
+      1,
+      2
+    ]
   },
   "tire_rules": {
-    "allowed_compound_ids": ["gravel_normal", "asphalt_dry", "asphalt_mixed"],
+    "allowed_compound_ids": [
+      "gravel_normal",
+      "asphalt_dry",
+      "asphalt_mixed"
+    ],
     "default_compound_id": "gravel_normal",
     "compound_label_overrides": {
       "gravel_normal": {
@@ -72,7 +113,13 @@
       }
     }
   },
-  "service": {"after_stage_ids": ["cdi_stage2", "cdi_stage4", "cdi_stage6"]},
+  "service": {
+    "after_stage_ids": [
+      "cdi_stage2",
+      "cdi_stage4",
+      "cdi_stage6"
+    ]
+  },
   "setup_windows": [
     {
       "before_stage_id": "cdi_stage1",

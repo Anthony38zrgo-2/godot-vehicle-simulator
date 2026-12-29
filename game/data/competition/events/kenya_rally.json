@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "event_id": "kenya_rally",
-  "event_name": "Rally Safari de Kenia",
+  "event_name": "@events.kenya_rally",
   "season": "2026",
   "base_date": "2026-07-11",
   "base_latitude_deg": -1.2921,
@@ -21,7 +21,7 @@
     "mode": "two_day",
     "days": [
       {
-        "label": "Sábado",
+        "label": "@events.days.saturday",
         "date": "2026-07-11",
         "starts": [
           "08:00",
@@ -37,7 +37,7 @@
         ]
       },
       {
-        "label": "Domingo",
+        "label": "@events.days.sunday",
         "date": "2026-07-12",
         "starts": [
           "08:00",

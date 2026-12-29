@@ -700,7 +700,7 @@ func _populate_ss_summary(state: Dictionary, workshop_available: bool, allow_nex
 		ss_time_value.text = clock(player_stage_ms)
 		ss_time_value.add_theme_color_override("font_color", c_white)
 	else:
-		ss_time_value.text = "DNF"
+		ss_time_value.text = _I18n.t("results.dnf")
 		ss_time_value.add_theme_color_override("font_color", c_danger)
 
 	# 3. Diferencia con la punta (1º) o ventaja con el 2º si el jugador es 1º
@@ -955,7 +955,8 @@ func _present_final(state: Dictionary) -> void:
 		row.team = _localize_team_text(str(row.get("team", "")))
 	var points: Dictionary = state.get("event_points", {})
 	var mode_name: String = str(state.get("session_mode", "rally"))
-	var event_name: String = str(state.get("event_name", "Rally de Rusia"))
+	var raw_event_name: Variant = state.get("event_name", "@events.russia_rally")
+	var event_name: String = _I18n.resolve_text(raw_event_name, _I18n.t("hud.russia_rally"))
 	if event_name == "Rally de Rusia":
 		event_name = _I18n.t("hud.russia_rally")
 	var total_stages: int = int(state.get("event_total", 10))
@@ -1160,8 +1161,9 @@ func _event_title(state: Dictionary) -> String:
 	var sched: Dictionary = state.get("event_schedule", {})
 	var when := ""
 	if not sched.is_empty():
-		when = " · %s %s" % [str(sched.get("day_label", "")), str(sched.get("start", ""))]
-	return "RESULTADOS · Especial %d/%d · %s%s · Clasificación general" % [num, total, sid, when]
+		var day_txt := _I18n.resolve_text(sched.get("day_label", ""))
+		when = " · %s %s" % [day_txt, str(sched.get("start", ""))]
+	return _I18n.t("results.event_title", {"num": num, "total": total, "sid": sid, "suffix": when})
 
 
 func _next_label(state: Dictionary) -> String:
@@ -1183,26 +1185,26 @@ func _next_disabled(state: Dictionary) -> bool:
 func _event_notice(state: Dictionary) -> String:
 	if bool(state.get("single_stage_mode", false)):
 		var sid := _stage_id(state)
-		return "Especial %s completada. Modo Single Stage finalizado. Usa «Reintentar tramo» para reiniciar o «Nuevo Rally» para volver al menú." % sid
+		return _I18n.t("results.notice_single_done", {"sid": sid})
 	if state.has("event_stage_id"):
 		var sid := _stage_id(state)
 		var sched: Dictionary = state.get("event_schedule", {})
 		var next_info := ""
 		if bool(state.get("event_next_is_service", false)):
-			next_info = " Área de servicio antes de la próxima especial."
+			next_info = _I18n.t("results.notice_service_next")
 		elif not bool(state.get("event_is_last", false)):
-			next_info = " Próxima especial: Stage %d." % (_stage_number(state) + 1)
+			next_info = _I18n.t("results.notice_next_stage", {"num": _stage_number(state) + 1})
 		else:
-			next_info = " Última especial completada: selecciona «Ver resultado final» para la clasificación definitiva."
-		var base := "Especial %s completada y cronometrada oficialmente." % sid
+			next_info = _I18n.t("results.notice_last_stage")
+		var base := _I18n.t("results.notice_official_timed", {"sid": sid})
 		if not sched.is_empty():
-			base += " Horario %s %s." % [str(sched.get("day_label", "")), str(sched.get("start", ""))]
+			var day_txt := _I18n.resolve_text(sched.get("day_label", ""))
+			base += _I18n.t("results.notice_schedule", {"day": day_txt, "time": str(sched.get("start", ""))})
 		if bool(state.get("event_player_retired", state.get("player_retired", false))):
-			var r_pen := int(state.get("rejoin_penalty_s", 300))
-			base += " Se ha registrado abandono: aplica reenganche (+%d s) para la siguiente especial." % r_pen
+			base += _I18n.t("results.notice_dnf_rejoin")
 		if not str(state.get("error", "")).is_empty():
 			base += "  " + str(state.get("error", ""))
 		return base + next_info
 	if bool(state.get("player_retired", false)):
-		return "El intento de práctica finaliza al abandonar. Usa 'Reintentar especial' para reiniciar con la misma configuración."
-	return "Continuar avanza a la siguiente prueba conservando tiempos acumulados; reintentar reinicia la especial de práctica."
+		return _I18n.t("results.notice_practice_dnf")
+	return _I18n.t("results.notice_continue_default")

@@ -63,6 +63,18 @@ const BOTTOM_LEFT_H := 168.0
 var snapshot: Dictionary = {}
 var thermal_config: Dictionary = {}
 var palette: RetroHudConfig = RetroHudConfig.new()
+
+
+func _enter_tree() -> void:
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	queue_redraw()
 var _damage_icons: Dictionary = {}
 var _damage_capsule_style: StyleBoxFlat = null
 var _tach_right_margin: float = 24.0
@@ -421,7 +433,12 @@ func _draw_split_progress_bar(rect: Rect2, sector_count: int, sector_deltas: Arr
 
 func _draw_tires(rect: Rect2) -> void:
 	var wheels: Array = snapshot.get("wheels", [])
-	var codes := ["FL", "FR", "RL", "RR"]
+	var codes := [
+		_I18n.t("hud.wheels.fl"),
+		_I18n.t("hud.wheels.fr"),
+		_I18n.t("hud.wheels.rl"),
+		_I18n.t("hud.wheels.rr"),
+	]
 	var gap := 6.0
 	var cell_w := (rect.size.x - gap) * 0.5
 	var cell_h := (rect.size.y - gap) * 0.5
@@ -445,7 +462,7 @@ func _draw_tires(rect: Rect2) -> void:
 		Cmr2Style.draw_box_text(
 			self,
 			Rect2(x + 54.0, y + 3.0, cell_w - 60.0, 13.0),
-			number(wheel.get("pressure_kpa_gauge")) + " kPa",
+			number(wheel.get("pressure_kpa_gauge")) + " " + _I18n.t("hud.units.kpa"),
 			11,
 			Cmr2Style.TEXT_WHITE,
 			true,
@@ -502,7 +519,7 @@ func _draw_tires(rect: Rect2) -> void:
 		Cmr2Style.draw_box_text(
 			self,
 			Rect2(x + 48.0, y + 60.0, cell_w - 52.0, 15.0),
-			number(wheel.get("tread_c")) + " °C",
+			number(wheel.get("tread_c")) + " " + _I18n.t("hud.units.celsius"),
 			12,
 			tread_color,
 			true,
@@ -535,7 +552,8 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 			fuel_color = Cmr2Style.AMBER_ACCENT
 
 	Cmr2Style.draw_box_text(self, Rect2(rect.position.x + pad, rect.position.y + 7.0, 56.0, 14.0), _I18n.t("hud.fuel"), 12, Cmr2Style.TEXT_WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, FONT_LABEL)
-	var fuel_text := ("%.1f L" % rem) if rem >= 0.0 else "-- L"
+	var unit_l := _I18n.t("hud.units.liters")
+	var fuel_text := ("%.1f %s" % [rem, unit_l]) if rem >= 0.0 else ("-- %s" % unit_l)
 	Cmr2Style.draw_box_text(self, Rect2(rect.position.x + pad + 50.0, rect.position.y + 6.0, inner_w - 50.0, 16.0), fuel_text, 13, fuel_color if has_fuel else Cmr2Style.TEXT_MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT, FONT_DATA_BOLD)
 
 	var seg_count := 10
@@ -567,19 +585,21 @@ func _draw_fuel_and_engine(rect: Rect2) -> void:
 
 	var water_c := float(engine.get("block", {}).get("temperature_c", -1.0)) if air_cooled else float(water.get("temperature_c", -1.0))
 	var temperature_color: Color = indicators.get("engine_temperature_color", Cmr2Style.TEXT_STANDING)
+	var unit_c := _I18n.t("hud.units.celsius")
 	_draw_vital_column(
 		Rect2(rect.position.x + 6.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
 		_I18n.t("hud.engine") if air_cooled else _I18n.t("hud.water"),
-		("%d °C" % roundi(water_c)) if water_c >= 0.0 else "-- °C",
+		("%d %s" % [roundi(water_c), unit_c]) if water_c >= 0.0 else ("-- %s" % unit_c),
 		temperature_color
 	)
 
 	var oil_bar := float(indicators.get("oil_bar", -1.0))
 	var oil_color: Color = indicators.get("oil_color", Cmr2Style.TEXT_STANDING)
+	var unit_b := _I18n.t("hud.units.bar_short")
 	_draw_vital_column(
 		Rect2(divider_x + 4.0, rect.position.y + 62.0, half_w - 10.0, rect.size.y - 72.0),
 		_I18n.t("hud.oil"),
-		("%.1f b" % oil_bar) if oil_bar >= 0.0 else "-- b",
+		("%.1f %s" % [oil_bar, unit_b]) if oil_bar >= 0.0 else ("-- %s" % unit_b),
 		oil_color
 	)
 

@@ -12,6 +12,18 @@ var _asphalt_km := 0.0
 var _total_km := 0.0
 
 
+func _ready() -> void:
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	queue_redraw()
+
+
 func configure(manager: RallyEventManager) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
@@ -95,7 +107,8 @@ func _draw() -> void:
 			surface_color = _ASPHALT
 		_text(stages, Vector2(columns[0], y), 17, ink)
 		_text(surface_label, Vector2(columns[1], y), 17, surface_color)
-		_text(("%.1f" % block.km).replace(".", ",") + " km", Vector2(columns[2], y), 17, ink)
+		var km_str := ("%.1f" % block.km).replace(".", ",") if _I18n.get_locale() == "es" else ("%.1f" % block.km)
+		_text(km_str + " km", Vector2(columns[2], y), 17, ink)
 
 
 func _draw_slice(center: Vector2, radius: float, start: float, fraction: float, color: Color) -> void:

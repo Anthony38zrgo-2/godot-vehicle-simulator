@@ -4,6 +4,7 @@ extends PanelContainer
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
 
 var vehicle_name_label: Label
@@ -76,7 +77,7 @@ func set_vehicle_summary(display_name: String, drivetrain_text: String, mass_kg:
 	_apply_style()
 	vehicle_name_label.text = display_name.to_upper()
 	drivetrain_label.text = drivetrain_text
-	mass_label.text = "Masa: %.0f kg" % mass_kg
+	mass_label.text = _I18n.t("hud.mass_kg", {"kg": "%.0f" % mass_kg})
 
 
 func set_damage_entries(entries: Array[Dictionary]) -> void:

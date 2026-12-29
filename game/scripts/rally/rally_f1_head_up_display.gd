@@ -56,6 +56,19 @@ func _ready() -> void:
 	theme = hud_theme
 	vehicle = get_node_or_null(vehicle_path) as RallyEscortVehicle
 	_sync_retro_hud_powertrain()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if retro_hud != null:
+		update_retro_hud()
+		retro_hud.queue_redraw()
+	if formula_panels != null:
+		formula_panels.queue_redraw()
 
 
 func set_vehicle(target_vehicle: RallyEscortVehicle) -> void:
@@ -282,7 +295,7 @@ func status_color(source: Color) -> Color:
 func _temperature(value: Variant) -> String:
 	if value == null or not (value is int or value is float) or not is_finite(float(value)):
 		return "--"
-	return str(roundi(float(value))) + "°C"
+	return str(roundi(float(value))) + _I18n.t("hud.units.celsius")
 
 
 func update_driving_controls() -> void:

@@ -44,7 +44,7 @@ func prepare() -> bool:
 	if days.is_empty() or intro.is_empty() or map_data.is_empty():
 		return false
 
-	var raw_day := str(days[0]["label"]).to_upper()
+	var raw_day := _I18n.resolve_text(days[0]["label"]).to_upper()
 	if _I18n.get_locale() == "en" and raw_day.begins_with("DÍA "):
 		_day = "DAY " + raw_day.substr(4)
 	else:

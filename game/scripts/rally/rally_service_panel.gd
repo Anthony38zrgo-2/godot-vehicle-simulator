@@ -6,6 +6,7 @@ const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _Calc := preload("res://scripts/ui/services/service_repair_calculator.gd")
 const _Catalog := preload("res://scripts/ui/services/menu_catalog_service.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _MeterScript := preload("res://ui/atoms/ui_progress_meter.gd")
 
 const SERVICE_BG_PATH := "res://assets/rally/garage/service_repairs_inca.jpg"
@@ -31,6 +32,22 @@ var cost_rim := 5
 func _init() -> void:
 	PARTS = _Calc.get_parts_dict()
 	WASH_MINUTES = int(_Catalog.get_service_parts().get("wash_minutes", 5))
+
+
+func _wheel_codes() -> Array[String]:
+	return [
+		_I18n.t("hud.wheels.fl"),
+		_I18n.t("hud.wheels.fr"),
+		_I18n.t("hud.wheels.rl"),
+		_I18n.t("hud.wheels.rr"),
+	]
+
+
+func _localize_weather_name(raw_name: String) -> String:
+	var key := raw_name.strip_edges().to_lower()
+	if key.is_empty():
+		return raw_name
+	return _I18n.t("weather.names." + key, {}, raw_name)
 
 
 func _load_bg_texture() -> Texture2D:
@@ -118,7 +135,7 @@ func open(car, event_manager, window: Dictionary) -> void:
 
 	# Cabecera minimalista
 	var title := Label.new()
-	title.text = "ÁREA DE SERVICIO"
+	title.text = _I18n.t("service.title")
 	title.add_theme_font_override("font", _Tokens.get_font("logo_inline"))
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", c_white)
@@ -147,7 +164,7 @@ func open(car, event_manager, window: Dictionary) -> void:
 	panel.add_child(time_header)
 
 	var time_caption := Label.new()
-	time_caption.text = "TIEMPO DE SERVICIO"
+	time_caption.text = _I18n.t("service.time_header")
 	time_caption.add_theme_font_override("font", _Tokens.get_font("subtitle"))
 	time_caption.add_theme_font_size_override("font_size", 12)
 	time_caption.add_theme_color_override("font_color", c_muted)
@@ -189,6 +206,7 @@ func open(car, event_manager, window: Dictionary) -> void:
 	mech_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mech_section.add_theme_constant_override("separation", 4)
 
+	PARTS = _Calc.get_parts_dict()
 	var damage: Dictionary = vehicle.damage_snapshot()
 	var thermal: VehicleThermalModel = vehicle.simulation.thermal_model
 	for key in PARTS:
@@ -199,18 +217,19 @@ func open(car, event_manager, window: Dictionary) -> void:
 			continue
 		var amount := float(damage.get(key, 0.0)) if key in ["engine", "radiator", "air_cooling", "transmission", "headlights"] else (1.0 if bool(damage.get("visual", {}).get(key, false)) else 0.0)
 		_add_row(mech_section, key, str(PARTS[key][0]), amount, float(PARTS[key][1]))
+	var w_codes := _wheel_codes()
 	for i in 4:
-		var code: String = ["DI", "DD", "TI", "TD"][i]
+		var code: String = w_codes[i]
 		var wear := float(vehicle.simulation.thermal_model.brake_wear_fraction[i])
 		var collision := float(vehicle.simulation.brake_collision_loss[i])
-		_add_row(mech_section, "brake_%d" % i, "Freno " + code, 1.0 - (1.0 - wear) * (1.0 - collision), 15.0)
-		_add_row(mech_section, "alignment_%d" % i, "Suspensión " + code, float(vehicle.simulation.alignment_collision_damage[i]), 12.0)
+		_add_row(mech_section, "brake_%d" % i, _I18n.t("service.brake_wheel", {"wheel": code}), 1.0 - (1.0 - wear) * (1.0 - collision), 15.0)
+		_add_row(mech_section, "alignment_%d" % i, _I18n.t("service.suspension_wheel", {"wheel": code}), float(vehicle.simulation.alignment_collision_damage[i]), 12.0)
 
 	if vehicle.simulation.dirt.is_dirty():
 		_add_wash_row(mech_section)
 
 	if mech_section.get_child_count() > 0:
-		repair_list.add_child(_make_section_header("MECÁNICA Y CARROCERÍA", c_accent))
+		repair_list.add_child(_make_section_header(_I18n.t("service.section_mechanical"), c_accent))
 		repair_list.add_child(mech_section)
 
 	# Sección 2: Neumáticos (dañados interactivos + resumen compacto de sanos)
@@ -219,12 +238,12 @@ func open(car, event_manager, window: Dictionary) -> void:
 	tire_section.add_theme_constant_override("separation", 6)
 	var has_tire_info := _build_tire_repairs(tire_section)
 	if has_tire_info:
-		repair_list.add_child(_make_section_header("NEUMÁTICOS", c_accent))
+		repair_list.add_child(_make_section_header(_I18n.t("service.section_tires"), c_accent))
 		repair_list.add_child(tire_section)
 
 	if rows.is_empty() and tire_actions.is_empty() and wash_box == null:
 		var healthy := Label.new()
-		healthy.text = "Vehículo en perfecto estado — sin reparaciones pendientes."
+		healthy.text = _I18n.t("service.perfect_condition")
 		healthy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		healthy.add_theme_font_override("font", _Tokens.get_font("regular"))
 		healthy.add_theme_font_size_override("font_size", 12)
@@ -239,14 +258,14 @@ func open(car, event_manager, window: Dictionary) -> void:
 	panel.add_child(footer_line)
 
 	var footer_hint := Label.new()
-	footer_hint.text = "Exceso: +%d s por min · Pinchazo %d min · Rin %d min" % [penalty_per_minute, cost_inflate, cost_rim]
+	footer_hint.text = _I18n.t("service.overrun_hint", {"sec": penalty_per_minute, "pmin": cost_inflate, "rmin": cost_rim})
 	footer_hint.add_theme_font_override("font", _Tokens.get_font("regular"))
 	footer_hint.add_theme_font_size_override("font_size", 10)
 	footer_hint.add_theme_color_override("font_color", Color(c_muted, 0.85))
 	panel.add_child(footer_hint)
 
 	commit = Button.new()
-	commit.text = "CONFIRMAR Y CONTINUAR"
+	commit.text = _I18n.t("service.confirm_continue")
 	_Theme.apply_tone_button(commit, "gold", 16, 20, 10)
 	commit.pressed.connect(_commit)
 	panel.add_child(commit)
@@ -314,14 +333,14 @@ func _weather_text() -> String:
 	var nxt := "—"
 	if em.cursor >= 0 and em.cursor < em.weather_schedule.size():
 		var cw := RallyWeatherScheduler.get_stage_dominant_weather(em.weather_schedule[em.cursor])
-		cur = "%s %0.0f°C" % [str(cw.get("name", "")), float(cw.get("temp_c", 18.0))]
+		cur = "%s %0.0f%s" % [_localize_weather_name(str(cw.get("name", ""))), float(cw.get("temp_c", 18.0)), _I18n.t("hud.units.celsius")]
 	if em.cursor + 1 >= 0 and em.cursor + 1 < em.stage_forecasts.size():
 		var nw: Dictionary = (em.stage_forecasts[em.cursor + 1] as Dictionary).get("weather", {})
-		nxt = "%s %0.0f°C" % [str(nw.get("name", "")), float(nw.get("temp_c", 15.0))]
+		nxt = "%s %0.0f%s" % [_localize_weather_name(str(nw.get("name", ""))), float(nw.get("temp_c", 15.0)), _I18n.t("hud.units.celsius")]
 	elif em.cursor + 1 >= 0 and em.cursor + 1 < em.weather_schedule.size():
 		var nw2 := RallyWeatherScheduler.get_stage_dominant_weather(em.weather_schedule[em.cursor + 1])
-		nxt = "%s %0.0f°C" % [str(nw2.get("name", "")), float(nw2.get("temp_c", 15.0))]
-	return "Clima actual: %s  ·  Siguiente: %s" % [cur, nxt]
+		nxt = "%s %0.0f%s" % [_localize_weather_name(str(nw2.get("name", ""))), float(nw2.get("temp_c", 15.0)), _I18n.t("hud.units.celsius")]
+	return _I18n.t("service.weather_line", {"cur": cur, "next": nxt})
 
 
 func _build_tire_repairs(list: VBoxContainer) -> bool:
@@ -329,7 +348,7 @@ func _build_tire_repairs(list: VBoxContainer) -> bool:
 		return false
 	vehicle.sync_tire_inventory()
 	var inv: RallyTireInventory = vehicle.tire_inventory
-	var wheel_codes := ["FL", "FR", "RL", "RR"]
+	var wheel_codes := _wheel_codes()
 	var healthy_mounted_parts: Array[String] = []
 	var healthy_spares := 0
 	var healthy_stock := 0
@@ -338,7 +357,7 @@ func _build_tire_repairs(list: VBoxContainer) -> bool:
 	for i in mini(inv.mounted.size(), 4):
 		var tire: Dictionary = inv.mounted[i]
 		if _tire_needs_attention(inv, tire):
-			_add_tire_row(list, "Montada " + wheel_codes[i], tire)
+			_add_tire_row(list, _I18n.t("service.mounted_prefix", {"wheel": wheel_codes[i]}), tire)
 			damaged_count += 1
 		else:
 			var wear := float((tire.get("state", {}) as Dictionary).get("wear_fraction", 0.0)) * 100.0
@@ -347,7 +366,7 @@ func _build_tire_repairs(list: VBoxContainer) -> bool:
 	for i in inv.spares.size():
 		var tire: Dictionary = inv.spares[i]
 		if _tire_needs_attention(inv, tire):
-			_add_tire_row(list, "Maletera #%d" % (i + 1), tire)
+			_add_tire_row(list, _I18n.t("service.trunk_slot", {"n": i + 1}), tire)
 			damaged_count += 1
 		else:
 			healthy_spares += 1
@@ -355,21 +374,21 @@ func _build_tire_repairs(list: VBoxContainer) -> bool:
 	for i in inv.service_stock.size():
 		var tire: Dictionary = inv.service_stock[i]
 		if _tire_needs_attention(inv, tire):
-			_add_tire_row(list, "Parque #%d" % (i + 1), tire)
+			_add_tire_row(list, _I18n.t("service.stock_slot", {"n": i + 1}), tire)
 			damaged_count += 1
 		else:
 			healthy_stock += 1
 
 	var summary_lines: Array[String] = []
 	if not healthy_mounted_parts.is_empty():
-		summary_lines.append("Montados OK: " + " · ".join(healthy_mounted_parts))
+		summary_lines.append(_I18n.t("service.mounted_ok") + " · ".join(healthy_mounted_parts))
 	var reserve_parts: Array[String] = []
 	if healthy_spares > 0:
-		reserve_parts.append("%d maletera" % healthy_spares)
+		reserve_parts.append(_I18n.t("service.trunk_count", {"n": healthy_spares}))
 	if healthy_stock > 0:
-		reserve_parts.append("%d parque" % healthy_stock)
+		reserve_parts.append(_I18n.t("service.stock_count", {"n": healthy_stock}))
 	if not reserve_parts.is_empty():
-		summary_lines.append("Reserva sana: " + " · ".join(reserve_parts))
+		summary_lines.append(_I18n.t("service.reserve_healthy") + " · ".join(reserve_parts))
 
 	if not summary_lines.is_empty():
 		var ok_lbl := Label.new()
@@ -389,13 +408,13 @@ func _tire_needs_attention(inv: RallyTireInventory, tire: Dictionary) -> bool:
 
 func _tire_status(inv: RallyTireInventory, tire: Dictionary) -> String:
 	if inv.is_carcass_destroyed(tire):
-		return "Destalonado"
+		return _I18n.t("service.tire_blown")
 	if inv.is_punctured(tire) and inv.is_rim_damaged(tire):
-		return "Pinchado + Rin"
+		return _I18n.t("service.tire_punctured_rim")
 	if inv.is_punctured(tire):
-		return "Pinchado"
+		return _I18n.t("service.tire_punctured")
 	if inv.is_rim_damaged(tire):
-		return "Rin dañado"
+		return _I18n.t("service.tire_rim_damaged")
 	return "OK"
 
 
@@ -420,14 +439,15 @@ func _add_tire_row(list: VBoxContainer, slot_label: String, tire: Dictionary) ->
 	hbox.add_child(text_col)
 
 	var name_lbl := Label.new()
-	name_lbl.text = "%s · #%d (%s)" % [slot_label, tire_id, cid.replace("_", " ").capitalize()]
+	var comp_label := RallyTireCompound.compound_label(cid, false)
+	name_lbl.text = "%s · #%d (%s)" % [slot_label, tire_id, comp_label]
 	name_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
 	name_lbl.add_theme_font_size_override("font_size", 12)
 	name_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	text_col.add_child(name_lbl)
 
 	var meta_lbl := Label.new()
-	meta_lbl.text = "%s · Desgaste %0.0f%%" % [status, wear]
+	meta_lbl.text = _I18n.t("service.tire_wear", {"status": status, "pct": "%0.0f" % wear})
 	meta_lbl.add_theme_font_override("font", _Tokens.get_font("regular"))
 	meta_lbl.add_theme_font_size_override("font_size", 10)
 	meta_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
@@ -435,7 +455,7 @@ func _add_tire_row(list: VBoxContainer, slot_label: String, tire: Dictionary) ->
 
 	if is_dest:
 		var dest_lbl := Label.new()
-		dest_lbl.text = "IRREPARABLE"
+		dest_lbl.text = _I18n.t("service.irreparable")
 		dest_lbl.add_theme_color_override("font_color", _Tokens.get_color("status_danger"))
 		dest_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
 		dest_lbl.add_theme_font_size_override("font_size", 10)
@@ -443,14 +463,14 @@ func _add_tire_row(list: VBoxContainer, slot_label: String, tire: Dictionary) ->
 	else:
 		if is_punc:
 			var cb := _make_repair_checkbox()
-			cb.text = "Inflar (%dm)" % cost_inflate
+			cb.text = _I18n.t("service.inflate_btn", {"min": cost_inflate})
 			cb.add_theme_font_override("font", _Tokens.get_font("medium"))
 			cb.add_theme_font_size_override("font_size", 11)
 			hbox.add_child(cb)
 			tire_actions.append({"kind": "inflate", "tire_id": tire_id, "minutes": cost_inflate, "box": cb})
 		if is_rim:
 			var cb2 := _make_repair_checkbox()
-			cb2.text = "Rin (%dm)" % cost_rim
+			cb2.text = _I18n.t("service.rim_btn", {"min": cost_rim})
 			cb2.add_theme_font_override("font", _Tokens.get_font("medium"))
 			cb2.add_theme_font_size_override("font_size", 11)
 			hbox.add_child(cb2)
@@ -503,7 +523,7 @@ func _add_wash_row(list: VBoxContainer) -> void:
 	list.add_child(hbox)
 
 	wash_box = _make_repair_checkbox()
-	wash_box.text = "Lavado de carrocería"
+	wash_box.text = _I18n.t("service.body_wash")
 	wash_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wash_box.add_theme_font_override("font", _Tokens.get_font("medium"))
 	wash_box.add_theme_font_size_override("font_size", 12)
@@ -564,9 +584,9 @@ func _refresh() -> void:
 		if time_bar.has_method("set_fill_color"):
 			time_bar.set_fill_color(_Tokens.get_color("status_danger") if excess > 0 else _Tokens.get_color("accent_rally"))
 	if excess > 0:
-		summary.text = "%d / %.0f min · +%d s pen." % [total, limit_minutes, penalty_s]
+		summary.text = _I18n.t("service.time_overrun", {"used": total, "budget": "%.0f" % limit_minutes, "pen": penalty_s})
 	else:
-		summary.text = "%d / %.0f min · Restan %d min" % [total, limit_minutes, remaining]
+		summary.text = _I18n.t("service.time_remaining", {"used": total, "budget": "%.0f" % limit_minutes, "rem": remaining})
 	if not save_error.is_empty():
 		summary.text += "\n" + save_error
 	summary.add_theme_color_override("font_color", _Tokens.get_color("status_danger") if excess > 0 or not save_error.is_empty() else _Tokens.get_color("status_success"))

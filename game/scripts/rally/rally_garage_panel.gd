@@ -193,21 +193,30 @@ func _ready() -> void:
 	if input_controller != null and not input_controller.garage_menu_requested.is_connected(open_garage):
 		input_controller.garage_menu_requested.connect(open_garage)
 	if vehicle == null:
-		database_status = "Vehículo no encontrado"
+		database_status = _I18n.t("garage.notices.vehicle_not_found")
 		push_error(database_status)
 		return
 	var opened := database.open_database()
 	database_ready = bool(opened.get("ok", false))
-	database_status = "" if database_ready else str(opened.get("error", "Error SQLite"))
+	database_status = "" if database_ready else str(opened.get("error", _I18n.t("garage.notices.sqlite_error")))
 	if not database_ready:
 		push_error("Rally setup database: " + database_status)
+	_I18n.subscribe(_on_locale_changed)
 	_resize_canvas()
 
 
 func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
 	if _strategy_board != null and is_instance_valid(_strategy_board):
 		_strategy_board.clear_board()
 	database.close_database()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _modal_input != null:
+		_modal_input.placeholder_text = _I18n.t("garage.profiles_placeholder")
+	if visible:
+		_sync_ui()
 
 
 func _notification(what: int) -> void:
@@ -365,7 +374,7 @@ func _build_ui_tree() -> void:
 	_strategy_tab.fit_fuel_requested.connect(_fit_fuel_to_stage)
 	_strategy_tab.all_compound_selected.connect(func(cid: String) -> void:
 		if not _may_service_tires():
-			_show_notice("Asistencia bloqueada en tramo: cambia ruedas desde Pausa.", true)
+			_show_notice(_I18n.t("garage.notices.service_locked_stage"), true)
 		elif compound_change_allowed:
 			_pool_plan_dirty = false
 			for corner in ["FL", "FR", "RL", "RR"]:
@@ -374,7 +383,7 @@ func _build_ui_tree() -> void:
 	)
 	_strategy_tab.corner_compound_cycled.connect(func(corner: String) -> void:
 		if not _may_service_tires():
-			_show_notice("Asistencia bloqueada en tramo: cambia ruedas desde Pausa.", true)
+			_show_notice(_I18n.t("garage.notices.service_locked_stage"), true)
 		elif compound_change_allowed:
 			_pool_plan_dirty = false
 			var ids := _available_compound_ids()
@@ -385,7 +394,7 @@ func _build_ui_tree() -> void:
 	)
 	_strategy_tab.spare_count_changed.connect(func(cnt: int) -> void:
 		if not _may_service_tires():
-			_show_notice("Asistencia bloqueada en tramo.", true)
+			_show_notice(_I18n.t("garage.notices.service_locked_short"), true)
 		else:
 			_pool_plan_dirty = false
 			draft_spare_wheels = clampi(cnt, 0, 2)
@@ -552,7 +561,7 @@ func _build_overlays() -> void:
 	_Theme.apply_label(_modal_msg_lbl, "primary", 12, false, false)
 	m_v.add_child(_modal_msg_lbl)
 	_modal_input = LineEdit.new()
-	_modal_input.placeholder_text = "Nombre del reglaje..."
+	_modal_input.placeholder_text = _I18n.t("garage.profiles_placeholder")
 	_modal_input.text_changed.connect(func(t: String) -> void: modal_text = t)
 	_modal_input.text_submitted.connect(func(_t: String) -> void: _run_modal("accept"))
 	m_v.add_child(_modal_input)
@@ -564,13 +573,13 @@ func _build_overlays() -> void:
 	m_btns.add_theme_constant_override("separation", 12)
 	m_v.add_child(m_btns)
 	var m_cancel := Button.new()
-	m_cancel.text = "CANCELAR"
+	m_cancel.text = _I18n.t("garage.modal_cancel")
 	m_cancel.custom_minimum_size = Vector2(130, 40)
 	_Theme.apply_tone_button(m_cancel, "chrome", 14, 12, 6)
 	m_cancel.pressed.connect(func() -> void: _run_modal("cancel"))
 	m_btns.add_child(m_cancel)
 	var m_ok := Button.new()
-	m_ok.text = "ACEPTAR"
+	m_ok.text = _I18n.t("garage.modal_accept")
 	m_ok.custom_minimum_size = Vector2(140, 40)
 	_Theme.apply_tone_button(m_ok, "gold", 14, 12, 6)
 	m_ok.pressed.connect(func() -> void: _run_modal("accept"))
@@ -701,7 +710,7 @@ func close_garage(apply_changes: bool, confirmed_discard: bool = false) -> void:
 	if not visible:
 		return
 	if mandatory_confirmation and not apply_changes and not _can_return_to_strategy:
-		_show_notice("Confirma reglajes para continuar.", true)
+		_show_notice(_I18n.t("garage.notices.confirm_setup"), true)
 		return
 	if not apply_changes and _has_unapplied_changes() and not confirmed_discard:
 		profile_dropdown_open = false
@@ -727,17 +736,17 @@ func close_garage(apply_changes: bool, confirmed_discard: bool = false) -> void:
 			or (not _is_pool_mode() and new_tires_service)
 		)
 		if tire_modified and not _may_service_tires():
-			_show_notice("Asistencia bloqueada en tramo: cambia ruedas desde Pausa.", true)
+			_show_notice(_I18n.t("garage.notices.service_locked_stage"), true)
 			return
 		var available_ids := _available_compound_ids()
 		if tire_modified:
 			for corner in ["FL", "FR", "RL", "RR"]:
 				if not str(draft_wheel_compounds.get(corner, "")) in available_ids:
-					_show_notice("Compuesto no permitido en este evento.", true)
+					_show_notice(_I18n.t("garage.notices.compound_not_allowed"), true)
 					return
 		var applied := vehicle.apply_setup_values(setup_to_apply)
 		if not bool(applied.get("ok", false)):
-			_show_notice(str(applied.get("error", "Error al aplicar.")), true)
+			_show_notice(str(applied.get("error", _I18n.t("garage.notices.apply_error"))), true)
 			return
 		if tire_modified:
 			var svc_result: Variant
@@ -746,7 +755,7 @@ func close_garage(apply_changes: bool, confirmed_discard: bool = false) -> void:
 			else:
 				svc_result = vehicle.service_tire_inventory(draft_wheel_compounds, draft_spare_wheels, new_tires_service)
 			if svc_result is Dictionary and not bool((svc_result as Dictionary).get("ok", true)):
-				_show_notice(str((svc_result as Dictionary).get("error", "Error en inventario de neumaticos.")), true)
+				_show_notice(str((svc_result as Dictionary).get("error", _I18n.t("garage.notices.tire_inventory_error"))), true)
 				return
 			_sync_draft_pool_from_inventory()
 		confirmed_setup = {
@@ -1036,9 +1045,9 @@ func can_pool_drop_from_id(src_id: int, slot_kind: String, slot_index: int) -> D
 	if not _is_pool_mode():
 		return {"ok": false, "error": ""}
 	if not _may_service_tires():
-		return {"ok": false, "error": "Asistencia bloqueada en tramo: intercambia ruedas desde Pausa."}
+		return {"ok": false, "error": _I18n.t("garage.notices.service_locked_stage")}
 	if not compound_change_allowed:
-		return {"ok": false, "error": "Cambio de neumaticos bloqueado en esta parada."}
+		return {"ok": false, "error": _I18n.t("garage.notices.tire_locked_stop")}
 	if src_id <= 0:
 		return {"ok": false, "error": ""}
 	var src_loc := _find_draft_pool_loc(src_id)
@@ -1057,29 +1066,29 @@ func can_pool_drop_from_id(src_id: int, slot_kind: String, slot_index: int) -> D
 		if slot_index < 0 or slot_index >= draft_mounted_ids.size():
 			return {"ok": false, "error": ""}
 		if inv.is_carcass_destroyed(src_td):
-			return {"ok": false, "error": "Rueda #%d destalonada: no se puede montar." % src_id}
+			return {"ok": false, "error": _I18n.t("garage.notices.wheel_blown", {"id": src_id})}
 		if not str(src_td.get("compound_id", "")) in allowed_ids:
-			return {"ok": false, "error": "Compuesto no permitido en este evento."}
+			return {"ok": false, "error": _I18n.t("garage.notices.compound_not_allowed")}
 	elif slot_kind == "spare":
 		var cap := _tire_capacity()
 		if slot_index < 0 or slot_index >= cap:
 			return {"ok": false, "error": ""}
 		if slot_index >= draft_spare_ids.size():
 			if src_kind == "mounted":
-				return {"ok": false, "error": "El coche siempre debe llevar 4 ruedas montadas."}
+				return {"ok": false, "error": _I18n.t("garage.notices.must_have_four")}
 		elif src_kind == "mounted" and not dst_td.is_empty():
 			if inv.is_carcass_destroyed(dst_td):
-				return {"ok": false, "error": "Rueda #%d destalonada: no se puede montar." % target_id}
+				return {"ok": false, "error": _I18n.t("garage.notices.wheel_blown", {"id": target_id})}
 			if not str(dst_td.get("compound_id", "")) in allowed_ids:
-				return {"ok": false, "error": "Compuesto no permitido en este evento."}
+				return {"ok": false, "error": _I18n.t("garage.notices.compound_not_allowed")}
 	elif slot_kind == "stock":
 		if target_id < 0:
 			return {"ok": false, "error": ""}
 		if src_kind == "mounted" and not dst_td.is_empty():
 			if inv.is_carcass_destroyed(dst_td):
-				return {"ok": false, "error": "Rueda #%d destalonada: no se puede montar." % target_id}
+				return {"ok": false, "error": _I18n.t("garage.notices.wheel_blown", {"id": target_id})}
 			if not str(dst_td.get("compound_id", "")) in allowed_ids:
-				return {"ok": false, "error": "Compuesto no permitido en este evento."}
+				return {"ok": false, "error": _I18n.t("garage.notices.compound_not_allowed")}
 	else:
 		return {"ok": false, "error": ""}
 	return {"ok": true, "error": ""}
@@ -1124,15 +1133,15 @@ func _pool_interact(slot_kind: String, slot_index: int) -> void:
 	if not _is_pool_mode():
 		return
 	if not _may_service_tires():
-		_show_notice("Asistencia bloqueada en tramo: intercambia ruedas desde Pausa.", true)
+		_show_notice(_I18n.t("garage.notices.service_locked_stage"), true)
 		return
 	if not compound_change_allowed:
-		_show_notice("Cambio de neumaticos bloqueado en esta parada.", true)
+		_show_notice(_I18n.t("garage.notices.tire_locked_stop"), true)
 		return
 	var target_id := _draft_pool_tire_id(slot_kind, slot_index)
 	if selected_pool_tire_id < 0:
 		if target_id < 0:
-			_show_notice("Selecciona primero una rueda del parque o montaje.")
+			_show_notice(_I18n.t("garage.notices.select_wheel_first"))
 			return
 		selected_pool_tire_id = target_id
 		_sync_ui()
@@ -1152,10 +1161,10 @@ func _unload_spare_slot(spare_index: int) -> void:
 	if not _is_pool_mode():
 		return
 	if not _may_service_tires():
-		_show_notice("Asistencia bloqueada en tramo.", true)
+		_show_notice(_I18n.t("garage.notices.service_locked_short"), true)
 		return
 	if not compound_change_allowed:
-		_show_notice("Cambio de neumaticos bloqueado en esta parada.", true)
+		_show_notice(_I18n.t("garage.notices.tire_locked_stop"), true)
 		return
 	if spare_index < 0 or spare_index >= draft_spare_ids.size():
 		return
@@ -1531,7 +1540,7 @@ func _select_lsd_preset(preset_id: int) -> void:
 func _apply_draft_values(next: Dictionary) -> void:
 	var result := vehicle.apply_setup_values(next)
 	if not bool(result.get("ok", false)):
-		_show_notice(str(result.get("error", "Error de ajuste.")), true)
+		_show_notice(str(result.get("error", _I18n.t("garage.notices.adjust_error"))), true)
 	else:
 		draft_values = result.values
 		if not bool(draft_values.get("garage.lsd", 0.0)) and selected_field_path.begins_with(RallySetupCatalog.DIFFERENTIAL_PREFIX):
@@ -1552,7 +1561,7 @@ func _reset_single_field(path: String) -> void:
 	if is_equal_approx(base_val, float(draft_values.get(path, base_val))):
 		return
 	_update_value(path, base_val)
-	_show_notice("Valor inicial restaurado.")
+	_show_notice(_I18n.t("garage.notices.stock_value_restored"))
 
 
 func _fit_fuel_to_stage() -> void:
@@ -1560,7 +1569,7 @@ func _fit_fuel_to_stage() -> void:
 	var needed_litres := maxf(stage_km * ESTIMATED_FUEL_BURN_L_PER_KM * 1.20, 8.0)
 	var target_kg := needed_litres * _fuel_density()
 	_update_value("fuel.initial_kg", target_kg)
-	_show_notice("Combustible ajustado al tramo (+20%% margen): %.1f L" % (float(draft_values.get("fuel.initial_kg", target_kg)) / _fuel_density()))
+	_show_notice(_I18n.t("garage.notices.fuel_fitted", {"liters": "%.1f" % (float(draft_values.get("fuel.initial_kg", target_kg)) / _fuel_density())}))
 
 
 func _apply_surface_preset(preset_id: String) -> void:
@@ -1578,10 +1587,10 @@ func _apply_surface_preset(preset_id: String) -> void:
 			if bool(applied.get("ok", false)):
 				draft_values = applied.values
 				active_setup_id = -1
-				active_setup_name = str(p.get("title", "BASE")).replace("BASE ", "")
-				_show_notice("Aplicada %s" % str(p.get("title", "")).to_lower())
+				active_setup_name = str(p.get("title", _I18n.t("garage.notices.base_label"))).replace("BASE ", "")
+				_show_notice(_I18n.t("garage.notices.base_applied", {"name": str(p.get("title", "")).to_lower()}))
 			else:
-				_show_notice(str(applied.get("error", "Error al aplicar base.")), true)
+				_show_notice(str(applied.get("error", _I18n.t("garage.notices.base_apply_error"))), true)
 			return
 
 
@@ -1614,13 +1623,13 @@ func _run_button(action: String) -> void:
 		"reset":
 			draft_values = vehicle.simulation.setup_design_values.duplicate(true)
 			active_setup_id = -1
-			active_setup_name = "BASE"
+			active_setup_name = _I18n.t("garage.notices.base_label")
 			var restored := vehicle.apply_setup_values(draft_values)
 			if bool(restored.get("ok", false)):
 				draft_values = restored.values
-				_show_notice("Reglaje base restaurado.")
+				_show_notice(_I18n.t("garage.notices.base_restored"))
 			else:
-				_show_notice(str(restored.get("error", "Error al restaurar.")), true)
+				_show_notice(str(restored.get("error", _I18n.t("garage.notices.restore_error"))), true)
 		"cancel":
 			if mandatory_confirmation and not _can_return_to_strategy:
 				_set_page(3)
@@ -1686,7 +1695,7 @@ func _build_savable_setup_values() -> Dictionary:
 
 func _save_selected_setup() -> void:
 	if not database_ready:
-		_show_notice("SQLite no disponible", true)
+		_show_notice(_I18n.t("garage.notices.sqlite_unavailable"), true)
 		return
 	var target_id := selected_setup_id
 	var target_name := active_setup_name
@@ -1699,33 +1708,33 @@ func _save_selected_setup() -> void:
 				break
 	if target_id < 0:
 		modal_mode = "name"
-		modal_text = active_setup_name if not (active_setup_name in ["REGLAJE ACTUAL", "BASE", "DE SERIE", "GRAVA / MIXTO", "ASFALTO LISO", "LLUVIA / BACHES"]) else ""
+		modal_text = active_setup_name if not (active_setup_name in ["REGLAJE ACTUAL", "CURRENT SETUP", "BASE", "DE SERIE", "GRAVA / MIXTO", "ASFALTO LISO", "LLUVIA / BACHES"]) else ""
 		return
 	var result := database.update_setup(_database_context(), target_id, target_name, _build_savable_setup_values())
 	if bool(result.get("ok", false)):
 		active_setup_id = target_id
 		active_setup_name = target_name
-		_show_notice("Guardado: " + target_name)
+		_show_notice(_I18n.t("garage.notices.saved", {"name": target_name}))
 		_refresh_setups()
 	else:
-		_show_notice(str(result.get("error", "Error al guardar.")), true)
+		_show_notice(str(result.get("error", _I18n.t("garage.notices.save_error"))), true)
 
 
 func _commit_new_setup() -> void:
 	var setup_name := modal_text.strip_edges()
 	if setup_name.is_empty():
-		_show_notice("Ingresa un nombre.", true)
+		_show_notice(_I18n.t("garage.notices.enter_name"), true)
 		return
 	if not database_ready:
 		modal_mode = ""
-		_show_notice("SQLite no disponible", true)
+		_show_notice(_I18n.t("garage.notices.sqlite_unavailable"), true)
 		return
 	var result := database.create_setup(_database_context(), setup_name, _build_savable_setup_values())
 	modal_mode = ""
 	if bool(result.get("ok", false)):
 		active_setup_id = int(result.get("id", -1))
 		active_setup_name = setup_name
-		_show_notice("Creado: " + setup_name)
+		_show_notice(_I18n.t("garage.notices.created", {"name": setup_name}))
 		_refresh_setups()
 		for index in setup_rows.size():
 			if int(setup_rows[index].get("id", -1)) == active_setup_id:
@@ -1733,16 +1742,16 @@ func _commit_new_setup() -> void:
 				selected_setup_id = active_setup_id
 				break
 	else:
-		_show_notice(str(result.get("error", "Error al crear.")), true)
+		_show_notice(str(result.get("error", _I18n.t("garage.notices.create_error"))), true)
 
 
 func _load_selected_setup() -> void:
 	if selected_setup_id < 0:
-		_show_notice("Selecciona un perfil.", true)
+		_show_notice(_I18n.t("garage.notices.select_profile"), true)
 		return
 	var result := database.load_setup(_database_context(), selected_setup_id)
 	if not bool(result.get("ok", false)):
-		_show_notice(str(result.get("error", "Error al cargar.")), true)
+		_show_notice(str(result.get("error", _I18n.t("garage.notices.load_error"))), true)
 		return
 	var raw_stored: Dictionary = (result as Dictionary).get("values", {})
 	var stored := raw_stored.duplicate(true)
@@ -1758,15 +1767,15 @@ func _load_selected_setup() -> void:
 	var available_ids := _available_compound_ids()
 	for corner in stored_compounds:
 		if not str(stored_compounds[corner]) in available_ids:
-			_show_notice("Compuesto no permitido en este evento.", true)
+			_show_notice(_I18n.t("garage.notices.compound_not_allowed"), true)
 			return
 	var applied := vehicle.apply_setup_values(stored)
 	if not bool(applied.get("ok", false)):
-		_show_notice(str(applied.get("error", "Error al aplicar.")), true)
+		_show_notice(str(applied.get("error", _I18n.t("garage.notices.apply_error"))), true)
 		return
 	if not stored_compounds.is_empty():
 		if not _may_service_tires() or not compound_change_allowed:
-			_show_notice("Reglaje mecanico cargado; estrategia de ruedas bloqueada aqui.")
+			_show_notice(_I18n.t("garage.notices.mech_loaded_tires_locked"))
 		else:
 			for corner in stored_compounds:
 				draft_wheel_compounds[corner] = stored_compounds[corner]
@@ -1776,14 +1785,14 @@ func _load_selected_setup() -> void:
 		_pool_plan_dirty = false
 	draft_values = applied.values
 	active_setup_id = selected_setup_id
-	active_setup_name = str(result.get("name", "REGLAJE"))
+	active_setup_name = str(result.get("name", _I18n.t("garage.notices.setup_label")))
 	if not (not stored_compounds.is_empty() and (not _may_service_tires() or not compound_change_allowed)):
-		_show_notice("Cargado: " + active_setup_name)
+		_show_notice(_I18n.t("garage.notices.loaded", {"name": active_setup_name}))
 
 
 func _begin_delete_setup() -> void:
 	if selected_setup_id < 0:
-		_show_notice("Selecciona un perfil.", true)
+		_show_notice(_I18n.t("garage.notices.select_profile"), true)
 		return
 	modal_mode = "delete"
 	_sync_ui()
@@ -1795,11 +1804,11 @@ func _delete_selected_setup() -> void:
 	if bool(result.get("ok", false)):
 		if active_setup_id == selected_setup_id:
 			active_setup_id = -1
-			active_setup_name = "REGLAJE ACTUAL"
-		_show_notice("Eliminado.")
+			active_setup_name = _I18n.t("garage.current_setup")
+		_show_notice(_I18n.t("garage.notices.deleted"))
 		_refresh_setups()
 	else:
-		_show_notice(str(result.get("error", "Error al eliminar.")), true)
+		_show_notice(str(result.get("error", _I18n.t("garage.notices.delete_error"))), true)
 
 
 func _database_context() -> Dictionary:
@@ -1927,7 +1936,9 @@ func _ensure_stage_briefing() -> void:
 
 func _get_stage_weather_text() -> String:
 	var raw := stage_weather_label.strip_edges()
-	return raw.to_upper() if not raw.is_empty() else "SOLEADO"
+	if raw.is_empty():
+		return _I18n.t("weather.names.soleado").to_upper()
+	return _I18n.t("weather.names." + raw.to_lower(), {}, raw).to_upper()
 
 
 func _effective_stage_length_m() -> float:
@@ -1993,13 +2004,13 @@ func _tire_status_info(inv: RallyTireInventory, tire_info: Dictionary) -> Dictio
 	if inv == null or tire_info.is_empty():
 		return {"tag": "OK", "color": c_dim}
 	if inv.is_carcass_destroyed(tire_info):
-		return {"tag": "DESTALONADO", "color": c_danger}
+		return {"tag": _I18n.t("tires.status.blown"), "color": c_danger}
 	if inv.is_punctured(tire_info) and inv.is_rim_damaged(tire_info):
-		return {"tag": "FUGA + ARO", "color": c_danger}
+		return {"tag": _I18n.t("tires.status.leak_rim"), "color": c_danger}
 	if inv.is_punctured(tire_info):
-		return {"tag": "FUGA", "color": c_danger}
+		return {"tag": _I18n.t("tires.status.leak"), "color": c_danger}
 	if inv.is_rim_damaged(tire_info):
-		return {"tag": "ARO", "color": c_gold}
+		return {"tag": _I18n.t("tires.status.rim"), "color": c_gold}
 	return {"tag": "OK", "color": c_dim}
 
 

@@ -333,7 +333,7 @@ class BulkDropZone extends Control:
 			draw_string(
 				FONT_TITLE,
 				Vector2(8.0, size.y - 12.0),
-				"SOLTAR: APLICAR A LOS 4 MONTADOS",
+				_I18n.t("tires.board.drop_apply_all"),
 				HORIZONTAL_ALIGNMENT_CENTER,
 				size.x - 16.0,
 				12,

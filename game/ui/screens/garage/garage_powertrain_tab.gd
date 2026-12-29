@@ -82,8 +82,9 @@ func _ensure_nodes() -> void:
 	_lsd_controls.add_child(ramp_hint)
 	_lsd_presets = OptionButton.new()
 	_lsd_presets.custom_minimum_size.y = 34.0
-	for preset: Array in RallySetupCatalog.LSD_PRESETS:
-		_lsd_presets.add_item("%s · %d° / %d°" % [preset[0], preset[1], preset[2]], _lsd_presets.item_count + 1)
+	for p_idx in RallySetupCatalog.LSD_PRESETS.size():
+		var preset: Array = RallySetupCatalog.LSD_PRESETS[p_idx]
+		_lsd_presets.add_item("%s · %d° / %d°" % [RallySetupCatalog.lsd_preset_name(p_idx), preset[1], preset[2]], p_idx + 1)
 	_lsd_presets.item_selected.connect(func(index: int) -> void:
 		field_selected.emit(RallySetupCatalog.LSD_PRESET_PATH)
 		lsd_preset_selected.emit(_lsd_presets.get_item_id(index))
@@ -108,7 +109,7 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 		_lsd_presets.add_theme_color_override("font_color", _Tokens.get_color("text_gold_soft"))
 	_lsd_description.visible = preset_id > 0
 	if preset_id > 0:
-		_lsd_description.text = RallySetupCatalog.LSD_PRESETS[preset_id - 1][3]
+		_lsd_description.text = RallySetupCatalog.lsd_preset_description(preset_id - 1)
 	var r := _Tokens.get_radius("default")
 	var c_accent := _Tokens.get_color("accent_rally")
 	var c_gold_hi := _Tokens.get_color("text_gold_soft")
@@ -169,7 +170,7 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 		var wheel_radius: float = maxf(pm.front_wheel_radius_m if pm.front_torque_split >= 0.5 else pm.rear_wheel_radius_m, 0.15)
 		for idx in pm.gear_ratios.size():
 			var gr := absf(float(pm.gear_ratios[idx]))
-			gears.append({"label": "%dª" % (idx + 1), "ratio": gr, "kmh": _Presenter.gear_top_kmh(max_rpm, gr, final_drive, wheel_radius)})
+			gears.append({"label": _I18n.t("garage.gear_ordinal", {"n": idx + 1}), "ratio": gr, "kmh": _Presenter.gear_top_kmh(max_rpm, gr, final_drive, wheel_radius)})
 		if absf(pm.reverse_ratio) > 0.01:
 			var rev_r := absf(float(pm.reverse_ratio))
 			gears.append({"label": "R", "ratio": rev_r, "kmh": _Presenter.gear_top_kmh(max_rpm, rev_r, final_drive, wheel_radius)})

@@ -62,7 +62,7 @@ func populate_stage_cards(target_vbox: VBoxContainer, state: Dictionary, clock_c
 		var rank_color := c_gold if stage_rank == 1 else (c_silver if stage_rank == 2 else (c_bronze if stage_rank == 3 else c_text))
 		target_vbox.add_child(_make_card(_I18n.t("results.stage_pos_card"), "P%d" % stage_rank, _I18n.t("results.of_classified", {"n": total_classified}), rank_color, c_dim))
 	else:
-		target_vbox.add_child(_make_card(_I18n.t("results.stage_pos_card"), "DNF", _I18n.t("results.no_stage_pos"), c_danger, c_dim))
+		target_vbox.add_child(_make_card(_I18n.t("results.stage_pos_card"), _I18n.t("results.dnf"), _I18n.t("results.no_stage_pos"), c_danger, c_dim))
 
 	# 3. Clasificación General
 	if not retired and player_total_ms != null:
@@ -73,7 +73,9 @@ func populate_stage_cards(target_vbox: VBoxContainer, state: Dictionary, clock_c
 
 	# 4. Estado y Sanciones
 	if penalty_ms > 0:
-		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.penalty_applied", {"sec": "%.0f" % (float(penalty_ms) / 1000.0)}), str(player_row.get("status", "")), c_danger, c_dim))
+		var raw_status := str(player_row.get("status", ""))
+		var localized_status := _I18n.t("hud.status." + raw_status, {}, raw_status)
+		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.penalty_applied", {"sec": "%.0f" % (float(penalty_ms) / 1000.0)}), localized_status, c_danger, c_dim))
 	elif retired:
 		target_vbox.add_child(_make_card(_I18n.t("results.incidents_card"), _I18n.t("results.dnf_registered"), _I18n.t("results.rejoin_note"), c_danger, c_dim))
 	else:

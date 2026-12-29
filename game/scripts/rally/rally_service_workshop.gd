@@ -3,6 +3,7 @@ extends VBoxContainer
 const Tire3DViewScript := preload("res://scripts/rally/rally_tire_3d_view.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
+const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
 const WHEELS := Tire3DViewScript.WHEELS
 const NAMES := ["FL", "FR", "RL", "RR", "RADIADOR", "", ""]
@@ -31,6 +32,34 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	theme = RallyUITheme.build_menu_theme()
 	_build()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if is_inside_tree():
+		_build()
+
+
+func _slot_display_name(index: int) -> String:
+	match index:
+		0: return _I18n.t("hud.wheels.fl")
+		1: return _I18n.t("hud.wheels.fr")
+		2: return _I18n.t("hud.wheels.rl")
+		3: return _I18n.t("hud.wheels.rr")
+		4: return _I18n.t("hud.radiator")
+		_: return ""
+
+
+func _localized_cooling_label(raw_label: String) -> String:
+	if raw_label == "VENTILACIÓN":
+		return _I18n.t("hud.ventilation")
+	if raw_label == "RADIADOR":
+		return _I18n.t("hud.radiator")
+	return raw_label
 
 func tire_at(index: int) -> Dictionary:
 	var inv = host.session.vehicle.tire_inventory
@@ -63,7 +92,7 @@ func _build() -> void:
 	if category == "wheels":
 		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(290, 415), false, copies, SubViewport.UPDATE_ONCE)
 		_place(car, 0.50, 0.51, Vector2(290, 415))
-		_section_heading("MALETERA", 0.11, 0.04, 204.0)
+		_section_heading(_I18n.t("workshop.trunk"), 0.11, 0.04, 204.0)
 		for x in [0.22, 0.78]:
 			_add_vertical_divider(x)
 		var coords := [
@@ -78,26 +107,26 @@ func _build() -> void:
 		for index in [0, 1, 2, 3, 5, 6]:
 			var tire := tire_at(index)
 			var tile := _slot(index, "", coords[index], not tire.is_empty() and _tire_has_problem(tire), SLOT_SIZE)
-			_populate_wheel_card(tile, index, NAMES[index], tire)
-		var bin := _slot(9, "DESCARTAR", Vector2(0.89, 0.52), false, Vector2(176, 190))
+			_populate_wheel_card(tile, index, _slot_display_name(index), tire)
+		var bin := _slot(9, _I18n.t("workshop.discard"), Vector2(0.89, 0.52), false, Vector2(176, 190))
 		_style_discard_slot(bin)
 		_add_axle_pressure_bar(false)
 		_refresh_pressure_cost_label()
 	else:
-		_section_heading("MALETERA", 0.14, 0.04, 224.0)
+		_section_heading(_I18n.t("workshop.trunk"), 0.14, 0.04, 224.0)
 		_add_vertical_divider(0.28)
 		var car := Tire3DViewScript.create_vehicle_top_view(host.session.vehicle, Vector2(220, 290), false, copies, SubViewport.UPDATE_ONCE)
 		_place(car, 0.54, 0.48, Vector2(220, 290))
 		if tool_available(7):
-			var quick_cost := "+30 s" if host.opened_from_results else "+30 s extra"
-			_tool_slot(7, "RÁPIDA · 1 USO", "+20%% salud · %s" % quick_cost, Vector2(0.14, 0.295), Color("eadcc0"))
+			var quick_cost := "+30 s" if host.opened_from_results else _I18n.t("workshop.extra_30s")
+			_tool_slot(7, _I18n.t("workshop.quick_kit"), _I18n.t("workshop.quick_health", {"extra": quick_cost}), Vector2(0.14, 0.295), Color("eadcc0"))
 		else:
-			_caption("Rápida: agotada", 0.14, 0.295)
+			_caption(_I18n.t("workshop.quick_depleted"), 0.14, 0.295)
 		if tool_available(8):
-			var heavy_cost := "+60 s" if host.opened_from_results else "+60 s extra"
-			_tool_slot(8, "GRAVE · 1 USO", "+50%% salud · %s" % heavy_cost, Vector2(0.14, 0.755), Color("f28b87"))
+			var heavy_cost := "+60 s" if host.opened_from_results else _I18n.t("workshop.extra_60s")
+			_tool_slot(8, _I18n.t("workshop.heavy_kit"), _I18n.t("workshop.heavy_health", {"extra": heavy_cost}), Vector2(0.14, 0.755), Color("f28b87"))
 		else:
-			_caption("Grave: agotada", 0.14, 0.755)
+			_caption(_I18n.t("workshop.heavy_depleted"), 0.14, 0.755)
 		var tm = host.session.vehicle.simulation.thermal_model
 		var sim = host.session.vehicle.simulation
 		var air_cooled := bool(tm.engine_config.get("air_cooled", false))
@@ -109,14 +138,14 @@ func _build() -> void:
 		var brake_health := roundi(clampf(1.0 - host.get_brake_collision_damage(), 0.0, 1.0) * 100.0)
 		var brake_sub := _damaged_corners_text(sim.brake_collision_loss)
 		var brakes_slot := _slot(SLOT_BRAKES, "", Vector2(0.84, 0.34), false, Vector2(220, 84))
-		_populate_system_slot(brakes_slot, brake_health, "FRENOS", brake_sub)
+		_populate_system_slot(brakes_slot, brake_health, _I18n.t("workshop.brakes"), brake_sub)
 		var align_health := roundi(clampf(1.0 - host.get_alignment_damage(), 0.0, 1.0) * 100.0)
 		var align_sub := _damaged_corners_text(sim.alignment_collision_damage)
 		var align_slot := _slot(SLOT_ALIGNMENT, "", Vector2(0.84, 0.62), false, Vector2(220, 84))
-		_populate_system_slot(align_slot, align_health, "ALINEACIÓN", align_sub)
+		_populate_system_slot(align_slot, align_health, _I18n.t("workshop.alignment"), align_sub)
 		if not host.opened_from_results and host.session.vehicle.headlights_damaged():
 			var lights_slot := _slot(SLOT_HEADLIGHTS, "", Vector2(0.54, 0.42), false, Vector2(220, 84))
-			_populate_system_slot(lights_slot, 0, "FAROS", "Cualquier kit · +30 s")
+			_populate_system_slot(lights_slot, 0, _I18n.t("workshop.headlights"), _I18n.t("workshop.any_kit_30s"))
 		_add_thermal_strip(0.64, 0.91, -1.0 if air_cooled else tm.water_temperature_c, tm.oil_temperature_c, tm.engine_block_temperature_c)
 	info = Label.new()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -146,7 +175,7 @@ func _add_axle_pressure_bar(is_front: bool) -> void:
 	panel.add_child(hbox)
 
 	var path := "garage.front_pressure" if is_front else "garage.rear_pressure"
-	var label_text := "Presión del." if is_front else "Presión tras."
+	var label_text := _I18n.t("workshop.front_pressure") if is_front else _I18n.t("workshop.rear_pressure")
 	var slider_row := _SliderRowScript.new()
 	slider_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cur_kpa: float = host.get_axle_pressure_kpa(is_front)
@@ -200,7 +229,7 @@ func _refresh_pressure_cost_label() -> void:
 			(lbl as Label).text = "+30 s"
 			(lbl as Label).add_theme_color_override("font_color", _Tokens.get_color("accent_alert"))
 		else:
-			(lbl as Label).text = "+30 s / eje"
+			(lbl as Label).text = _I18n.t("workshop.pressure_penalty")
 			(lbl as Label).add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 
 
@@ -278,7 +307,7 @@ func _populate_wheel_card(tile: Button, index: int, slot_label: String, tire: Di
 	vbox.add_child(sep)
 
 	var health_lbl := Label.new()
-	health_lbl.text = "#%d · Salud %d%%" % [int(tire.get("id", 0)), _tire_health_pct(tire)]
+	health_lbl.text = _I18n.t("workshop.id_health", {"id": int(tire.get("id", 0)), "pct": _tire_health_pct(tire)})
 	health_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	health_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	RallyUITheme.style_label(health_lbl, "white", 13, true, false)
@@ -330,7 +359,7 @@ func _populate_radiator_slot(btn: Button, health_pct: int, cooling_label: String
 	vbox.add_theme_constant_override("separation", 2)
 	margin.add_child(vbox)
 	var title_lbl := Label.new()
-	title_lbl.text = cooling_label
+	title_lbl.text = _localized_cooling_label(cooling_label)
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
@@ -338,7 +367,7 @@ func _populate_radiator_slot(btn: Button, health_pct: int, cooling_label: String
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 	vbox.add_child(title_lbl)
 	var val_lbl := Label.new()
-	val_lbl.text = ("Daño %d%%" % (100 - health_pct)) if cooling_label == "VENTILACIÓN" else ("Salud %d%%" % health_pct)
+	val_lbl.text = _I18n.t("workshop.damage_pct", {"pct": 100 - health_pct}) if cooling_label == "VENTILACIÓN" else _I18n.t("workshop.health_pct", {"pct": health_pct})
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
@@ -379,7 +408,7 @@ func _populate_system_slot(btn: Button, health_pct: int, title_text: String, det
 	title_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
 	vbox.add_child(title_lbl)
 	var val_lbl := Label.new()
-	val_lbl.text = "Salud %d%%" % health_pct
+	val_lbl.text = _I18n.t("workshop.health_pct", {"pct": health_pct})
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val_lbl.add_theme_font_override("font", _Tokens.get_font("data_bold_tight"))
@@ -400,8 +429,8 @@ func _damaged_corners_text(values: Array) -> String:
 	var affected: Array[String] = []
 	for i in mini(values.size(), 4):
 		if float(values[i]) > 0.005:
-			affected.append(NAMES[i])
-	return "Sin daño" if affected.is_empty() else " · ".join(affected)
+			affected.append(_slot_display_name(i))
+	return _I18n.t("workshop.no_damage") if affected.is_empty() else " · ".join(affected)
 
 
 func _repair_target_damage(slot_index: int) -> float:
@@ -431,9 +460,9 @@ func _add_thermal_strip(x: float, y: float, water_c: float, oil_c: float, engine
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
 	var items := [
-		{"k": "AGUA", "v": "%.0f °C" % water_c},
-		{"k": "ACEITE", "v": "%.0f °C" % oil_c},
-		{"k": "MOTOR", "v": "%.0f °C" % engine_c},
+		{"k": _I18n.t("workshop.water"), "v": "%.0f %s" % [water_c, _I18n.t("hud.units.celsius")]},
+		{"k": _I18n.t("workshop.oil"), "v": "%.0f %s" % [oil_c, _I18n.t("hud.units.celsius")]},
+		{"k": _I18n.t("workshop.engine"), "v": "%.0f %s" % [engine_c, _I18n.t("hud.units.celsius")]},
 	]
 	if water_c < 0.0:
 		items.remove_at(0)
@@ -664,11 +693,11 @@ func _tire_damage_tags(tire: Dictionary) -> Array[String]:
 	var s: Dictionary = tire.get("state", {})
 	var tags: Array[String] = []
 	if float(s.get("leak_per_second", 0.0)) > 0.0 or float(s.get("pressure_loss_fraction", 0.0)) > 0.85 or float(s.get("carcass_failure", 0.0)) >= 0.99:
-		tags.append("Pinchada")
+		tags.append(_I18n.t("workshop.tire_punctured"))
 	if RallyEscortVehicle.tire_is_unseated(s):
-		tags.append("Destalonada")
+		tags.append(_I18n.t("workshop.tire_blown"))
 	if float(s.get("rim_deformation", 0.0)) > 0.005:
-		tags.append("Rin dañado")
+		tags.append(_I18n.t("workshop.tire_rim"))
 	return tags
 
 func _tire_has_problem(tire: Dictionary) -> bool:
@@ -684,13 +713,13 @@ func _tire_type_label(tire: Dictionary) -> String:
 	var is_asphalt := bool(info.get("is_asphalt_tire", false))
 	var is_wet := cid.contains("wet")
 	if for_gravel and is_asphalt:
-		return "Mixto · Lluvia" if is_wet else "Mixto"
+		return _I18n.t("workshop.comp_mixed_wet") if is_wet else _I18n.t("workshop.comp_mixed")
 	if for_gravel:
-		return "Grava · Lluvia" if is_wet else "Grava"
+		return _I18n.t("workshop.comp_gravel_wet") if is_wet else _I18n.t("workshop.comp_gravel")
 	if is_asphalt:
-		return "Asfalto · Lluvia" if is_wet else "Asfalto"
+		return _I18n.t("workshop.comp_asphalt_wet") if is_wet else _I18n.t("workshop.comp_asphalt")
 	if cid.contains("snow"):
-		return "Nieve"
+		return _I18n.t("workshop.comp_snow")
 	return host._compound_label(cid, true)
 
 func _build_tire_info_overlay(tire: Dictionary) -> PanelContainer:
@@ -721,7 +750,7 @@ func _build_tire_info_overlay(tire: Dictionary) -> PanelContainer:
 	panel.add_child(vbox)
 
 	var health_lbl := Label.new()
-	health_lbl.text = "#%d · Salud %d%%" % [int(tire.get("id", 0)), _tire_health_pct(tire)]
+	health_lbl.text = _I18n.t("workshop.id_health", {"id": int(tire.get("id", 0)), "pct": _tire_health_pct(tire)})
 	health_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	health_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	RallyUITheme.style_label(health_lbl, "white", 13, true, false)
@@ -759,7 +788,7 @@ func _view(dimensions: Vector2, wheel: bool) -> SubViewportContainer:
 	)
 
 func _condition(tire: Dictionary) -> String:
-	var lines := "#%d · Salud %d%%\n%s" % [int(tire.get("id", 0)), _tire_health_pct(tire), _tire_type_label(tire)]
+	var lines := "%s\n%s" % [_I18n.t("workshop.id_health", {"id": int(tire.get("id", 0)), "pct": _tire_health_pct(tire)}), _tire_type_label(tire)]
 	for tag in _tire_damage_tags(tire):
 		lines += "\n" + tag
 	return lines
@@ -794,15 +823,15 @@ func activate() -> void:
 			elif target_id == "cooling" and host.session.has_method("on_quick_repair_radiator_requested"):
 				ok = bool(host.session.on_quick_repair_radiator_requested(heavy))
 			if ok:
-				var repair_message := "Frenos reparados" if target_id == "brakes" else ("Alineación reparada" if target_id == "alignment" else ("Ventilación reparada" if host.cooling_damage_label() == "VENTILACIÓN" else "Radiador reparado"))
+				var repair_message := _I18n.t("workshop.repaired_brakes") if target_id == "brakes" else (_I18n.t("workshop.repaired_alignment") if target_id == "alignment" else (_I18n.t("workshop.repaired_ventilation") if host.cooling_damage_label() == "VENTILACIÓN" else _I18n.t("workshop.repaired_radiator")))
 				var extra_ms := 60000 if heavy else 30000
 				if target_id == "headlights":
-					host.notice = "Faros reparados · +30 s. Caja consumida."
+					host.notice = _I18n.t("workshop.repaired_headlights_msg")
 				elif host.opened_from_results:
-					host.notice = "%s · +%d s. Caja consumida." % [repair_message, 60 if heavy else 30]
+					host.notice = _I18n.t("workshop.repaired_extra_msg", {"part": repair_message, "sec": 60 if heavy else 30})
 				else:
 					host.mark_service_change(extra_ms)
-					host.notice = "%s · Caja consumida (+%d s al reanudar)." % [repair_message, host.get_pending_resume_penalty_seconds()]
+					host.notice = _I18n.t("workshop.repaired_resume_msg", {"part": repair_message, "sec": host.get_pending_resume_penalty_seconds()})
 				if target_id != "headlights":
 					host.persist()
 				if host.has_method("refresh_damage_strip"):
@@ -811,7 +840,7 @@ func activate() -> void:
 		elif selected == 9:
 			var id: int = tire_at(source).id
 			var dialog := ConfirmationDialog.new()
-			dialog.dialog_text = "¿Descartar repuesto #%d?" % id
+			dialog.dialog_text = _I18n.t("workshop.confirm_discard_spare", {"id": id})
 			add_child(dialog)
 			dialog.confirmed.connect(func():
 				if host.session.vehicle.discard_spare(id):

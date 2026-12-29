@@ -9,12 +9,28 @@ const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 signal spare_count_selected(count: int)
 
 var _mass_label: Label
+var _trunk_title: Label
+var _stock_title: Label
 var _count_buttons: Array[Button] = []
 var _initialized: bool = false
 
 
 func _ready() -> void:
 	_ensure_nodes()
+	_I18n.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	_I18n.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if _trunk_title != null:
+		_trunk_title.text = _I18n.t("strategy.trunk_title")
+	if _stock_title != null:
+		_stock_title.text = _I18n.t("strategy.reserve_title")
+	for c in _count_buttons.size():
+		_count_buttons[c].text = _I18n.t("strategy.spare_btn", {"n": c})
 
 
 func _ensure_nodes() -> void:
@@ -40,11 +56,11 @@ func _ensure_nodes() -> void:
 	var trunk_head := HBoxContainer.new()
 	trunk_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trunk_vbox.add_child(trunk_head)
-	var trunk_title := Label.new()
-	trunk_title.text = _I18n.t("strategy.trunk_title")
-	trunk_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_Theme.apply_label(trunk_title, "muted", 14, false, true)
-	trunk_head.add_child(trunk_title)
+	_trunk_title = Label.new()
+	_trunk_title.text = _I18n.t("strategy.trunk_title")
+	_trunk_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_Theme.apply_label(_trunk_title, "muted", 14, false, true)
+	trunk_head.add_child(_trunk_title)
 	_mass_label = Label.new()
 	_mass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_Theme.apply_label(_mass_label, "accent", 11, true, true)
@@ -70,12 +86,12 @@ func _ensure_nodes() -> void:
 	var stock_panel := _make_box_panel(Rect2(404, 430, 442, 238), c_surf, c_border, r)
 	stock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stock_panel)
-	var s_title := Label.new()
-	s_title.text = _I18n.t("strategy.reserve_title")
-	s_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_Theme.apply_label(s_title, "muted", 15, false, true)
-	s_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stock_panel.add_child(s_title)
+	_stock_title = Label.new()
+	_stock_title.text = _I18n.t("strategy.reserve_title")
+	_stock_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_Theme.apply_label(_stock_title, "muted", 15, false, true)
+	_stock_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stock_panel.add_child(_stock_title)
 
 	var rules := Label.new()
 	rules.position = Vector2(72, 630)
