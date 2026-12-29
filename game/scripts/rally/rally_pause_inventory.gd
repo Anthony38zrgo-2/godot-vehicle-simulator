@@ -4,6 +4,7 @@ signal results_workshop_closed
 var opened_from_results := false
 
 const HudPanelsScript := preload("res://scripts/rally/formula_hud_panels.gd")
+const _Glass := preload("res://ui/atoms/ui_menu_glass.gd")
 const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
@@ -119,6 +120,8 @@ func _ready() -> void:
 	backdrop.color = _Tokens.get_color("bg_overlay")
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	backdrop.visible = false
+	_Glass.capture(screen, backdrop)
+	_Glass.surface(backdrop, 0.45, true)
 	screen.add_child(backdrop)
 
 	pause_button = Button.new()
@@ -136,7 +139,7 @@ func _ready() -> void:
 	screen.add_child(modal)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	modal.custom_minimum_size = Vector2(1680, 940)
-	modal.add_theme_stylebox_override("panel", _Theme.make_flat_panel("bg_shell", "border_card", 1))
+	modal.add_theme_stylebox_override("panel", _Theme.make_flat_panel(Color(_Tokens.get_color("bg_shell"), 0.28), "border_card", 1))
 	modal.hide()
 	var pause_sound := AudioStreamPlayer.new()
 	pause_sound.bus = "Interface"
@@ -159,7 +162,7 @@ func _build_modal_skeleton() -> void:
 	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_theme_constant_override("separation", 0)
-	_Checkers.mount(modal)
+	_Checkers.mount(modal, 0.28)
 	modal.add_child(root_vbox)
 
 	# 1. Cabecera integrada (sin doble marco)
@@ -169,6 +172,7 @@ func _build_modal_skeleton() -> void:
 	header_margin.add_theme_constant_override("margin_top", 12)
 	header_margin.add_theme_constant_override("margin_bottom", 12)
 	root_vbox.add_child(header_margin)
+	_Glass.panel(header_margin, 0.70, true)
 
 	var header_hbox := HBoxContainer.new()
 	header_hbox.add_theme_constant_override("separation", 18)
@@ -245,6 +249,7 @@ func _build_modal_skeleton() -> void:
 	var sidebar := _TelemetrySidebarScene.instantiate()
 	body_hbox.add_child(sidebar)
 	telemetry_panel = sidebar as PanelContainer
+	_Glass.panel(telemetry_panel, 0.80, true)
 	telemetry_vbox = sidebar.telemetry_vbox
 
 	content_panel = PanelContainer.new()
@@ -253,6 +258,7 @@ func _build_modal_skeleton() -> void:
 	content_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(
 		Color(_Tokens.get_color("bg_surface"), 0.82), _Tokens.get_color("border_card"), 1, 2, 0, 0))
 	body_hbox.add_child(content_panel)
+	_Glass.panel(content_panel, 0.78, true)
 
 	var content_margin := MarginContainer.new()
 	content_margin.add_theme_constant_override("margin_left", 18)
@@ -556,8 +562,8 @@ func _add_hint_label(text: String) -> void:
 	lbl.text = "   ℹ " + text
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_override("font", _Tokens.get_font("regular"))
-	lbl.add_theme_font_size_override("font_size", 9)
-	lbl.add_theme_color_override("font_color", Color(_Tokens.get_color("text_muted"), 0.75))
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	content.add_child(lbl)
 
 
@@ -1114,7 +1120,7 @@ func _add_header_temp_item(parent: HBoxContainer, title: String) -> Dictionary:
 	key_lbl.text = title
 	key_lbl.add_theme_font_override("font", _Tokens.get_font("medium"))
 	key_lbl.add_theme_font_size_override("font_size", 15)
-	key_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_muted"))
+	key_lbl.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	item.add_child(key_lbl)
 
 	var val_lbl := Label.new()

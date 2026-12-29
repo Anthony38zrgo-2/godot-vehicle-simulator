@@ -31,6 +31,8 @@ func run() -> void:
 	scene.add_child(garage)
 	garage.open_garage()
 	await process_frame
+	var copy := garage.get_node("GlassBackdropCopy") as BackBufferCopy
+	check(copy.is_visible_in_tree(), "Garage glass captures the backdrop while open")
 	check(garage._tab_bar.get_tab_button(0).has_focus(), "Initial garage focus")
 	tap(JOY_BUTTON_DPAD_UP)
 	check(garage._profile_btn.has_focus(), "Profile selector")
@@ -78,6 +80,7 @@ func run() -> void:
 	check(garage.reset_button.has_focus(), "Reach stock reset")
 	garage.close_garage(false, true)
 	await create_timer(0.4).timeout
+	check(not copy.is_visible_in_tree(), "Garage stops capturing after close")
 	if not failed:
 		print("GARAGE GAMEPAD PASSED")
 	quit(1 if failed else 0)

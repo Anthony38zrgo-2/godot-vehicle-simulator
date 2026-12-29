@@ -8,6 +8,7 @@ signal garage_closed(applied: bool)
 
 const LOGICAL_SIZE := Vector2(1280.0, 800.0)
 const StrategyBoardScript := preload("res://scripts/rally/rally_garage_strategy_board.gd")
+const _Glass := preload("res://ui/atoms/ui_menu_glass.gd")
 const _Checkers := preload("res://ui/atoms/ui_checkered_backdrop.gd")
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
@@ -242,6 +243,7 @@ func _build_ui_tree() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
 	_Checkers.mount(bg, 1.0, self)
+	_Glass.capture(self, self)
 
 	_logical_root = Control.new()
 	_logical_root.name = "LogicalRoot"
@@ -256,6 +258,7 @@ func _build_ui_tree() -> void:
 	header_panel.size = Vector2(1232, 82)
 	header_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_surf, c_border, 1, r, 16, 10))
 	_logical_root.add_child(header_panel)
+	_Glass.panel(header_panel, 0.75)
 
 	var header_h := HBoxContainer.new()
 	header_h.add_theme_constant_override("separation", 14)
@@ -313,6 +316,7 @@ func _build_ui_tree() -> void:
 	main_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_content, c_border, 1, r))
 	_logical_root.add_child(main_panel)
+	_Glass.panel(main_panel, 0.65)
 
 	# Tabs row (UITabBar) + dirty badge
 	_tab_bar = _TabBarScene.instantiate()
@@ -419,6 +423,7 @@ func _build_ui_tree() -> void:
 	footer_panel.size = Vector2(1232, 88)
 	footer_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(c_surf, c_border, 1, r, 20, 14))
 	_logical_root.add_child(footer_panel)
+	_Glass.panel(footer_panel, 0.75)
 
 	var foot_h := HBoxContainer.new()
 	foot_h.add_theme_constant_override("separation", 14)
