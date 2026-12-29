@@ -188,6 +188,11 @@ static func has_tone(tone: String) -> bool:
 	return _button_tones.has(tone)
 
 
+static func get_button_finish() -> Dictionary:
+	_ensure_loaded()
+	return _tokens["button_finish"]
+
+
 static func get_tone_spec(tone: String) -> Dictionary:
 	_ensure_loaded()
 	var raw: Variant = _button_tones.get(tone, _button_tones.get("chrome", {}))

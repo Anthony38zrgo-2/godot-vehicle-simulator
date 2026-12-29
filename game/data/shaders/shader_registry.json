@@ -39,6 +39,7 @@
 
     "ui.tachometer_needle": "res://shaders/ui/tachometer_needle.gdshader",
     "ui.instrument_finish": "res://shaders/ui/instrument_finish.gdshader",
+    "ui.button_finish": "res://shaders/ui/button_finish.gdshader",
     "ui.menu_glass": "res://shaders/ui/menu_glass.gdshader",
     "ui.menu_gradient": "res://shaders/ui/menu_gradient.gdshader",
     "ui.checkered_backdrop": "res://shaders/ui/checkered_backdrop.gdshader",

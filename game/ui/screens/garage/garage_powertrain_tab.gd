@@ -125,6 +125,7 @@ func sync_values(draft_values: Dictionary, vehicle: Node, field_resolver: Callab
 			var val: float = entry["val"]
 			btn.disabled = disabled
 			var active := is_equal_approx(cur, val) and not disabled
+			preload("res://ui/atoms/ui_button_finish.gd").apply(btn, "segment", 0.45)
 			var focused := active and selected_path == path
 			var edge := _Tokens.get_color("border_focus") if focused else (c_accent if active else c_subtle)
 			var sb := _Tokens.get_flat_stylebox(Color("#2a2010") if active else c_well, edge, 2 if focused else 1, r, 6, 4)

@@ -117,6 +117,7 @@ func update_view(carried_spares_count: int, focus_id: String) -> void:
 	for c in _count_buttons.size():
 		var btn := _count_buttons[c]
 		var sel := carried_spares_count == c
+		preload("res://ui/atoms/ui_button_finish.gd").apply(btn, "segment", 0.45)
 		var is_focused := focus_id == ("count:%d" % c)
 		var sb := _Tokens.get_flat_stylebox(c_gold if sel else c_card, c_focus if is_focused else (Color("#f6c96e") if sel else c_border), 2 if is_focused else 1, r, 8, 4)
 		for st in ["normal", "hover", "pressed", "focus"]:

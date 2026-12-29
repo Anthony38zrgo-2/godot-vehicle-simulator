@@ -262,6 +262,7 @@ func _style_footer_btn(btn: Button, focused: bool, primary: bool, c_card: Color,
 	var border := c_focus if focused else (Color("#f6c96e") if primary else c_border)
 	var sb := _Tokens.get_flat_stylebox(bg, border, 2 if focused else 1, r, 10, 6)
 	var hov := _Tokens.get_flat_stylebox(Color("#f2bb54") if primary else c_hover, c_focus, 2, r, 10, 6)
+	preload("res://ui/atoms/ui_button_finish.gd").apply(btn, "gold" if primary else "chrome", 1.0 if primary else 0.8)
 	btn.add_theme_stylebox_override("normal", sb)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", hov)

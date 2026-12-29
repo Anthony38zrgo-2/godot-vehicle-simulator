@@ -64,6 +64,7 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 			var btn: Button = entry["btn"]
 			var val: float = entry["val"]
 			var active := is_equal_approx(cur, val)
+			preload("res://ui/atoms/ui_button_finish.gd").apply(btn, "segment", 0.45)
 			var focused := active and selected_path == path
 			var edge := _Tokens.get_color("border_focus") if focused else (c_accent if active else c_subtle)
 			var sb := _Tokens.get_flat_stylebox(Color("#2a2010") if active else c_well, edge, 2 if focused else 1, r, 6, 4)

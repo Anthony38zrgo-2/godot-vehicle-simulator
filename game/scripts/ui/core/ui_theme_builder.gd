@@ -60,6 +60,15 @@ static func apply_tone_button(
 	if btn == null:
 		return
 	var r := _Tokens.get_radius("technical") if corner_r < 0 else corner_r
+	var strength := 1.0 if tone in ["gold", "primary"] else 0.8
+	if tone in ["active_tab", "muted", "accent"]:
+		strength = 0.6
+	if pad_h <= 6:
+		strength = 0.4 if btn.text in ["+", "-", "−"] else 0.65
+	elif font_size <= 12:
+		strength = 0.45
+	preload("res://ui/atoms/ui_button_finish.gd").apply(btn, tone, strength)
+	r = maxi(r, 3)
 	var spec := _Tokens.get_tone_spec(tone)
 	var bg: Color = spec.get("bg", _Tokens.get_color("bg_card"))
 	var bg_hover: Color = spec.get("bg_hover", _Tokens.get_color("bg_hover"))
@@ -95,7 +104,7 @@ static func apply_tone_button(
 	btn.add_theme_color_override("font_color", spec.get("text", _Tokens.get_color("text_primary")))
 	btn.add_theme_color_override("font_hover_color", spec.get("text_hover", _Tokens.get_color("text_white")))
 	btn.add_theme_color_override("font_pressed_color", spec.get("text_pressed", accent))
-	btn.add_theme_color_override("font_focus_color", spec["text"] if tone == "active_tab" else _Tokens.get_color("text_white"))
+	btn.add_theme_color_override("font_focus_color", spec["text"] if tone in ["active_tab", "gold", "primary"] else _Tokens.get_color("text_white"))
 	btn.add_theme_color_override("font_disabled_color", _Tokens.get_color("text_dim"))
 	btn.add_theme_constant_override("outline_size", 0)
 	btn.remove_theme_color_override("font_shadow_color")
@@ -290,6 +299,8 @@ static func get_menu_theme() -> Theme:
 
 	t.default_font = _Tokens.get_font("regular")
 	t.default_font_size = 12
+	t.set_icon("grabber", "HSlider", _slider_thumb(false))
+	t.set_icon("grabber_highlight", "HSlider", _slider_thumb(true))
 
 	t.set_color("font_color", "Label", text_primary)
 	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0))
@@ -351,6 +362,28 @@ static func get_menu_theme() -> Theme:
 
 	_cached_theme = t
 	return _cached_theme
+
+
+# Keep the native 16px footprint. Only the thumb receives a bevel.
+static func _slider_thumb(highlight: bool) -> ImageTexture:
+	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var colors: Array = _Tokens.get_button_finish()["active_tab"]
+	var top := _Tokens.get_color(colors[0]).lightened(0.35)
+	var bottom := _Tokens.get_color(colors[2])
+	var edge := _Tokens.get_color("accent_rally" if highlight else "bg_well")
+	for y in range(1, 15):
+		for x in range(2, 14):
+			var d := Vector2(absf(x - 7.5), absf(y - 7.5)) - Vector2(3, 4)
+			var radius := d.max(Vector2.ZERO).length()
+			if radius > 3.0:
+				continue
+			var color := top.lerp(bottom, (y - 1.0) / 13.0)
+			if y < 7:
+				color = color.lightened(0.24)
+			if x in [6, 9] and y >= 6 and y <= 10:
+				color = color.darkened(0.38)
+			image.set_pixel(x, y, edge if radius > 2.0 else color)
+	return ImageTexture.create_from_image(image)
 
 
 static func _get_checkbox_icon(checked: bool, disabled: bool) -> ImageTexture:
