@@ -133,7 +133,18 @@ func _verify() -> void:
 		return
 	print("CDI_FINISH_OK race_m=", course.route_distances[-1], " runout_probes=", runout.size())
 	var ss01_ms := competition.player_ms
+	var audio := session.vehicle.get_node("VehicleAudio") as RallyVehicleAudio
+	var active_players: Array[AudioStreamPlayer3D] = []
+	for child in audio.get_children():
+		if child is AudioStreamPlayer3D and child.playing and not child.stream_paused:
+			active_players.append(child)
+	if not _require(not active_players.is_empty(), "No active vehicle audio before finish"):
+		return
 	session.apply_competition_controls()
+	await physics_frame
+	for player in active_players:
+		if not _require(player.stream_paused or not player.playing, "Vehicle audio still playing in results: " + player.name):
+			return
 	var panel = session.head_up_display.competition_panel
 	if not _require(panel.next_button.visible and not panel.next_button.disabled,
 			"Results do not offer SS02 after crossing the finish"):
@@ -148,6 +159,9 @@ func _verify() -> void:
 			and session.stage_place == "Quebrada Chinchán" and not session.competition.complete
 			and event.official.get("player", {}).get("grand_total_ms", 0) == ss01_ms,
 			"Could not continue into SS02 with the SS01 result"):
+		return
+	if not _require(audio.can_process() and active_players.any(func(p): return p.playing and not p.stream_paused),
+			"Vehicle audio did not resume for SS02"):
 		return
 	var stream := session.get_node("TrackVisual/VisualSectorStream") as RallyVisualSectorStream
 	if not _require(stream != null and stream.terrain_palette != null

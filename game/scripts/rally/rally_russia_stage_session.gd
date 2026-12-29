@@ -1513,6 +1513,11 @@ func reset_vehicle_to_start() -> void:
 
 
 func apply_competition_controls() -> void:
+	# Congelar el coche deja los bucles de audio en las últimas RPM.
+	# Pausar la rama completa también suspende los generadores hasta el siguiente intento.
+	var audio := vehicle.get_node_or_null("VehicleAudio")
+	if audio != null:
+		audio.process_mode = Node.PROCESS_MODE_DISABLED if competition.complete else Node.PROCESS_MODE_INHERIT
 	# Bloqueo durante la ventana de reglaje: no hay cuenta atrás ni controles.
 	if awaiting_setup:
 		input_controller.set_controls_enabled(false)
