@@ -63,7 +63,12 @@ func _ensure_nodes() -> void:
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 32)
-	add_child(body)
+	var surface := PanelContainer.new()
+	surface.size_flags_vertical = SIZE_EXPAND_FILL
+	surface.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(
+		Color(_Tokens.get_color("bg_surface"), 0.84), _Tokens.get_color("border_card"), 1, 2, 12, 10))
+	add_child(surface)
+	surface.add_child(body)
 
 	var sidebar := VBoxContainer.new()
 	sidebar.add_theme_constant_override("separation", 8)

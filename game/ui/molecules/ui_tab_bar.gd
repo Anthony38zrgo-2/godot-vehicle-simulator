@@ -17,7 +17,7 @@ var active_index: int = 0
 
 func _ready() -> void:
 	_ensure_nodes()
-	add_theme_stylebox_override("panel", _Theme.make_flat_panel("bg_shell", "border_subtle", 1, _Tokens.get_radius("technical"), 8, 6))
+	add_theme_stylebox_override("panel", _Theme.make_flat_panel("bg_shell", "border_subtle", 0, _Tokens.get_radius("technical"), 8, 6))
 
 
 func _ensure_nodes() -> void:
@@ -62,7 +62,7 @@ func select_tab(index: int, emit_signal_flag: bool = true) -> void:
 	active_index = clampi(index, 0, _tabs.size() - 1)
 	for i in _buttons.size():
 		var is_active := (i == active_index)
-		_Theme.apply_tone_button(_buttons[i], "accent" if is_active else "muted", 13, 14, 7)
+		_Theme.apply_tone_button(_buttons[i], "active_tab" if is_active else "muted", 13, 14, 7)
 	if emit_signal_flag:
 		tab_selected.emit(active_index, str(_tabs[active_index]["id"]))
 

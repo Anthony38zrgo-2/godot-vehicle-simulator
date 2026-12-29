@@ -108,6 +108,19 @@ static func get_color(key_or_value: Variant, fallback: Color = Color.WHITE) -> C
 	return _parse_color_value(key_or_value, fallback)
 
 
+static func menu_ramp(key: String) -> GradientTexture1D:
+	var stops: Array = get_checkered_backdrop()[key]
+	var gradient := Gradient.new()
+	gradient.set_color(0, get_color(stops.front()))
+	gradient.set_color(1, get_color(stops.back()))
+	for i in range(1, stops.size() - 1):
+		gradient.add_point(float(i) / (stops.size() - 1), get_color(stops[i]))
+	var texture := GradientTexture1D.new()
+	texture.width = 512
+	texture.gradient = gradient
+	return texture
+
+
 static func get_checkered_backdrop() -> Dictionary:
 	_ensure_loaded()
 	return _tokens.get("checkered_backdrop", {}).duplicate()

@@ -250,7 +250,8 @@ func _build_modal_skeleton() -> void:
 	content_panel = PanelContainer.new()
 	content_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	content_panel.add_theme_stylebox_override("panel", _Tokens.get_flat_stylebox(
+		Color(_Tokens.get_color("bg_surface"), 0.82), _Tokens.get_color("border_card"), 1, 2, 0, 0))
 	body_hbox.add_child(content_panel)
 
 	var content_margin := MarginContainer.new()
@@ -291,7 +292,7 @@ func set_workshop_tabs(active_category: String, on_select: Callable) -> void:
 		btn.text = str(spec["label"])
 		btn.custom_minimum_size = Vector2(118, 36)
 		var is_active := (tab_id == normalized_cat)
-		_Theme.apply_tone_button(btn, "accent" if is_active else "muted", 16, 18, 6)
+		_Theme.apply_tone_button(btn, "active_tab" if is_active else "muted", 16, 18, 6)
 		btn.pressed.connect(func() -> void: on_select.call(tab_id))
 		header_tabs_hbox.add_child(btn)
 	header_tabs_sep.visible = true
@@ -311,6 +312,7 @@ func _open_options() -> void:
 		options_screen.name = "PauseOptionsScreen"
 		options_screen.color = _Tokens.get_color("bg_shell")
 		options_screen.theme = screen.theme
+		_Checkers.mount(options_screen)
 		add_child(options_screen)
 		options_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var margin := MarginContainer.new()

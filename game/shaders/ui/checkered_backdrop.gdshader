@@ -23,5 +23,5 @@ void fragment() {
 	vec2 band = smoothstep(vec2(-edge), vec2(edge), wave);
 	float checks = mix(1.0 - band.x, band.x, band.y);
 	float fade = 1.0 - smoothstep(0.05, 1.0, length(uv));
-	COLOR.a *= checks * fade;
+	COLOR.a *= (right_corner ? 1.0 - checks : checks) * fade;
 }

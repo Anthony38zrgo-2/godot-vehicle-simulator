@@ -96,7 +96,7 @@ func _build_ui_tree() -> void:
 	backdrop.color = _Tokens.get_color("bg_shell")
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
-	_Checkers.mount(backdrop)
+	_Checkers.mount(backdrop, 1.0, self)
 
 	_logical_root = Control.new()
 	_logical_root.name = "LogicalRoot"

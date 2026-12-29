@@ -112,6 +112,7 @@ func open(car, event_manager, window: Dictionary) -> void:
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	scrim.texture = _make_left_scrim_texture()
 	add_child(scrim)
+	preload("res://ui/atoms/ui_checkered_backdrop.gd").mount(scrim, 0.22)
 
 	# 3. Columna izquierda minimalista de Área de Servicio (~47% del ancho)
 	var left_container := MarginContainer.new()

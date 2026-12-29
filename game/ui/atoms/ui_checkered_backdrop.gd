@@ -1,12 +1,25 @@
 class_name UICheckeredBackdrop
 extends Control
-## Two small, non-interactive corner draws beneath menu content.
+## Diagonal menu background with independent checkered corners.
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Factory := preload("res://scripts/shaders/shader_material_factory.gd")
 
 
-static func mount(host: Control) -> void:
+static func mount(host: Control, opacity := 1.0, menu_root: Control = null) -> void:
+	var background := ColorRect.new()
+	background.name = "MenuGradient"
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shader := _Factory.create_from_shader("ui.menu_gradient")
+	if shader != null:
+		shader.set_shader_parameter("ramp", _Tokens.menu_ramp("background_stops"))
+		background.material = shader
+		background.modulate.a = opacity
+		host.add_child(background)
+		preload("res://scripts/ui/core/ui_theme_builder.gd").decorate_menu(menu_root if menu_root != null else host, background)
+	else:
+		background.free()
 	var spec := _Tokens.get_checkered_backdrop()
 	if spec.is_empty() or float(spec.opacity) <= 0.0:
 		return
@@ -28,7 +41,7 @@ static func mount(host: Control) -> void:
 		mat.set_shader_parameter("softness", maxf(float(spec.blur_px_1080) * factor, 0.01))
 		var corner := ColorRect.new()
 		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		corner.color = Color(_Tokens.get_color(spec.color), clampf(float(spec.opacity), 0.0, 1.0))
+		corner.color = Color(_Tokens.get_color(spec.right_color if right else spec.color), spec.right_opacity if right else spec.opacity)
 		corner.material = mat
 		corner.anchor_left = 1.0 - width if right else 0.0
 		corner.anchor_right = 1.0 if right else width

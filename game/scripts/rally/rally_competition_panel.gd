@@ -415,7 +415,7 @@ func _build_ss_summary_overlay() -> void:
 	vgrad_tex.height = 256
 	shade_rect.texture = vgrad_tex
 	ss_summary_root.add_child(shade_rect)
-	_Checkers.mount(ss_summary_root)
+	_Checkers.mount(ss_summary_root, 0.24)
 
 	var outer_margin := MarginContainer.new()
 	outer_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -288,6 +288,9 @@ func _check_menu_corners(errors: Array[String]) -> void:
 	root.add_child(host)
 	preload("res://ui/atoms/ui_checkered_backdrop.gd").mount(host)
 	var spec := UITokenRegistry.get_checkered_backdrop()
+	var background := host.get_node_or_null("MenuGradient") as ColorRect
+	if background == null or not background.material is ShaderMaterial or background.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		errors.append("Missing non-interactive diagonal menu gradient")
 	var layer := host.get_node_or_null("CheckeredBackdrop") as Control
 	if float(spec.get("opacity", 0.0)) <= 0.0:
 		if layer != null:
@@ -302,6 +305,9 @@ func _check_menu_corners(errors: Array[String]) -> void:
 			host.size = resolution
 			for corner: ColorRect in layer.get_children():
 				var right := corner.get_index() == 1
+				var ink := UITokenRegistry.get_color(spec.right_color if right else spec.color)
+				if not corner.color.is_equal_approx(Color(ink, spec.right_opacity if right else spec.opacity)):
+					errors.append("Unexpected checkered flag contrast")
 				var factor := float(spec.get("right_scale", 1.0)) if right else 1.0
 				var expected := resolution * Vector2(spec.width_fraction, spec.height_fraction) * factor
 				var origin := resolution - expected if right else Vector2.ZERO
@@ -310,4 +316,18 @@ func _check_menu_corners(errors: Array[String]) -> void:
 				var mat := corner.material as ShaderMaterial
 				if mat == null or mat.shader == null or mat.get_shader_parameter("right_corner") != right:
 					errors.append("Missing or incorrectly mirrored menu corner shader")
+	var section := PanelContainer.new()
+	section.add_theme_stylebox_override("panel", UIThemeBuilder.make_flat_panel("bg_card", "border_card", 1))
+	host.add_child(section)
+	var row := PanelContainer.new()
+	section.add_child(row)
+	var button := Button.new()
+	host.add_child(button)
+	if not UIThemeBuilder._is_section_frame(section, host) or UIThemeBuilder._is_section_frame(row, host):
+		errors.append("Gradient frames must stop at the outer section")
+	if UIThemeBuilder._is_section_frame(button, host):
+		errors.append("Ordinary menu buttons must retain neutral outlines")
+	UIThemeBuilder.apply_card_surface(button)
+	if not UIThemeBuilder._is_section_frame(button, host):
+		errors.append("Top-level selectable cards should keep their frame")
 	host.free()

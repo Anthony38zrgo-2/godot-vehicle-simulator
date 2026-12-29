@@ -440,7 +440,7 @@ func _build_ui() -> void:
 	footer_hint = Label.new()
 	footer_hint.add_theme_font_override("font", _Tokens.get_font("medium"))
 	footer_hint.add_theme_font_size_override("font_size", 11)
-	footer_hint.add_theme_color_override("font_color", Color(_Tokens.get_color("text_muted"), 0.95))
+	footer_hint.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	footer_hbox.add_child(footer_hint)
 
 	var footer_spacer := Control.new()
@@ -451,7 +451,7 @@ func _build_ui() -> void:
 	footer_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	footer_version.add_theme_font_override("font", _Tokens.get_font("medium"))
 	footer_version.add_theme_font_size_override("font_size", 11)
-	footer_version.add_theme_color_override("font_color", Color(_Tokens.get_color("text_muted"), 0.95))
+	footer_version.add_theme_color_override("font_color", _Tokens.get_color("text_primary"))
 	footer_hbox.add_child(footer_version)
 
 	_refresh_footer_labels()
@@ -507,6 +507,7 @@ func _build_main_menu_screen() -> void:
 	_credits.back.pressed.connect(show_main_menu)
 	_main_menu_view.credits_requested.connect(func() -> void:
 		current_screen = "credits"
+		_set_menu_backdrop(not _cdi_launch and not photo_paths.is_empty())
 		screen_main_menu.hide()
 		_credits.open()
 	)
@@ -1483,7 +1484,17 @@ func _show_photo_at_index(index: int) -> void:
 	_get_photo_texture(photo_paths[next_idx])
 
 
+func _set_menu_backdrop(has_image: bool) -> void:
+	var enabled := current_screen not in ["menu", "car_select"]
+	var gradient := modal_panel.get_node_or_null("MenuGradient") as ColorRect
+	if gradient != null:
+		gradient.visible = enabled
+		gradient.modulate.a = 0.18 if has_image else 1.0
+	footer_version.add_theme_color_override("font_color", _Tokens.get_color("text_primary" if has_image or not enabled else "bg_base"))
+
+
 func _start_photo_slideshow() -> void:
+	_set_menu_backdrop(not photo_paths.is_empty())
 	if preview_viewport != null:
 		preview_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if photo_paths.is_empty():
@@ -1504,6 +1515,7 @@ func _start_photo_slideshow() -> void:
 
 
 func _stop_photo_slideshow(show_showroom: bool = true) -> void:
+	_set_menu_backdrop(show_showroom or (_cdi_launch and current_screen == "menu"))
 	if photo_timer != null:
 		photo_timer.stop()
 	if photo_tween != null and photo_tween.is_valid():

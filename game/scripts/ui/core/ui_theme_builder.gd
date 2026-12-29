@@ -4,11 +4,13 @@ extends RefCounted
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 
+static var _edge_ramp: GradientTexture2D
 static var _cached_theme: Theme = null
 static var _checkbox_icons: Dictionary = {}
 
 
 static func invalidate_cache() -> void:
+	_edge_ramp = null
 	_cached_theme = null
 	_checkbox_icons.clear()
 
@@ -93,7 +95,7 @@ static func apply_tone_button(
 	btn.add_theme_color_override("font_color", spec.get("text", _Tokens.get_color("text_primary")))
 	btn.add_theme_color_override("font_hover_color", spec.get("text_hover", _Tokens.get_color("text_white")))
 	btn.add_theme_color_override("font_pressed_color", spec.get("text_pressed", accent))
-	btn.add_theme_color_override("font_focus_color", _Tokens.get_color("text_white"))
+	btn.add_theme_color_override("font_focus_color", spec["text"] if tone == "active_tab" else _Tokens.get_color("text_white"))
 	btn.add_theme_color_override("font_disabled_color", _Tokens.get_color("text_dim"))
 	btn.add_theme_constant_override("outline_size", 0)
 	btn.remove_theme_color_override("font_shadow_color")
@@ -109,6 +111,7 @@ static func apply_card_surface(
 ) -> void:
 	if btn == null:
 		return
+	btn.set_meta(&"menu_card", true)
 	var accent := _Tokens.get_color("accent_rally") if accent_col.r < 0.0 else accent_col
 	var r := _Tokens.get_radius("technical")
 	var bg := _Tokens.get_color("bg_elevated") if selected else _Tokens.get_color("bg_card")
@@ -399,3 +402,79 @@ static func transition_control(target: Control, fade_in: bool = true, duration: 
 	var tw := target.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(target, "modulate:a", to_a, clampf(duration, 0.05, 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+# Menu roots only. Follow dynamically populated lists without polling the tree.
+static func decorate_menu(root: Control, background: Control) -> void:
+	_watch_menu(root, background, root)
+
+
+static func _watch_menu(node: Node, background: Control, root: Control) -> void:
+	var decorate_child := _watch_menu.bind(background, root)
+	if not node is Control or node.child_entered_tree.is_connected(decorate_child):
+		return
+	node.child_entered_tree.connect(decorate_child)
+	if node is PanelContainer or node is Panel or node is Button:
+		node.draw.connect(_draw_menu_frame.bind(node, background, root))
+		background.visibility_changed.connect(node.queue_redraw)
+	for child in node.get_children():
+		_watch_menu(child, background, root)
+
+
+# A framed section owns its outline. Nested rows, buttons and information
+# cards retain their native neutral, selected and focus styles.
+static func _is_section_frame(control: Control, root: Control) -> bool:
+	if control is Button and not control.has_meta(&"menu_card"):
+		return false
+	if control == root:
+		return true
+	var parent := control.get_parent()
+	while parent != null and parent != root:
+		if parent is PanelContainer or parent is Panel:
+			var outer := (parent as Control).get_theme_stylebox("panel") as StyleBoxFlat
+			if outer != null and outer.border_color.a > 0.0 and outer.get_border_width_min() > 0:
+				return false
+		if parent.has_meta(&"menu_card"):
+			return false
+		parent = parent.get_parent()
+	return true
+
+
+static func _draw_menu_frame(control: Control, background: Control, root: Control) -> void:
+	if not is_instance_valid(background) or not background.visible or not _is_section_frame(control, root):
+		return
+	var button := control as Button
+	var state := "panel"
+	if button:
+		if button.disabled or button.flat or button.has_focus():
+			return
+		state = "pressed" if button.button_pressed else ("hover" if button.is_hovered() else "normal")
+	var style := control.get_theme_stylebox(state) as StyleBoxFlat
+	if style == null or style.border_color.a <= 0.0 or style.border_color.is_equal_approx(_Tokens.get_color("border_focus")):
+		return
+	var w := control.size.x
+	var h := control.size.y
+	if minf(w, h) < 8 or style.border_width_top + style.border_width_bottom + style.border_width_left + style.border_width_right == 0:
+		return
+	if _edge_ramp == null:
+		_edge_ramp = GradientTexture2D.new()
+		_edge_ramp.gradient = _Tokens.menu_ramp("border_stops").gradient
+		_edge_ramp.width = 2
+		_edge_ramp.height = 256
+		_edge_ramp.fill_to = Vector2.DOWN
+	var intensity := 0.85 if w > 600 and h > 160 else 0.65
+	if state in ["pressed", "hover"]:
+		intensity = 1.0
+	var tint := Color(1, 1, 1, intensity)
+	var inset := minf(style.corner_radius_top_left, 3.0)
+	var top := minf(style.border_width_top, 2.0)
+	var bottom := minf(style.border_width_bottom, 2.0)
+	if top > 0:
+		control.draw_rect(Rect2(inset, 0, w - inset * 2, top), _edge_ramp.gradient.sample(0.0) * tint)
+	if bottom > 0:
+		control.draw_rect(Rect2(inset, h - bottom, w - inset * 2, bottom), _edge_ramp.gradient.sample(1.0) * tint)
+	var left := minf(style.border_width_left, 2.0)
+	var right := minf(style.border_width_right, 2.0)
+	if left > 0:
+		control.draw_texture_rect(_edge_ramp, Rect2(0, inset, left, h - inset * 2), false, tint)
+	if right > 0:
+		control.draw_texture_rect(_edge_ramp, Rect2(w - right, inset, right, h - inset * 2), false, tint)

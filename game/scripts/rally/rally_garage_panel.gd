@@ -241,7 +241,7 @@ func _build_ui_tree() -> void:
 	bg.color = c_shell
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
-	_Checkers.mount(bg)
+	_Checkers.mount(bg, 1.0, self)
 
 	_logical_root = Control.new()
 	_logical_root.name = "LogicalRoot"
