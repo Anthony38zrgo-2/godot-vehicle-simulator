@@ -1,74 +1,116 @@
 {
-  "lancia-fulvia": [
-    1.009,
-    -1.344
-  ],
-  "ford-escort-rs2000": [
-    0.928,
-    -1.261
-  ],
-  "rt/rt-alfa-giulia-gta": [
-    0.943,
-    -1.286
-  ],
-  "rt/rt-alpine-a110": [
-    0.827,
-    -1.095
-  ],
-  "rt/rt-fiat-abarth-1000": [
-    0.937,
-    -0.759
-  ],
-  "rt/rt-lancia-stratos": [
-    0.916,
-    -1.193
-  ],
-  "rt/rt-lotus-cortina": [
-    0.949,
-    -1.327
-  ],
-  "rt/rt-mini-cooper-s": [
-    0.928,
-    -0.956
-  ],
-  "rt/rt-opel-kadett": [
-    0.97,
-    -1.176
-  ],
-  "rt/rt-saab-96-v4": [
-    1.119,
-    -1.225
-  ],
-  "rt/rt-volvo-amazon": [
-    0.977,
-    -1.383
-  ],
-  "rt/rt-porsche-356b-2000gs": [
-    0.953,
-    -0.988
-  ],
-  "ford-f100-1970": [
-    1.426,
-    -1.552
-  ],
-  "ford-mustang-1967-289-2v": [
-    1.024,
-    -1.508
-  ],
-  "fiat-131-abarth": [
-    1.056,
-    -1.321
-  ],
-  "vw-golf-mk1": [
-    1.035,
-    -1.286
-  ],
-  "porsche-911-24s": [
-    0.909,
-    -1.241
-  ],
-  "gaz-24-24-volga": [
-    1.156,
-    -1.492
-  ]
+  "lancia-fulvia": {
+    "height_m": 0.978,
+    "forward_m": 1.251,
+    "min_height_m": 0.953,
+    "max_retreat_m": 0.087
+  },
+  "ford-escort-rs2000": {
+    "height_m": 1.006,
+    "forward_m": 1.23,
+    "min_height_m": 0.961,
+    "max_retreat_m": 0.104
+  },
+  "rt/rt-alfa-giulia-gta": {
+    "height_m": 1.004,
+    "forward_m": 1.266,
+    "min_height_m": 0.95,
+    "max_retreat_m": 0.115
+  },
+  "rt/rt-alpine-a110": {
+    "height_m": 0.902,
+    "forward_m": 1.061,
+    "min_height_m": 0.872,
+    "max_retreat_m": 0.101
+  },
+  "rt/rt-fiat-abarth-1000": {
+    "height_m": 0.994,
+    "forward_m": 0.749,
+    "min_height_m": 0.994,
+    "max_retreat_m": 0.0
+  },
+  "rt/rt-lancia-stratos": {
+    "height_m": 0.934,
+    "forward_m": 1.392,
+    "min_height_m": 0.855,
+    "max_retreat_m": 0.137
+  },
+  "rt/rt-lotus-cortina": {
+    "height_m": 0.976,
+    "forward_m": 1.392,
+    "min_height_m": 0.962,
+    "max_retreat_m": 0.151
+  },
+  "rt/rt-mini-cooper-s": {
+    "height_m": 0.979,
+    "forward_m": 0.855,
+    "min_height_m": 0.979,
+    "max_retreat_m": 0.069
+  },
+  "rt/rt-opel-kadett": {
+    "height_m": 1.012,
+    "forward_m": 1.169,
+    "min_height_m": 0.935,
+    "max_retreat_m": 0.128
+  },
+  "rt/rt-saab-96-v4": {
+    "height_m": 1.198,
+    "forward_m": 1.195,
+    "min_height_m": 1.169,
+    "max_retreat_m": 0.105
+  },
+  "rt/rt-volvo-amazon": {
+    "height_m": 1.053,
+    "forward_m": 1.388,
+    "min_height_m": 1.016,
+    "max_retreat_m": 0.14
+  },
+  "rt/rt-porsche-356b-2000gs": {
+    "height_m": 1.037,
+    "forward_m": 0.971,
+    "min_height_m": 1.0,
+    "max_retreat_m": 0.118
+  },
+  "ford-f100-1970": {
+    "height_m": 1.416,
+    "forward_m": 1.631,
+    "min_height_m": 1.316,
+    "max_retreat_m": 0.139
+  },
+  "ford-mustang-1967-289-2v": {
+    "height_m": 1.076,
+    "forward_m": 1.543,
+    "min_height_m": 0.995,
+    "max_retreat_m": 0.125
+  },
+  "fiat-131-abarth": {
+    "height_m": 1.105,
+    "forward_m": 1.313,
+    "min_height_m": 1.035,
+    "max_retreat_m": 0.127
+  },
+  "vw-golf-mk1": {
+    "height_m": 1.076,
+    "forward_m": 1.272,
+    "min_height_m": 1.02,
+    "max_retreat_m": 0.121
+  },
+  "porsche-911-24s": {
+    "height_m": 0.942,
+    "forward_m": 1.344,
+    "min_height_m": 0.942,
+    "max_retreat_m": 0.118
+  },
+  "gaz-24-24-volga": {
+    "height_m": 1.206,
+    "forward_m": 1.481,
+    "min_height_m": 1.139,
+    "max_retreat_m": 0.124
+  },
+  "vodka-v4": {
+    "height_m": 1.022,
+    "forward_m": 1.075,
+    "min_height_m": 0.929,
+    "max_retreat_m": 0.135
+  }
 }

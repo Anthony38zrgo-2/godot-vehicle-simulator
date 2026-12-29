@@ -59,7 +59,11 @@ func run() -> void:
 	# 3. Persistence & reload + corrupt JSON fallback
 	cfg.set_value("chase_close", "height_offset_m", 0.2)
 	cfg.set_value("bonnet", "forward_offset_m", 0.12)
+	cfg.set_value("chase", "slope_follow_pct", 0.0)
+	cfg.set_value("chase_close", "vertical_preview_pct", 130.0)
 	cfg.reload_settings()
+	check(cfg.get_value("chase", "slope_follow_pct") == 0.0, "Tracking disabled survives reload")
+	check(cfg.get_value("chase_close", "vertical_preview_pct") == 130.0, "Preview survives reload")
 	check(is_equal_approx(cfg.get_value("chase_close", "height_offset_m"), 0.2), "Persisted chase_close height")
 	check(is_equal_approx(cfg.get_value("bonnet", "forward_offset_m"), 0.12), "Persisted bonnet forward offset")
 
@@ -118,7 +122,11 @@ func run() -> void:
 	await process_frame
 	var view = options.camera
 	check(view.is_visible_in_tree(), "Camera tab visible in OptionsView")
-	check(view.sliders.size() == 12, "12 sliders populated (4 per camera)")
+	check(view.sliders.size() == 16, "Six sliders per chase camera and four bonnet sliders")
+	for id in ["chase", "chase_close"]:
+		check(view.sliders.has(id + ":slope_follow_pct") and view.sliders.has(id + ":vertical_preview_pct"), "Vertical controls for " + id)
+	view.sliders["chase:slope_follow_pct"][0].value = 65
+	check(cfg.get_value("chase", "slope_follow_pct") == 65 and cfg.get_value("chase_close", "slope_follow_pct") == 90, "Independent tracking controls")
 	check(view.restore_buttons.size() == 3, "3 per-camera restore buttons populated")
 
 	view.sliders["bonnet:height_offset_m"][0].grab_focus()

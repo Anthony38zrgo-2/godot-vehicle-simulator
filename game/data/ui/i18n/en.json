@@ -203,6 +203,8 @@
     "forward_offset_m": "Forward / Back",
     "pitch_offset_deg": "Pitch",
     "fov_deg": "Field of view (FOV)",
+    "slope_follow_pct": "Slope tracking",
+    "vertical_preview_pct": "Vertical look-ahead",
     "follow_stiffness_pct": "Follow stiffness",
     "restore_short": "Restore",
     "confirm": "Confirm",

@@ -699,6 +699,7 @@ func _configure_course() -> bool:
 		start_line = finish.origin
 		start_position = start_line - reverse_forward * START_STRIPE_OFFSET_M
 		start_heading = atan2(-reverse_forward.x, -reverse_forward.z)
+	camera_rig.course = course
 	return true
 
 

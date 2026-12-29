@@ -33,9 +33,13 @@ var _chase_close_base: Dictionary
 var _chase: Dictionary
 var _chase_close: Dictionary
 var _follow_angles := Vector3.ZERO
+var course: RallyStageProgress
+var _vertical := preload("res://scripts/rally/chase_vertical_follow.gd").new()
 var _ground_lift := 0.0
 var _required_ground_lift := 0.0
 var _bonnet_mount: Vector3
+var _bonnet_min_height_m: float
+var _bonnet_max_retreat_m: float
 var _has_calibrated_bonnet := false
 var _bonnet_height_offset_m := 0.0
 var _bonnet_forward_offset_m := 0.0
@@ -74,6 +78,8 @@ func _exit_tree() -> void:
 func _on_camera_settings_changed() -> void:
 	_apply_camera_settings()
 	if vehicle != null and camera != null:
+		if is_chase_mode():
+			_update_vertical(0.0, true)
 		_update_camera_transform(vehicle.global_position)
 
 
@@ -94,9 +100,14 @@ func _resolve_vehicle_eye() -> void:
 
 func _resolve_bonnet_mount() -> void:
 	var profile := vehicle.rally_profile_path.trim_prefix("res://data/vehicles/").trim_suffix("/vehicle.json")
-	var mount: Array = BONNET_MOUNTS.data.get(profile, [])
-	_has_calibrated_bonnet = mount.size() == 2
-	_bonnet_mount = Vector3(0.0, float(mount[0]), float(mount[1])) if _has_calibrated_bonnet else bonnet_offset_metres
+	var mount: Dictionary = BONNET_MOUNTS.data.get(profile, {})
+	_has_calibrated_bonnet = not mount.is_empty()
+	if not _has_calibrated_bonnet:
+		_bonnet_mount = bonnet_offset_metres
+		return
+	_bonnet_mount = Vector3(0.0, mount.height_m, -mount.forward_m)
+	_bonnet_min_height_m = mount.min_height_m
+	_bonnet_max_retreat_m = mount.max_retreat_m
 
 
 func is_chase_mode() -> bool:
@@ -128,6 +139,7 @@ func snap_to_target() -> void:
 		return
 	if is_chase_mode():
 		_follow_angles = _vehicle_chase_angles(vehicle.global_basis)
+		_update_vertical(0.0, true)
 		_ground_lift = 0.0
 		_required_ground_lift = 0.0
 	_update_camera_transform(vehicle.global_position)
@@ -161,7 +173,14 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if vehicle != null and camera != null and is_chase_mode():
+		_update_vertical(delta, false)
 		_probe_ground(calculate_desired_position())
+
+
+func _update_vertical(delta: float, snap: bool) -> void:
+	var profile := _active_chase()
+	_vertical.update(vehicle, course, -_chase_basis().z, profile,
+		camera_mode == Mode.CHASE_CLOSE, delta, snap)
 
 
 func _update_chase_follow(basis: Basis, delta: float) -> void:
@@ -250,13 +269,18 @@ func _update_camera_transform(anchor: Vector3) -> void:
 		camera.near = active.framing.near_clip_m
 		return
 	global_position = calculate_desired_position()
-	look_at(calculate_look_target(), Vector3.UP)
+	look_at(calculate_look_target(), vehicle.global_basis.y if _has_calibrated_bonnet else Vector3.UP)
 	camera.fov = _bonnet_fov_deg
 	camera.near = BONNET_NEAR_METRES if _has_calibrated_bonnet else 0.25
 
 
 func _effective_bonnet_mount() -> Vector3:
-	return _bonnet_mount + Vector3(0.0, _bonnet_height_offset_m, -_bonnet_forward_offset_m)
+	var mount := _bonnet_mount + Vector3(0.0, _bonnet_height_offset_m, -_bonnet_forward_offset_m)
+	if _has_calibrated_bonnet:
+		# Keep the lens above the hood and in front of the windshield.
+		mount.y = maxf(mount.y, _bonnet_min_height_m)
+		mount.z = minf(mount.z, _bonnet_mount.z + _bonnet_max_retreat_m)
+	return mount
 
 
 func calculate_desired_position() -> Vector3:
@@ -269,7 +293,7 @@ func calculate_desired_position() -> Vector3:
 
 func _chase_position_offset() -> Vector3:
 	var framing: Dictionary = _active_chase().framing
-	return _chase_basis() * Vector3(0.0, framing.height_m, framing.distance_m)
+	return _chase_basis() * Vector3(0.0, framing.height_m, framing.distance_m) + Vector3.UP * _vertical.height
 
 
 func calculate_look_target() -> Vector3:
@@ -288,7 +312,19 @@ func calculate_look_target() -> Vector3:
 
 func _chase_target_offset() -> Vector3:
 	var framing: Dictionary = _active_chase().framing
-	return _chase_basis() * Vector3(0.0, framing.look_height_m, -float(framing.look_ahead_m))
+	var offset := _chase_basis() * Vector3(0.0, framing.look_height_m, -float(framing.look_ahead_m))
+	if _vertical.pitch == 0.0 and _vertical.height == 0.0:
+		return offset
+	# Rotate the sight line independently of the boom. Keep its horizontal heading.
+	var boom := _chase_position_offset()
+	var ray := offset - boom + Vector3.UP * _vertical.height
+	var span := maxf(0.01, Vector2(ray.x, ray.z).length())
+	# Leave a margin below the car even at minimum distance and narrow FOV.
+	var aim := atan2(ray.y, span) + _vertical.pitch
+	var car_angle := atan2(-boom.y, maxf(0.01, Vector2(boom.x, boom.z).length()))
+	var upper := car_angle + deg_to_rad(float(framing.fov_deg) * 0.5 - 6.0)
+	offset.y = boom.y + span * tan(minf(aim, maxf(upper, atan2(ray.y, span))))
+	return offset
 
 
 func _load_chase_profile() -> void:
@@ -324,6 +360,8 @@ func _apply_camera_settings() -> void:
 		target_profile.framing.distance_m = maxf(0.1, float(target_profile.framing.distance_m) + float(cfg.call("get_value", cid, "distance_offset_m")))
 		target_profile.framing.height_m = float(target_profile.framing.height_m) + float(cfg.call("get_value", cid, "height_offset_m"))
 		target_profile.framing.fov_deg = float(cfg.call("get_value", cid, "fov_deg"))
+		target_profile.slope_gain = float(cfg.call("get_value", cid, "slope_follow_pct")) / 100.0
+		target_profile.preview_scale = float(cfg.call("get_value", cid, "vertical_preview_pct")) / 100.0
 		var stiff := maxf(0.5, 1.0 + float(cfg.call("get_value", cid, "follow_stiffness_pct")) / 100.0)
 		target_profile.follow.yaw_response_s = float(target_profile.follow.yaw_response_s) / stiff
 		target_profile.follow.pitch_response_s = float(target_profile.follow.pitch_response_s) / stiff

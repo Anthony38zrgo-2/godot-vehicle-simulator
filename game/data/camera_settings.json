@@ -28,6 +28,12 @@
           "unit": "°",
           "signed": false
         },
+        "slope_follow_pct": {
+          "default": 85, "min": 0, "max": 100, "step": 5, "unit": "%"
+        },
+        "vertical_preview_pct": {
+          "default": 100, "min": 50, "max": 150, "step": 10, "unit": "%"
+        },
         "follow_stiffness_pct": {
           "default": 0.0,
           "min": -25.0,
@@ -63,6 +69,12 @@
           "step": 1.0,
           "unit": "°",
           "signed": false
+        },
+        "slope_follow_pct": {
+          "default": 90, "min": 0, "max": 100, "step": 5, "unit": "%"
+        },
+        "vertical_preview_pct": {
+          "default": 100, "min": 50, "max": 150, "step": 10, "unit": "%"
         },
         "follow_stiffness_pct": {
           "default": 0.0,

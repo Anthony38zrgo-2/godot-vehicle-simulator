@@ -36,7 +36,8 @@ func _ready() -> void:
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 2)
 	scroll.resized.connect(func():
-		var gap := clampi(floori((scroll.size.y - 15 * 26) / 14.0), 1, 14)
+		var rows := list.get_child_count()
+		var gap := clampi(floori((scroll.size.y - rows * 26) / maxf(1, rows - 1)), 1, 14)
 		list.add_theme_constant_override("separation", gap)
 	)
 	scroll.add_child(list)

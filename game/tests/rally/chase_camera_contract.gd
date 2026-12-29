@@ -23,6 +23,8 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
+	# This contract asserts factory offsets, independent of local player settings.
+	root.get_node("CameraSettings")._load_values({})
 	var vehicle := TestVehicle.new()
 	vehicle.rally_profile_path = ""
 	vehicle.name = "Vehicle"
@@ -61,7 +63,7 @@ func _run() -> void:
 	terrain.add_child(collision)
 	terrain.position = Vector3(20.0, 2.0, 16.2)
 	root.add_child(terrain)
-	for tick in 40:
+	for tick in 80:
 		await physics_frame
 	await process_frame
 	_check(absf(rig.global_position.y - 4.0) < 0.001, "CHASE must settle a metre above terrain")
@@ -87,6 +89,19 @@ func _run() -> void:
 		_check(offset.z < -0.7 and offset.y > 0.7, key + ": bonnet must use a forward mount at hood height")
 		_check(is_equal_approx(camera.near, 0.08), key + ": bonnet must retain the near hood geometry")
 		_check(is_equal_approx((-rig.global_basis.z).y, sin(deg_to_rad(-2.0))), key + ": bonnet must use the calibrated pitch")
+		var mount: Dictionary = RallyChaseCameraRig.BONNET_MOUNTS.data[profile]
+		_check(offset.is_equal_approx(Vector3(0, mount.height_m, -mount.forward_m)), key + ": default mount must be within safety limits")
+		vehicle.rotation.z = 0.25
+		rig._bonnet_height_offset_m = -0.08
+		rig._bonnet_forward_offset_m = -0.18
+		rig.snap_to_target()
+		var limited := vehicle.to_local(rig.global_position)
+		_check(limited.y >= mount.min_height_m - 0.00001, key + ": lens below safe height")
+		_check(limited.z <= offset.z + mount.max_retreat_m + 0.00001, key + ": lens too close to windshield")
+		_check(rig.global_basis.x.is_equal_approx(vehicle.global_basis.x), key + ": bonnet must follow body roll")
+		vehicle.rotation.z = 0.0
+		rig._bonnet_height_offset_m = 0.0
+		rig._bonnet_forward_offset_m = 0.0
 	if _failures == 0:
 		print("RALLY_CHASE_CAMERA_CONTRACT PASS")
 	quit(0 if _failures == 0 else 1)

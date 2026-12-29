@@ -203,6 +203,8 @@
     "forward_offset_m": "Adelanto / Retroceso",
     "pitch_offset_deg": "Inclinación",
     "fov_deg": "Campo de visión (FOV)",
+    "slope_follow_pct": "Seguimiento de pendiente",
+    "vertical_preview_pct": "Anticipación vertical",
     "follow_stiffness_pct": "Rigidez de seguimiento",
     "restore_short": "Restaurar",
     "confirm": "Confirmar",
