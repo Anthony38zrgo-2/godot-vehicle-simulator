@@ -98,6 +98,13 @@ Godot SQLite   ·   Piet Bronders & Jeroen De Geeter — MIT
 TCA Weather System   ·   kS222
 
 """
+	content += _section("Música de menús" if es else "Menu music")
+	content += """DoomerDoge
+Endless Funeral / Prospero - ep11 Highway 17 (Bass Solo)
+Punk Goth Bass / Zombies3
+%s   ·   Viacrucis
+
+""" % ("Pausa" if es else "Pause")
 	content += _section("Audio y efectos provisionales" if es else "Temporary audio and effects")
 	content += """%s   ·   Colin McRae Rally 2.0
 %s   ·   Gran Turismo 3: A-Spec
@@ -113,8 +120,6 @@ Porsche 911   ·   Mladen007 — Re-Volt
 F-100 / Fulvia / Vodka V4   ·   VoltZps — [url=https://sketchfab.com/3d-models/hello-neighbor-old-wheel-835de83adf5947caa1ed9e4a02f2ccab]Hello Neighbor Old Wheel[/url]   [url=https://creativecommons.org/licenses/by/4.0/]CC BY 4.0[/url]
 Toolbox   ·   Jerovdl
 %s   ·   DR.Racing
-Mekalopolis / Skylab 9000   ·   Unreal Tournament 3? — Jesper Kyd / Rom Di Prisco
-DM-Tempest2   ·   Unreal Tournament 2004?
-%s   ·   The Course / results_theme / Ford F-100 / %s
+%s   ·   Ford F-100 / %s
 """ % (["Vídeo del menú", "Autoría pendiente", "fotografías y elementos de escenario"] if es else ["Menu video", "Authors unknown", "photos and scenery props"])
 	return content

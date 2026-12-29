@@ -5,20 +5,18 @@ extends Node
 ##   comparten una lista en reproducción continua, sin cortes al navegar.
 ##   NUNCA suena en tramo: entrada a rally y llegada directa a pilotar cortan
 ##   en inmediato (stop). Transición entre etapas solo continúa si ya sonaba.
-## - Pausa en carrera (garage_theme.mp3 = DM-Tempest2.mp3): solo para el menú de
+## - Pausa en carrera (Viacrucis): solo para el menú de
 ##   pausa; cada apertura corta y reinicia desde el inicio, sin fade in.
 ## - Entrada a rally: corte inmediato (stop). Transición entre etapas: el tema
 ##   del menú sigue sonando para no cortar resultados -> garaje/servicio.
-## Nota: results_theme.ogg se sigue cargando por compatibilidad pero ya no se
-## usa para ningún panel (todos comparten la lista del menú salvo la pausa).
 
 const MENU_MUSIC_PATHS := [
-	"res://sounds/music/menu/the_course.mp3",
-	"res://sounds/music/menu/skylab_9000.mp3",
-	"res://sounds/music/menu/mekalopolis.mp3",
+	"res://sounds/music/menu/endless_funeral.ogg",
+	"res://sounds/music/menu/highway_17.ogg",
+	"res://sounds/music/menu/punk_goth_bass.ogg",
+	"res://sounds/music/menu/zombies3.ogg",
 ]
-const GARAGE_MUSIC_PATH := "res://sounds/music/garage_theme.mp3"
-const RESULTS_MUSIC_PATH := "res://sounds/music/results_theme.ogg"
+const GARAGE_MUSIC_PATH := "res://sounds/music/viacrucis.ogg"
 const DEFAULT_VOLUME_DB := -3.0
 const GARAGE_VOLUME_DB := -4.0
 const RESULTS_VOLUME_DB := -4.0
@@ -101,9 +99,7 @@ func _load_single_stream(path: String, loop: bool = true) -> AudioStream:
 		var bytes := FileAccess.get_file_as_bytes(path)
 		if not bytes.is_empty():
 			if path.to_lower().ends_with(".ogg"):
-				var ogg := AudioStreamOggVorbis.new()
-				ogg.data = bytes
-				stream = ogg
+				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
 			else:
 				var mp3 := AudioStreamMP3.new()
 				mp3.data = bytes
@@ -139,7 +135,7 @@ func _load_streams() -> void:
 	if garage_stream == null:
 		garage_stream = _load_single_stream(GARAGE_MUSIC_PATH)
 	if results_stream == null:
-		results_stream = _load_single_stream(RESULTS_MUSIC_PATH)
+		results_stream = menu_stream
 
 
 func _kill_all_tweens() -> void:
@@ -301,7 +297,7 @@ func on_pause_opened() -> void:
 		_load_streams()
 	if garage_stream == null or garage_player == null:
 		return
-	# Pausa: DM-Tempest2 siempre se reinicia desde 0, sin fade in,
+	# Pausa: Viacrucis siempre se reinicia desde 0, sin fade in,
 	# aunque ya estuviera en pausa (re-pulsar pausa = reinicio).
 	_kill_all_tweens()
 	_stop_immediate(menu_player)
@@ -324,7 +320,7 @@ func is_playing_menu_music() -> bool:
 
 
 func is_playing_garage_music() -> bool:
-	# Garaje-reglajes y servicio usan el tema del menú; pausa usa DM-Tempest2.
+	# Garaje-reglajes y servicio usan el tema del menú; pausa usa Viacrucis.
 	if current_context == "garage" or current_context == "service":
 		return menu_player != null and menu_player.playing and menu_player.stream == menu_stream
 	if current_context == "pause":

@@ -84,8 +84,8 @@ Estos ZIP aparecen en la biblioteca de trabajo. Comprobar su uso antes de inclui
 | Motores y escapes | Gran Turismo 3: A-Spec. Los coches del juego y los donantes de sonido pueden diferir. Ver bancos más abajo. Porsche 356B, `Porsche356bT6CoupeFTC_v30.rtp`, KittX, [manifiesto](game/sounds/banks/engine/rt-porsche-356b-2000gs/manifest.json). |
 | Efectos compartidos | [Procedencia por archivo](game/sounds/banks/commons/bank_manifest.json). Rush Rally 3, Colin McRae Rally 2, Ferrari F2002 Sound Mods Ver-D, WRC Evolved, mod Porsche 356A 1600GS Carrera GT, Formula90s v10-v2-bank y grabaciones aportadas. Fuera del manifiesto quedan `rain_ambience_loop.wav` y `watersplash_1/2.wav` (aportados y procesados en `024946ea`), además de `whinehi.wav` y `whinelo.wav` de procedencia pendiente. |
 | Superficies | [Manifiesto de superficies](game/sounds/banks/surfaces/manifest.json). Colin McRae Rally 04 (surfaces.big), CMR2 (surface.bfl, grupo 29 para madera y bucles heredados), art of rally (gravel3 para grava, tierra y arena, grass2 para hierba). [Impactos de arena sintetizados](game/sounds/banks/surfaces/synthetic/manifest.json) con [generador](tools/audio/synthesize_sand_impact.py). |
-| Menú | [Mekalopolis y Skylab 9000](game/sounds/music/menu/) conservan los nombres de origen 1-05 y 1-12. Posible correspondencia con [Unreal Tournament 3, Jesper Kyd y Rom Di Prisco](https://open.spotify.com/intl-ja/album/256LVulHWISPd51J9PtoYI). Confirmar las grabaciones y los créditos por pista. `the_course.mp3` indica `03. The Course.mp3`, álbum y autor pendientes. |
-| Pausa y resultados | `garage_theme.mp3` lleva etiquetas DM-Tempest2, UT 2004 OST. `results_theme.ogg` sigue presente por compatibilidad, sin autor identificado. [Gestor de música](game/scripts/audio/rally_music_manager.gd). |
+| Menús, garaje, servicio y resultados | [Música original de **DoomerDoge**](game/sounds/music/menu/) · Endless Funeral, Prospero - ep11 Highway 17 (Bass Solo), Punk Goth Bass y Zombies3. |
+| Pausa | [Viacrucis](game/sounds/music/viacrucis.ogg) · **DoomerDoge**. [Gestor de música](game/scripts/audio/rally_music_manager.gd). |
 | Sonidos sin ficha | [Interfaz](game/sounds/ui/), [servicio](game/sounds/rally_service/) y [salida](game/sounds/rally_start/). Rastrear Beeps, Clicks, WindowOpen/Close, smallmedkit1, go_horn y ready_click. Revisar también `game/scripts/audio/audio.rar` antes de empaquetar. |
 | Implementación | [Procedencia de presentación y audio](game/docs/rally/PRESENTATION_AUDIO_PROVENANCE.json), referencias de open-formula. El origen del código se documenta aparte de las muestras. |
 
@@ -205,7 +205,7 @@ Se contaron **2.436 archivos** de los formatos siguientes en `game/`, según Git
 | [game/sounds/banks/gt3-bank](game/sounds/banks/gt3-bank/) | 526 | 526 wav |
 | [game/sounds/banks/pacenotes](game/sounds/banks/pacenotes/) | 118 | 118 wav |
 | [game/sounds/banks/surfaces](game/sounds/banks/surfaces/) | 25 | 25 wav |
-| [game/sounds/music](game/sounds/music/) | 5 | 4 mp3, 1 ogg |
+| [game/sounds/music](game/sounds/music/) | 5 | 5 ogg |
 | [game/sounds/rally_service](game/sounds/rally_service/) | 4 | 4 wav |
 | [game/sounds/rally_start](game/sounds/rally_start/) | 2 | 2 wav |
 | [game/sounds/ui](game/sounds/ui/) | 3 | 3 wav |
