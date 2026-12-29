@@ -451,6 +451,7 @@
     "pad_hint": "LB / RB   Tabs     ·     A   Select     ·     Y   Apply     ·     B   Back",
     "tabs": {
       "stage": "STAGE & QUICK",
+      "suspension": "SUSPENSION",
       "chassis": "CHASSIS",
       "powertrain": "DRIVETRAIN",
       "strategy": "TIRES & FUEL"
@@ -488,6 +489,24 @@
     "terrain_mud_wet": "Mud / Wet",
     "terrain_snow_ice": "Snow / Ice",
     "section_susp": "SUSPENSION & ANTI-ROLL BARS",
+    "tuning": {
+      "rear": "Rear axle",
+      "front": "Front axle",
+      "height": "Ride height",
+      "spring": "Springs",
+      "bump": "Compression",
+      "rebound": "Rebound",
+      "arb": "Anti-roll bar",
+      "reset": "Reset suspension",
+      "low": "Low / high",
+      "soft": "Soft / stiff",
+      "firm": "Soft / firm",
+      "height_help": "Chassis height above the road",
+      "spring_help": "Spring stiffness at this axle",
+      "bump_help": "Resistance as the suspension compresses",
+      "rebound_help": "Resistance as the suspension extends",
+      "arb_help": "Bar stiffness as the car rolls"
+    },
     "susp_ride": "Spring & ride height",
     "susp_front_arb": "Front ARB",
     "susp_rear_arb": "Rear ARB",

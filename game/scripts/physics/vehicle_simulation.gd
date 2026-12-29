@@ -733,6 +733,23 @@ func current_setup_values() -> Dictionary:
 	return values
 
 
+func _ride_setting(values: Dictionary, axle: String, part: String, field: String) -> float:
+	var level := int(RallySetupCatalog.suspension_level(values, "garage." + axle + "_" + part)) - 1
+	var presets: Dictionary = setup_design_suspension.get("ride_presets", {})
+	var preset: Dictionary = presets.get(VehicleSuspensionModel.RIDE_PRESETS[level], {})
+	var overrides: Dictionary = preset.get(axle, {})
+	if overrides.has(field) or preset.has(field):
+		return float(overrides.get(field, preset.get(field)))
+	# Legacy profiles without authored presets.
+	var spring := float(RallySetupCatalog.SPRING_FACTORS[level])
+	match field:
+		"spring_factor": return spring
+		"height_delta_mm": return (level - 2) * 6.0
+		"bump_damping_factor": return sqrt(spring) * lerpf(1.05, 0.95, level / 4.0)
+		"rebound_damping_factor": return sqrt(spring)
+	return 1.0
+
+
 func apply_setup_values(values: Dictionary) -> Dictionary:
 	var validation := RallySetupCatalog.validate(values, setup_design_values, setup_design_suspension, brake_model)
 	if not bool(validation.get("ok", false)):
@@ -759,20 +776,14 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	)
 	var suspension: Dictionary = domains.get("suspension", { }).get("suspension", { })
 	var stock_geometry: Dictionary = setup_design_suspension.get("geometry_physical", {})
-	var suspension_index := int(effective_values["garage.suspension"]) - 1
-	var presets: Dictionary = setup_design_suspension.get("ride_presets", {})
-	var preset: Dictionary = presets.get(VehicleSuspensionModel.RIDE_PRESETS[suspension_index], {})
 	for axle_index in 2:
 		var axle := "front" if axle_index == 0 else "rear"
-		var ride := preset.merged(preset.get(axle, {}), true)
-		# Legacy scales are relative to the retuned spring. Authored factors
-		# multiply the original final rates independently, including the stop.
-		var spring_factor := float(ride.get("spring_factor", RallySetupCatalog.SPRING_FACTORS[suspension_index]))
+		var spring_factor := _ride_setting(effective_values, axle, "spring", "spring_factor")
 		var frequency_factor := sqrt(spring_factor)
-		var bump_factor := float(ride.get("bump_damping_factor", frequency_factor * lerpf(1.05, 0.95, suspension_index / 4.0)))
-		var rebound_factor := float(ride.get("rebound_damping_factor", frequency_factor))
-		var stop_factor := float(ride.get("bump_stop_factor", spring_factor * lerpf(1.10, 0.90, suspension_index / 4.0)))
-		var height_delta := float(ride.get("height_delta_mm", (suspension_index - 2) * 6.0)) * 0.001
+		var bump_factor := _ride_setting(effective_values, axle, "bump", "bump_damping_factor")
+		var rebound_factor := _ride_setting(effective_values, axle, "rebound", "rebound_damping_factor")
+		var stop_factor := _ride_setting(effective_values, axle, "spring", "bump_stop_factor")
+		var height_delta := _ride_setting(effective_values, axle, "height", "height_delta_mm") * 0.001
 		var trim: Dictionary = suspension.get(axle, { })
 		var stock: Dictionary = setup_design_suspension[axle]
 		var stock_elements: Dictionary = stock_geometry.get(axle, {})

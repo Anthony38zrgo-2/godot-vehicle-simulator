@@ -20,7 +20,7 @@ func run() -> void:
 	panel.vehicle = vehicle
 	scene.add_child(panel)
 	panel.open_garage_for_event({})
-	panel._set_page(2)
+	panel._set_page(3)
 	var path := RallySetupCatalog.PRELOAD_PATH
 	var row = panel._powertrain_tab._sliders[path]
 	assert(not row.is_visible_in_tree())

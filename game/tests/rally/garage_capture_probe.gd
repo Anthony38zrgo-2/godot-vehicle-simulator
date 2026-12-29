@@ -42,18 +42,20 @@ func _process(delta: float) -> bool:
 	elif frame_count == 8:
 		_save_capture("workbench_page_0_rapido.png")
 		garage.call("_set_page", 1)
-		garage.set("advanced_section", 0)
 		garage.queue_redraw()
 	elif frame_count == 12:
-		_save_capture("workbench_page_1_avanzado.png")
+		_save_capture("workbench_page_1_chasis.png")
 		garage.call("_set_page", 2)
 		garage.queue_redraw()
 	elif frame_count == 16:
-		_save_capture("workbench_page_2_estrategia.png")
+		_save_capture("workbench_page_2_suspension.png")
 		garage.call("_set_page", 3)
 		garage.queue_redraw()
 	elif frame_count == 20:
-		_save_capture("workbench_page_3_perfiles.png")
+		_save_capture("workbench_page_3_transmision.png")
+		garage.call("_set_page", 4)
+	elif frame_count == 24:
+		_save_capture("workbench_page_4_estrategia.png")
 		print("All Workbench captures completed successfully!")
 		quit(0)
 	return false

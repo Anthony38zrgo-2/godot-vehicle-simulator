@@ -21,10 +21,12 @@ const _PowertrainTabScene := preload("res://ui/screens/garage/garage_powertrain_
 const _StrategyTabScene := preload("res://ui/screens/garage/garage_strategy_tab.tscn")
 
 const PAD_NAME_CHARACTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_"
+const TUNING_PATHS: Array[String] = [
+	"garage.rear_height", "garage.rear_spring", "garage.rear_bump", "garage.rear_rebound", "garage.rear_arb",
+	"garage.front_height", "garage.front_spring", "garage.front_bump", "garage.front_rebound", "garage.front_arb",
+	"reset",
+]
 const CHASSIS_PATHS: Array[String] = [
-	"garage.suspension",
-	"garage.front_arb",
-	"garage.rear_arb",
 	"garage.brake_force_step",
 	"garage.brake_balance_position",
 	"garage.front_brake_duct",
@@ -53,7 +55,6 @@ const STRATEGY_PATHS: Array[String] = [
 const INVERTED_FIELD_PATHS: Array[String] = [
 	RallySetupCatalog.POWER_RAMP_PATH,
 	RallySetupCatalog.COAST_RAMP_PATH,
-	"garage.suspension",
 	"garage.front_arb",
 	"garage.rear_arb",
 ]
@@ -149,6 +150,7 @@ var _tab_bar: Control
 var _dirty_badge_lbl: Label
 var _stage_tab: Control
 var _chassis_tab: Control
+var _suspension_tab: Control
 var _powertrain_tab: Control
 var _strategy_tab: Control
 var _profile_dropdown_panel: PanelContainer
@@ -315,7 +317,7 @@ func _build_ui_tree() -> void:
 	# Tabs row (UITabBar) + dirty badge
 	_tab_bar = _TabBarScene.instantiate()
 	_tab_bar.position = Vector2(34, 104)
-	_tab_bar.size = Vector2(840, 42)
+	_tab_bar.size = Vector2(976, 42)
 	_logical_root.add_child(_tab_bar)
 	var layout_tabs: Array = _Catalog.get_garage_layout().get("tabs", [])
 	var tab_specs: Array = []
@@ -328,6 +330,7 @@ func _build_ui_tree() -> void:
 		tab_specs = [
 			{"id": "stage", "label": _I18n.t("garage.tabs.stage")},
 			{"id": "chassis", "label": _I18n.t("garage.tabs.chassis")},
+			{"id": "suspension", "label": _I18n.t("garage.tabs.suspension")},
 			{"id": "powertrain", "label": _I18n.t("garage.tabs.powertrain")},
 			{"id": "strategy", "label": _I18n.t("garage.tabs.strategy")},
 		]
@@ -338,8 +341,8 @@ func _build_ui_tree() -> void:
 	)
 
 	_dirty_badge_lbl = Label.new()
-	_dirty_badge_lbl.position = Vector2(900, 114)
-	_dirty_badge_lbl.size = Vector2(340, 24)
+	_dirty_badge_lbl.position = Vector2(1016, 114)
+	_dirty_badge_lbl.size = Vector2(224, 24)
 	_dirty_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_Theme.apply_label(_dirty_badge_lbl, "accent", 11, true, true)
 	_logical_root.add_child(_dirty_badge_lbl)
@@ -349,12 +352,16 @@ func _build_ui_tree() -> void:
 	_logical_root.add_child(_stage_tab)
 
 	_chassis_tab = _ChassisTabScene.instantiate()
-	_chassis_tab.value_changed.connect(_update_value)
-	_chassis_tab.field_selected.connect(func(p: String) -> void:
-		selected_field_path = p
-		_refresh_footer_notice()
-	)
-	_logical_root.add_child(_chassis_tab)
+	_suspension_tab = preload("res://ui/screens/garage/garage_suspension_tab.gd").new()
+	_suspension_tab.reset_requested.connect(_reset_suspension)
+	for tab in [_chassis_tab, _suspension_tab]:
+		tab.value_changed.connect(_update_value)
+		tab.field_selected.connect(func(p: String) -> void:
+			get_viewport().gui_release_focus()
+			selected_field_path = p
+			_refresh_footer_notice()
+		)
+		_logical_root.add_child(tab)
 
 	_powertrain_tab = _PowertrainTabScene.instantiate()
 	_powertrain_tab.value_changed.connect(_update_value)
@@ -645,8 +652,10 @@ func open_garage_for_event(options: Dictionary = {}) -> void:
 			draft_wheel_compounds[corner] = default_event_compound_id
 	var initial_tab := str(options.get("initial_tab", ""))
 	if initial_tab in ["tires", "strategy"]:
-		_set_page(3, false)
+		_set_page(4, false)
 	elif initial_tab == "powertrain":
+		_set_page(3, false)
+	elif initial_tab == "suspension":
 		_set_page(2, false)
 	elif initial_tab == "chassis":
 		_set_page(1, false)
@@ -839,7 +848,7 @@ func _tire_capacity() -> int:
 func _sync_strategy_board() -> void:
 	if _strategy_board == null or not is_instance_valid(_strategy_board):
 		return
-	var show_board := visible and page == 3 and modal_mode == "" and _is_pool_mode() and not profile_dropdown_open
+	var show_board := visible and page == 4 and modal_mode == "" and _is_pool_mode() and not profile_dropdown_open
 	_strategy_board.visible = show_board
 	if show_board:
 		_strategy_board.position = _canvas_offset
@@ -867,8 +876,9 @@ func _sync_ui() -> void:
 
 	_stage_tab.visible = (page == 0)
 	_chassis_tab.visible = (page == 1)
-	_powertrain_tab.visible = (page == 2)
-	_strategy_tab.visible = (page == 3)
+	_suspension_tab.visible = page == 2
+	_powertrain_tab.visible = (page == 3)
+	_strategy_tab.visible = (page == 4)
 
 	if page == 0:
 		_ensure_stage_briefing()
@@ -885,8 +895,10 @@ func _sync_ui() -> void:
 	elif page == 1:
 		_chassis_tab.sync_values(draft_values, _setup_field, _format_field, selected_field_path, opening_values, _brake_preview)
 	elif page == 2:
-		_powertrain_tab.sync_values(draft_values, vehicle, _setup_field, _format_field, selected_field_path, opening_values)
+		_suspension_tab.sync_values(draft_values, selected_field_path)
 	elif page == 3:
+		_powertrain_tab.sync_values(draft_values, vehicle, _setup_field, _format_field, selected_field_path, opening_values)
+	elif page == 4:
 		var p_sum := 0.0
 		var corner_p: Array = []
 		var corner_t: Array = []
@@ -1206,7 +1218,7 @@ func _remove_draft_pool_loc(kind: String, index: int) -> void:
 
 
 func _refresh_strategy_nav_paths() -> void:
-	if page != 3:
+	if page != 4:
 		return
 	var prev := selected_field_path
 	_page_field_paths.clear()
@@ -1282,7 +1294,6 @@ func _handle_key(event: InputEventKey) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE: close_garage(false)
-		KEY_F5: close_garage(true)
 		KEY_PAGEUP: _set_page(page - 1)
 		KEY_PAGEDOWN, KEY_TAB: _set_page(page + 1)
 		KEY_LEFT, KEY_Q: _adjust_selected(-1.0)
@@ -1293,7 +1304,7 @@ func _handle_key(event: InputEventKey) -> void:
 			if not selected_field_path.is_empty():
 				_reset_single_field(selected_field_path)
 		KEY_X:
-			if page == 3 and _is_pool_mode() and selected_field_path.begins_with("spare:"):
+			if page == 4 and _is_pool_mode() and selected_field_path.begins_with("spare:"):
 				_unload_spare_slot(int(selected_field_path.trim_prefix("spare:")))
 			elif selected_pool_tire_id >= 0:
 				selected_pool_tire_id = -1
@@ -1419,7 +1430,7 @@ func _handle_pad_button(event: InputEventJoypadButton) -> void:
 		JOY_BUTTON_B, JOY_BUTTON_START: close_garage(false)
 		JOY_BUTTON_A: _confirm_selection()
 		JOY_BUTTON_X:
-			if page == 3 and _is_pool_mode() and selected_field_path.begins_with("spare:"):
+			if page == 4 and _is_pool_mode() and selected_field_path.begins_with("spare:"):
 				_unload_spare_slot(int(selected_field_path.trim_prefix("spare:")))
 			elif selected_pool_tire_id >= 0:
 				selected_pool_tire_id = -1
@@ -1434,7 +1445,7 @@ func _handle_pad_button(event: InputEventJoypadButton) -> void:
 
 func _set_page(next_page: int, play_sound: bool = true) -> void:
 	var previous_page := page
-	page = posmod(next_page, 4)
+	page = posmod(next_page, 5)
 	if play_sound and page != previous_page:
 		var audio := get_node_or_null("/root/UIButtonAudio")
 		if audio != null:
@@ -1443,12 +1454,13 @@ func _set_page(next_page: int, play_sound: bool = true) -> void:
 	var source: Array[String] = []
 	match page:
 		1: source = CHASSIS_PATHS
-		2: source = POWERTRAIN_PATHS
-		3: source = STRATEGY_PATHS
+		2: source = TUNING_PATHS
+		3: source = POWERTRAIN_PATHS
+		4: source = STRATEGY_PATHS
 	for path in source:
 		if not _page_field_paths.has(path):
 			_page_field_paths.append(path)
-	if page == 3:
+	if page == 4:
 		_refresh_strategy_nav_paths()
 	if not _page_field_paths.has(selected_field_path):
 		selected_field_path = _page_field_paths[0] if not _page_field_paths.is_empty() else ""
@@ -1468,8 +1480,16 @@ func _navigate_selection(direction: int) -> void:
 	selected_field_path = nav_paths[0] if index < 0 else nav_paths[posmod(index + direction, nav_paths.size())]
 
 
+func _reset_suspension() -> void:
+	var next := draft_values.duplicate()
+	RallySetupCatalog.select_suspension(next, 3.0)
+	next["garage.front_arb"] = 3.0
+	next["garage.rear_arb"] = 3.0
+	_apply_draft_values(next)
+
+
 func _active_nav_paths() -> Array[String]:
-	if page != 2 or bool(draft_values.get("garage.lsd", 0.0)):
+	if page != 3 or bool(draft_values.get("garage.lsd", 0.0)):
 		return _page_field_paths
 	var filtered: Array[String] = []
 	for p in _page_field_paths:
@@ -1479,18 +1499,20 @@ func _active_nav_paths() -> Array[String]:
 
 
 func _adjust_selected(direction: float) -> void:
-	if page == 3 and selected_field_path == "spares":
+	if page == 4 and selected_field_path == "spares":
 		_strategy_tab.spare_count_changed.emit(posmod(draft_spare_wheels + int(direction), 3))
 		return
-	if page == 3 and selected_field_path == "service":
+	if page == 4 and selected_field_path == "service":
 		_confirm_selection()
 		return
-	if page == 3 and ":" in selected_field_path:
+	if page == 4 and ":" in selected_field_path:
 		_navigate_selection(int(direction))
 		return
 	if selected_field_path.is_empty() and not _page_field_paths.is_empty():
-		selected_field_path = _page_field_paths[0]
+		selected_field_path = _active_nav_paths()[0]
 	var effective_dir := -direction if (selected_field_path in INVERTED_FIELD_PATHS) else direction
+	if selected_field_path in RallySetupCatalog.AXLE_FIELDS and not selected_field_path.ends_with("_height"):
+		effective_dir = -direction
 	_adjust_field(selected_field_path, effective_dir)
 
 
@@ -1506,7 +1528,10 @@ func _adjust_field(path: String, direction: float) -> void:
 	var field := _setup_field(path)
 	if field.is_empty():
 		return
-	_update_value(path, float(draft_values.get(path, 0.0)) + float(field.step) * direction)
+	var current_value := float(draft_values.get(path, 0.0))
+	if path in RallySetupCatalog.AXLE_FIELDS:
+		current_value = RallySetupCatalog.suspension_level(draft_values, path)
+	_update_value(path, current_value + float(field.step) * direction)
 
 
 func _setup_field(path: String) -> Dictionary:
@@ -1555,6 +1580,9 @@ func _reset_single_field(path: String) -> void:
 			next[field] = opening_values[field]
 		_apply_draft_values(next)
 		return
+	if path in RallySetupCatalog.AXLE_FIELDS:
+		_update_value(path, RallySetupCatalog.suspension_level(opening_values, path))
+		return
 	if not opening_values.has(path):
 		return
 	var base_val := float(opening_values[path])
@@ -1583,6 +1611,8 @@ func _apply_surface_preset(preset_id: String) -> void:
 				var f := _setup_field(str(k))
 				if not f.is_empty():
 					next[str(k)] = RallySetupCatalog.clamp_field(f, float(vals[k]), vehicle.simulation.setup_design_values)
+			if vals.has("garage.suspension"):
+				RallySetupCatalog.select_suspension(next, vals["garage.suspension"])
 			var applied := vehicle.apply_setup_values(next)
 			if bool(applied.get("ok", false)):
 				draft_values = applied.values
@@ -1595,16 +1625,19 @@ func _apply_surface_preset(preset_id: String) -> void:
 
 
 func _confirm_selection() -> void:
-	if page == 3 and selected_field_path == "fuel.initial_kg":
+	if page == 2 and selected_field_path == "reset":
+		_reset_suspension()
+		return
+	if page == 4 and selected_field_path == "fuel.initial_kg":
 		_fit_fuel_to_stage()
-	elif page == 3 and _is_pool_mode():
+	elif page == 4 and _is_pool_mode():
 		if selected_field_path.begins_with("mounted:"):
 			_pool_interact("mounted", int(selected_field_path.trim_prefix("mounted:")))
 		elif selected_field_path.begins_with("spare:"):
 			_pool_interact("spare", int(selected_field_path.trim_prefix("spare:")))
 		elif selected_field_path.begins_with("stock:"):
 			_pool_interact("stock", int(selected_field_path.trim_prefix("stock:")))
-	elif page == 3 and not _is_pool_mode():
+	elif page == 4 and not _is_pool_mode():
 		if selected_field_path.begins_with("compound:"):
 			_strategy_tab.all_compound_selected.emit(selected_field_path.trim_prefix("compound:"))
 		elif selected_field_path.begins_with("mounted:"):
@@ -1632,7 +1665,7 @@ func _run_button(action: String) -> void:
 				_show_notice(str(restored.get("error", _I18n.t("garage.notices.restore_error"))), true)
 		"cancel":
 			if mandatory_confirmation and not _can_return_to_strategy:
-				_set_page(3)
+				_set_page(4)
 			else:
 				close_garage(false)
 			return
@@ -2016,6 +2049,9 @@ func _tire_status_info(inv: RallyTireInventory, tire_info: Dictionary) -> Dictio
 
 func _dirty_field_count() -> int:
 	var count := 0
+	for path in opening_values:
+		if path in RallySetupCatalog.AXLE_FIELDS and not draft_values.has(path):
+			count += 1
 	for path in draft_values:
 		var a: Variant = draft_values.get(path, 0.0)
 		var b: Variant = opening_values.get(path, 0.0)

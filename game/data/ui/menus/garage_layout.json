@@ -4,14 +4,17 @@
   "tabs": [
     {"id": "stage", "label": "@garage.tabs.stage"},
     {"id": "chassis", "label": "@garage.tabs.chassis"},
+    {"id": "suspension", "label": "@garage.tabs.suspension"},
     {"id": "powertrain", "label": "@garage.tabs.powertrain"},
     {"id": "strategy", "label": "@garage.tabs.strategy"}
   ],
+  "suspension_paths": [
+    "garage.rear_height", "garage.rear_spring", "garage.rear_bump", "garage.rear_rebound", "garage.rear_arb",
+    "garage.front_height", "garage.front_spring", "garage.front_bump", "garage.front_rebound", "garage.front_arb"
+  ],
   "chassis_paths": [
-    "garage.suspension",
-    "garage.front_arb",
-    "garage.rear_arb",
-    "brakes.front_brake_bias",
+    "garage.brake_force_step", "garage.brake_balance_position",
+    "garage.front_brake_duct", "garage.rear_brake_duct",
     "suspension.front.camber",
     "suspension.rear.camber",
     "suspension.front.toe",

@@ -28,8 +28,37 @@ const LSD_PRESETS := [
 ]
 const MINIMUM_COOLING_OPENING := 0.03
 
+# Independent settings inherit the combined preset unless explicitly overridden.
+const AXLE_FIELDS := [
+	"garage.rear_height", "garage.rear_spring", "garage.rear_bump", "garage.rear_rebound",
+	"garage.front_height", "garage.front_spring", "garage.front_bump", "garage.front_rebound",
+]
+
+
+static func suspension_level(values: Dictionary, path: String) -> float:
+	return float(values.get(path, values.get("garage.suspension", 3.0)))
+
+
+static func select_suspension(values: Dictionary, level: float) -> void:
+	values["garage.suspension"] = level
+	for path in AXLE_FIELDS:
+		values.erase(path)
+
+
+static func custom_suspension(values: Dictionary) -> bool:
+	return AXLE_FIELDS.any(func(path): return values.has(path))
+
+
 const FIELDS: Array[Dictionary] = [
 	{"path": "garage.suspension", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.rear_height", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.rear_spring", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.rear_bump", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.rear_rebound", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.front_height", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.front_spring", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.front_bump", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
+	{"path": "garage.front_rebound", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.front_arb", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "garage.rear_arb", "min": 1, "max": 5, "step": 1, "suffix": "", "scale": 1, "digits": 0},
 	{"path": "suspension.front.camber", "min": -40.0 * ANGLE_STEP, "max": 0, "step": ANGLE_STEP, "suffix": "°", "scale": RAD_TO_DEG, "digits": 1},
@@ -190,6 +219,16 @@ static func validate(values: Dictionary, design: Dictionary, stock_suspension: D
 		if not values.has(path) or (has_old_preset and path.begins_with(DIFFERENTIAL_PREFIX)):
 			continue
 		result[path] = clamp_field(field_for_vehicle(path, design, balance_max), float(values[path]), design)
+	var common := suspension_level(result, AXLE_FIELDS[0])
+	var uniform := true
+	for path in AXLE_FIELDS:
+		var level := suspension_level(result, path)
+		if level != common:
+			uniform = false
+		if level == result["garage.suspension"]:
+			result.erase(path)
+	if uniform:
+		select_suspension(result, common)
 	var preset_id := int(result.get(LSD_PRESET_PATH, 0))
 	if preset_id > 0:
 		var preset: Array = LSD_PRESETS[preset_id - 1]

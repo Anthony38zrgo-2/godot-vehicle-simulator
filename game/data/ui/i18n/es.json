@@ -451,6 +451,7 @@
     "pad_hint": "LB / RB   Pestañas     ·     A   Seleccionar     ·     Y   Aplicar     ·     B   Volver",
     "tabs": {
       "stage": "TRAMO Y RÁPIDO",
+      "suspension": "SUSPENSIÓN",
       "chassis": "CHASIS",
       "powertrain": "TRANSMISIÓN",
       "strategy": "RUEDAS Y CARGA"
@@ -488,6 +489,24 @@
     "terrain_mud_wet": "Barro / Mojado",
     "terrain_snow_ice": "Nieve / Hielo",
     "section_susp": "SUSPENSIÓN Y ESTABILIZADORAS",
+    "tuning": {
+      "rear": "Eje trasero",
+      "front": "Eje delantero",
+      "height": "Altura",
+      "spring": "Muelles",
+      "bump": "Compresión",
+      "rebound": "Rebote",
+      "arb": "Estabilizadora",
+      "reset": "Restablecer suspensión",
+      "low": "Bajo / alto",
+      "soft": "Blando / duro",
+      "firm": "Suave / firme",
+      "height_help": "Altura de la carrocería sobre el suelo",
+      "spring_help": "Rigidez del muelle del eje",
+      "bump_help": "Resistencia al comprimirse la suspensión",
+      "rebound_help": "Resistencia al extenderse la suspensión",
+      "arb_help": "Rigidez de la barra al inclinarse el coche"
+    },
     "susp_ride": "Tarado y altura",
     "susp_front_arb": "Estabilizadora del.",
     "susp_rear_arb": "Estabilizadora tras.",

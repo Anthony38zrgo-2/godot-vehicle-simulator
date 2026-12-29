@@ -149,7 +149,7 @@ func _test_garage_pool_swap_blocking_and_sqlite() -> void:
 
 	# Verify may_service_tires()==false blocks pool edits
 	host.allow_service = false
-	garage._set_page(3)
+	garage._set_page(4)
 	garage._pool_interact("mounted", 0)
 	check(garage.selected_pool_tire_id == -1 and garage.notice_is_error, "may_service_tires()==false blocks pool pick")
 	host.allow_service = true
@@ -419,7 +419,7 @@ func _test_garage_3d_strategy_board_drag_and_drop() -> void:
 	var spare1_id := int(inv.spares[1]["id"])
 
 	garage.open_garage()
-	garage._set_page(3)
+	garage._set_page(4)
 	await process_frame
 
 	var board := garage.get_node_or_null("StrategyBoard3D")
@@ -471,7 +471,7 @@ func _test_garage_3d_strategy_board_drag_and_drop() -> void:
 	# Tab navigation hides and restores 3D board, close clears all SubViewports
 	garage._set_page(0)
 	check(not board.visible, "switching away from page 3 hides 3D board")
-	garage._set_page(3)
+	garage._set_page(4)
 	check(board.visible, "switching back to page 3 shows 3D board")
 	garage.close_garage(true)
 	await process_frame

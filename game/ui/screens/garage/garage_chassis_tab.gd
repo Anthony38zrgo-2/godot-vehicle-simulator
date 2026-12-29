@@ -1,22 +1,16 @@
 class_name GarageChassisTab
 extends Control
-## Real Control tree for Garage Tab 1 (Suspension, ARBs, Brakes, Geometry, Chassis Balance).
+## Real Control tree for Garage Tab 1 (Brakes and wheel alignment).
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _Theme := preload("res://scripts/ui/core/ui_theme_builder.gd")
 const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _SliderRowScript := preload("res://ui/molecules/ui_slider_row.gd")
-const _ChartScript := preload("res://ui/organisms/ui_telemetry_chart.gd")
-
 signal value_changed(path: String, new_value: float)
 signal field_selected(path: String)
 
 var _seg_buttons: Dictionary = {}
 var _sliders: Dictionary = {}
-var _brake_balance_lbl: Label
-var _stiff_chart: Control
-var _turn_chart: Control
-var _balance_note: Label
 var _initialized: bool = false
 
 
@@ -36,17 +30,7 @@ func _ensure_nodes() -> void:
 	var c_well := _Tokens.get_color("bg_well")
 	var c_subtle := _Tokens.get_color("border_subtle")
 
-	# Top-left: Suspension & ARBs (36, 156, 600, 296)
-	var susp_panel := _make_group(Rect2(36, 156, 600, 296), _I18n.t("garage.section_susp"), c_card, c_subtle, r)
-	add_child(susp_panel)
-	var s_body := susp_panel.get_meta("body") as VBoxContainer
-	var susp_labels := [_I18n.t("garage.susp_soft"), _I18n.t("garage.susp_semi_soft"), _I18n.t("garage.susp_balanced"), _I18n.t("garage.susp_semi_stiff"), _I18n.t("garage.susp_stiff")]
-	_add_segmented_row(s_body, "garage.suspension", _I18n.t("garage.susp_ride"), susp_labels, [5.0, 4.0, 3.0, 2.0, 1.0])
-	_add_segmented_row(s_body, "garage.front_arb", _I18n.t("garage.susp_front_arb"), susp_labels, [5.0, 4.0, 3.0, 2.0, 1.0])
-	_add_segmented_row(s_body, "garage.rear_arb", _I18n.t("garage.susp_rear_arb"), susp_labels, [5.0, 4.0, 3.0, 2.0, 1.0])
-
-	# Bottom-left: Brakes (36, 464, 600, 210)
-	var brakes_panel := _make_group(Rect2(36, 464, 600, 210), _I18n.t("garage.section_brakes"), c_card, c_subtle, r)
+	var brakes_panel := _make_group(Rect2(36, 156, 596, 518), _I18n.t("garage.section_brakes"), c_card, c_subtle, r)
 	add_child(brakes_panel)
 	var b_body := brakes_panel.get_meta("body") as VBoxContainer
 	_add_slider(b_body, "garage.brake_force_step", _I18n.t("garage.brake_force"))
@@ -55,34 +39,13 @@ func _ensure_nodes() -> void:
 	_add_segmented_row(b_body, "garage.front_brake_duct", _I18n.t("garage.brake_duct_front"), duct_labels, [0.0, 1.0, 2.0, 3.0])
 	_add_segmented_row(b_body, "garage.rear_brake_duct", _I18n.t("garage.brake_duct_rear"), duct_labels, [0.0, 1.0, 2.0, 3.0])
 
-	_brake_balance_lbl = Label.new()
-	_Theme.apply_label(_brake_balance_lbl, "muted", 11, false, false)
-	b_body.add_child(_brake_balance_lbl)
-
-	# Top-right: Geometry (652, 156, 592, 296)
-	var geom_panel := _make_group(Rect2(652, 156, 592, 296), _I18n.t("garage.section_geometry"), c_card, c_subtle, r)
+	var geom_panel := _make_group(Rect2(648, 156, 596, 518), _I18n.t("garage.section_geometry"), c_card, c_subtle, r)
 	add_child(geom_panel)
 	var g_body := geom_panel.get_meta("body") as VBoxContainer
 	_add_slider(g_body, "suspension.front.camber", _I18n.t("garage.camber_front"))
 	_add_slider(g_body, "suspension.rear.camber", _I18n.t("garage.camber_rear"))
 	_add_slider(g_body, "suspension.front.toe", _I18n.t("garage.toe_front"))
 	_add_slider(g_body, "suspension.rear.toe", _I18n.t("garage.toe_rear"))
-
-	# Bottom-right: Balance (652, 464, 592, 210)
-	var bal_panel := _make_group(Rect2(652, 464, 592, 210), _I18n.t("garage.section_balance"), c_card, c_subtle, r)
-	add_child(bal_panel)
-	var bal_body := bal_panel.get_meta("body") as VBoxContainer
-	_stiff_chart = _ChartScript.new()
-	_stiff_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bal_body.add_child(_stiff_chart)
-	_turn_chart = _ChartScript.new()
-	_turn_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bal_body.add_child(_turn_chart)
-	_balance_note = Label.new()
-	_Theme.apply_label(_balance_note, "accent", 10, false, true)
-	_balance_note.hide()
-	bal_body.add_child(_balance_note)
-
 
 func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: Callable, selected_path: String, opening_values: Dictionary = {}, brake_preview: Callable = Callable()) -> void:
 	_ensure_nodes()
@@ -133,31 +96,12 @@ func sync_values(draft_values: Dictionary, field_resolver: Callable, format_cb: 
 			cur,
 			base_v, "", 2, fixed
 		)
+		for button in [row.minus_button, row.plus_button]:
+			button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			button.custom_minimum_size = Vector2(34, 38)
 		row.minus_button.visible = not fixed
 		row.plus_button.visible = not fixed
 		row.set_highlighted(path == selected_path)
-
-	var susp := float(draft_values.get("garage.suspension", 3.0))
-	var f_arb := float(draft_values.get("garage.front_arb", 3.0))
-	var r_arb := float(draft_values.get("garage.rear_arb", 3.0))
-	var f_bias := full.x / (full.x + full.y) if full.x + full.y > 0.0 else 0.55
-	var balance_field: Dictionary = field_resolver.call("garage.brake_balance_position")
-	var fixed_balance := float(balance_field.get("max", 0)) == 0.0
-	var half: Vector2 = brake_preview.call(0.5) if brake_preview.is_valid() else Vector2.ZERO
-	_brake_balance_lbl.text = ""
-	_brake_balance_lbl.hide()
-
-	var stiff_frac := clampf((5.0 - susp) / 4.0, 0.0, 1.0)
-	_stiff_chart.set_balance_meter(_I18n.t("garage.balance_stiff_title"), _I18n.t("garage.balance_stiff_left"), _I18n.t("garage.balance_stiff_right"), stiff_frac)
-	var oversteer_frac := clampf(0.5 + (f_arb - r_arb) * 0.12 + (0.55 - f_bias) * 1.2, 0.05, 0.95)
-	_turn_chart.set_balance_meter(_I18n.t("garage.balance_turn_title"), _I18n.t("garage.balance_turn_left"), _I18n.t("garage.balance_turn_right"), oversteer_frac)
-	if oversteer_frac < 0.40:
-		_balance_note.text = _I18n.t("garage.balance_note_under")
-	elif oversteer_frac > 0.60:
-		_balance_note.text = _I18n.t("garage.balance_note_over")
-	else:
-		_balance_note.text = _I18n.t("garage.balance_note_even")
-
 
 func _format_brake_split(torque: Vector2) -> String:
 	var total := torque.x + torque.y
@@ -183,7 +127,8 @@ func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, 
 		var b := Button.new()
 		b.text = str(labels[i]).to_upper()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 32)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size = Vector2(0, 44)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", _Tokens.get_font("button"))
 		b.add_theme_font_size_override("font_size", 11)
@@ -200,6 +145,7 @@ func _add_segmented_row(parent: VBoxContainer, path: String, label_txt: String, 
 
 func _add_slider(parent: VBoxContainer, path: String, label_txt: String) -> void:
 	var row := _SliderRowScript.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.set_meta("label", label_txt)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var target_path := path
@@ -211,7 +157,7 @@ func _add_slider(parent: VBoxContainer, path: String, label_txt: String) -> void
 	_sliders[path] = row
 
 
-func _make_group(rect: Rect2, caption: String, bg: Color, border: Color, radius: int) -> PanelContainer:
+static func _make_group(rect: Rect2, caption: String, bg: Color, border: Color, radius: int) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.position = rect.position
 	p.size = rect.size
