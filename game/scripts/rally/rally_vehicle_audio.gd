@@ -4,6 +4,8 @@ extends Node3D
 
 # Estructura tipada en memoria para evitar llamadas costosas a get_meta/set_meta en _physics_process
 class SampleVoice:
+	var phase_start_s := 0.0
+	var pitch_per_rpm := 0.0
 	var player: AudioStreamPlayer3D
 	var reference_rpm: float
 	var lower_rpm: float
@@ -237,6 +239,7 @@ var impact_medium_players: Array[AudioStreamPlayer3D] = []
 var impact_large_players: Array[AudioStreamPlayer3D] = []
 var land_players: Array[AudioStreamPlayer3D] = []
 var smoothed_revolutions: float = 1800.0
+var phase_timings: Dictionary = {}
 var current_slip_ratio: float = 0.0
 var impact_cooldown: float = 0.0
 
@@ -352,6 +355,9 @@ func _ready() -> void:
 			exhaust_voices,
 		)
 	else:
+		var timing_file := FileAccess.open("res://data/rally/engine_phase.json", FileAccess.READ)
+		if timing_file != null:
+			phase_timings = JSON.parse_string(timing_file.get_as_text())
 		build_sample_layer(
 			engine_definitions,
 			engine_voices,
@@ -399,7 +405,20 @@ func build_sample_layer(
 ) -> void:
 	for definition in definitions:
 		var path_str := str(definition["path"])
-		var stream := load_looping_stream(path_str)
+		var timing: Dictionary = phase_timings.get(path_str, {})
+		var stream: AudioStream = null
+		if not timing.is_empty():
+			var loop := routing.loop_for(path_str.get_file().get_basename()).duplicate()
+			# The PCM loader truncates seconds to frames before applying its wrap fade.
+			var fade := int(512.0 * timing.rate / 44100.0)
+			loop["start_s"] = (timing.begin - fade + 0.5) / timing.rate
+			loop["end_s"] = (timing.begin + timing.frames + 0.5) / timing.rate
+			var pcm := SeamlessVehicleLoop.load_pcm(path_str, true, {}, loop)
+			if pcm != null and pcm.mix_rate == timing.rate and pcm.loop_begin == timing.begin and pcm.loop_end - pcm.loop_begin == timing.frames:
+				stream = pcm
+		if stream == null:
+			timing = {}
+			stream = load_looping_stream(path_str)
 		if stream == null:
 			continue
 		var player := AudioStreamPlayer3D.new()
@@ -414,6 +433,9 @@ func build_sample_layer(
 		add_child(player)
 
 		var voice := SampleVoice.new()
+		if not timing.is_empty():
+			voice.phase_start_s = (timing.begin + timing.offset + 0.5) / timing.rate
+			voice.pitch_per_rpm = timing.order * timing.frames / (60.0 * timing.cycles * timing.rate)
 		voice.player = player
 		voice.mode = str(definition.get("mode", "drive"))
 		voice.reference_rpm = float(definition["reference"])
@@ -560,7 +582,9 @@ func build_impact_tier(
 
 func play_layer(voices: Array[SampleVoice]) -> void:
 	for voice in voices:
-		voice.player.play()
+		if voice.pitch_per_rpm > 0.0:
+			voice.player.pitch_scale = smoothed_revolutions * voice.pitch_per_rpm
+		voice.player.play(voice.phase_start_s)
 
 
 func _configure_lowmid_synth(parsed_bank: Dictionary) -> void:
@@ -879,9 +903,13 @@ func update_layer(voices: Array[SampleVoice], revolutions: float, volume_smoothi
 		voice.layer_level = lerpf(voice.layer_level, gain, volume_smoothing)
 		var view_gain := view_exhaust_gain if voice.is_exhaust else view_engine_gain
 		voice.player.volume_linear = (voice.blend_weight / normalization) * voice.layer_level * voice.level_gain * view_gain * ENGINE_GAIN_BOOST * ENGINE_LAYER_TRIM * camera_distance_compensation(voice.player)
-		voice.player.pitch_scale = clampf(revolutions / voice.reference_rpm, 0.5, 3.5)
+		# Silent layers must advance through the same number of pulses as audible ones.
+		if voice.pitch_per_rpm > 0.0:
+			voice.player.pitch_scale = maxf(revolutions, 1.0) * voice.pitch_per_rpm
+		else:
+			voice.player.pitch_scale = clampf(revolutions / voice.reference_rpm, 0.5, 3.5)
 		if not voice.player.playing and not voice.player.stream_paused:
-			voice.player.play()
+			voice.player.play(voice.phase_start_s)
 
 
 func sample_weight(revolutions: float, reference: float, lower: float, upper: float) -> float:
