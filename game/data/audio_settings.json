@@ -9,7 +9,7 @@
     "music": {
       "bus": "Music",
       "vehicle": false,
-      "sample": "res://sounds/music/menu/highway_17.ogg"
+      "sample": "res://sounds/music/menu/b18.wav"
     },
     "ui": {
       "bus": "Interface",

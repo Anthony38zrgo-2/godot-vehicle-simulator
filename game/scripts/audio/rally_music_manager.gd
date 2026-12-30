@@ -2,21 +2,16 @@ extends Node
 
 ## Gestor persistente de música del menú, garaje, pausa y resultados.
 ## - Menú / Garaje-reglajes / Servicio / Resultados-competición:
-##   comparten una lista en reproducción continua, sin cortes al navegar.
+##   comparten B18 en reproducción continua, sin cortes al navegar.
 ##   NUNCA suena en tramo: entrada a rally y llegada directa a pilotar cortan
 ##   en inmediato (stop). Transición entre etapas solo continúa si ya sonaba.
-## - Pausa en carrera (Viacrucis): solo para el menú de
+## - Pausa en carrera (Ambient 1): solo para el menú de
 ##   pausa; cada apertura corta y reinicia desde el inicio, sin fade in.
 ## - Entrada a rally: corte inmediato (stop). Transición entre etapas: el tema
 ##   del menú sigue sonando para no cortar resultados -> garaje/servicio.
 
-const MENU_MUSIC_PATHS := [
-	"res://sounds/music/menu/endless_funeral.ogg",
-	"res://sounds/music/menu/highway_17.ogg",
-	"res://sounds/music/menu/punk_goth_bass.ogg",
-	"res://sounds/music/menu/zombies3.ogg",
-]
-const GARAGE_MUSIC_PATH := "res://sounds/music/viacrucis.ogg"
+const MENU_MUSIC_PATH := "res://sounds/music/menu/b18.wav"
+const GARAGE_MUSIC_PATH := "res://sounds/music/ambient1.ogg"
 const DEFAULT_VOLUME_DB := -3.0
 const GARAGE_VOLUME_DB := -4.0
 const RESULTS_VOLUME_DB := -4.0
@@ -98,7 +93,9 @@ func _load_single_stream(path: String, loop: bool = true) -> AudioStream:
 	if stream == null and FileAccess.file_exists(path):
 		var bytes := FileAccess.get_file_as_bytes(path)
 		if not bytes.is_empty():
-			if path.to_lower().ends_with(".ogg"):
+			if path.to_lower().ends_with(".wav"):
+				stream = AudioStreamWAV.load_from_buffer(bytes)
+			elif path.to_lower().ends_with(".ogg"):
 				stream = AudioStreamOggVorbis.load_from_buffer(bytes)
 			else:
 				var mp3 := AudioStreamMP3.new()
@@ -115,23 +112,16 @@ func _apply_loop(stream: AudioStream) -> void:
 	elif stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = true
 	elif stream is AudioStreamWAV:
-		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		var wav := stream as AudioStreamWAV
+		if wav.loop_end <= wav.loop_begin:
+			wav.loop_begin = 0
+			wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 
 
 func _load_streams() -> void:
 	if menu_stream == null:
-		var playlist := AudioStreamPlaylist.new()
-		playlist.loop = true
-		playlist.shuffle = true
-		playlist.fade_time = 0.0
-		for path in MENU_MUSIC_PATHS:
-			var track := _load_single_stream(path, false)
-			if track != null:
-				var index := playlist.stream_count
-				playlist.stream_count += 1
-				playlist.set_list_stream(index, track)
-		if playlist.stream_count > 0:
-			menu_stream = playlist
+		menu_stream = _load_single_stream(MENU_MUSIC_PATH)
 	if garage_stream == null:
 		garage_stream = _load_single_stream(GARAGE_MUSIC_PATH)
 	if results_stream == null:
@@ -164,7 +154,7 @@ func _play_immediate(p: AudioStreamPlayer, stream: AudioStream, volume_db: float
 
 
 # Menú, garaje, servicio y resultados comparten la misma reproducción.
-# Si la lista ya está sonando, solo cambia el contexto y se fija el volumen.
+# Si B18 ya está sonando, solo cambia el contexto y se fija el volumen.
 func _enter_menu_context(context: String) -> void:
 	if menu_stream == null:
 		_load_streams()
@@ -297,7 +287,7 @@ func on_pause_opened() -> void:
 		_load_streams()
 	if garage_stream == null or garage_player == null:
 		return
-	# Pausa: Viacrucis siempre se reinicia desde 0, sin fade in,
+	# Pausa: Ambient 1 siempre se reinicia desde 0, sin fade in,
 	# aunque ya estuviera en pausa (re-pulsar pausa = reinicio).
 	_kill_all_tweens()
 	_stop_immediate(menu_player)
@@ -320,7 +310,7 @@ func is_playing_menu_music() -> bool:
 
 
 func is_playing_garage_music() -> bool:
-	# Garaje-reglajes y servicio usan el tema del menú; pausa usa Viacrucis.
+	# Garaje-reglajes y servicio usan el tema del menú; pausa usa Ambient 1.
 	if current_context == "garage" or current_context == "service":
 		return menu_player != null and menu_player.playing and menu_player.stream == menu_stream
 	if current_context == "pause":

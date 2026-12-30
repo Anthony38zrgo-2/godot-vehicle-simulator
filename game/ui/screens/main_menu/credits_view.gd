@@ -99,10 +99,8 @@ TCA Weather System   ·   kS222
 
 """
 	content += _section("Música de menús" if es else "Menu music")
-	content += """DoomerDoge
-Endless Funeral / Prospero - ep11 Highway 17 (Bass Solo)
-Punk Goth Bass / Zombies3
-%s   ·   Viacrucis
+	content += """B18   ·   DoomerDoge
+%s   ·   Ambient 1   ·   DoomerDoge
 
 """ % ("Pausa" if es else "Pause")
 	content += _section("Audio y efectos provisionales" if es else "Temporary audio and effects")

@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "file": "2026-12-29T13-56-37-377982981.json",
+      "label": "2026-12-29 13:56:37 · rear lock_stiffness_nm_per_rad: 1950.0 → 2050.0"
+    },
+    {
+      "file": "2026-12-29T13-53-04-165307014.json",
+      "label": "2026-12-29 13:53:04 · rear lock_stiffness_nm_per_rad: 2050.0 → 1950.0"
+    },
+    {
       "file": "2026-12-26T21-54-44-433423182.json",
       "label": "2026-12-26 21:54:44 · rear preset_id: alpine_tierra → , rear blend_band_fraction: 0.1 → 0.0"
     },
