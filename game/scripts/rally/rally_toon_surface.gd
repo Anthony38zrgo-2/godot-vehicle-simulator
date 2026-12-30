@@ -45,9 +45,9 @@ var _pending_livery_params: Dictionary = {}
 static func _gt2_env_map() -> ImageTexture:
 	if _gt2_env_texture != null:
 		return _gt2_env_texture
-	# 64x64 high-contrast GT2 reflection streak map (sky + cloud ribbons + dark horizon + ground).
-	var w := 64
-	var h := 64
+	# 128x128 high-contrast GT2 reflection streak map (sky + cloud ribbons + dark horizon + ground).
+	var w := 128
+	var h := 128
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGB8)
 	for y in h:
 		var v := float(y) / float(h - 1)
@@ -337,8 +337,11 @@ func _convert_mesh_group(meshes: Array[Node], is_wheel: bool, converted: Diction
 					surface_material.set_shader_parameter("body_paint_downward_normal", banded_paint_downward_normal)
 					surface_material.set_shader_parameter("body_paint_height_range", banded_paint_height_range)
 					surface_material.set_shader_parameter("body_paint_end_drop", banded_paint_end_drop)
-					surface_material.set_shader_parameter("paint_env_map", _gt2_env_map())
-					surface_material.set_shader_parameter("paint_env_strength", 0.12)
+					# Several atlases also carry trim and separate glazing materials.
+					if source.resource_name not in ["Escort_Cristales_y_Juntas", "Fiat131_Cristales_y_Juntas",
+							"Stratos_Glazing_And_Seals", "Stratos_FBX_Details_PSX"]:
+						surface_material.set_shader_parameter("paint_env_map", _gt2_env_map())
+						surface_material.set_shader_parameter("enable_body_reflection", true)
 				var is_glass_target := (
 					source.resource_name == glass_reflection_material
 					or glass_reflection_materials.has(source.resource_name)
@@ -392,10 +395,14 @@ func _ready() -> void:
 	_ready_completed = true
 	if not _pending_livery_params.is_empty():
 		apply_livery_parameters(_pending_livery_params)
-	elif not _wheel_livery_surfaces.is_empty():
+	elif not _wheel_livery_surfaces.is_empty() or banded_paint_mask == null:
 		var car_key := VehicleLiveryScript.resolve_car_key_from_vehicle(get_parent())
-		apply_livery_parameters(VehicleLiveryScript.build_shader_params(
-			car_key, VehicleLiveryScript.default_livery_for(car_key)))
+		var params := VehicleLiveryScript.build_shader_params(
+			car_key, VehicleLiveryScript.default_livery_for(car_key))
+		if _wheel_livery_surfaces.is_empty():
+			# Bind the paint mask without recoloring the original atlas.
+			params["enabled"] = false
+		apply_livery_parameters(params)
 
 
 func apply_livery_parameters(params: Dictionary) -> int:
@@ -424,13 +431,13 @@ func apply_livery_parameters(params: Dictionary) -> int:
 			var sm := m as ShaderMaterial
 			if sm == null:
 				continue
-			if not gt2_vehicle_shading and not target_names.is_empty() and is_target:
+			if not gt2_vehicle_shading and banded_paint_mask == null and not target_names.is_empty() and is_target:
 				var paint_data := params.get("data_map") as Texture2D
 				if paint_data != null:
 					sm.set_shader_parameter("paint_env_map", _gt2_env_map())
 					sm.set_shader_parameter("paint_env_mask", paint_data)
-					sm.set_shader_parameter("paint_env_mask_threshold", float(params.get("mask_threshold", 0.30)))
-					sm.set_shader_parameter("paint_env_strength", 0.12)
+					sm.set_shader_parameter("paint_env_mask_threshold", 0.30)
+					sm.set_shader_parameter("enable_body_reflection", true)
 			if not is_target or not enabled:
 				# A deferred bake must not overwrite the restored source texture.
 				sm.set_meta("livery_request_id", -1)

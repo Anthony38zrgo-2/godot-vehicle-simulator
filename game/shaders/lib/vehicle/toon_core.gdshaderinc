@@ -39,9 +39,9 @@ uniform bool enable_vehicle_reflections = false;
 uniform float paint_spec_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float paint_spec_threshold : hint_range(0.5, 0.99) = 0.88;
 uniform vec3 paint_spec_color : source_color = vec3(1.0, 0.97, 0.90);
-uniform float paint_env_strength : hint_range(0.0, 1.0) = 0.0;
-uniform sampler2D paint_env_map : source_color, filter_linear, repeat_disable;
-uniform sampler2D paint_env_mask : hint_default_white, filter_nearest, repeat_disable;
+#include "res://shaders/lib/vehicle/paint_reflection.gdshaderinc"
+uniform bool enable_body_reflection = false;
+uniform sampler2D paint_env_mask : hint_default_black, filter_nearest, repeat_disable;
 uniform float paint_env_mask_threshold = 0.30;
 group_uniforms;
 
@@ -130,19 +130,15 @@ void fragment() {
 	ALBEDO = mix(surface_albedo, vec3(0.0), glass_res.a);
 
 	vec3 total_emission = emission_color * emission_energy;
-	if (enable_vehicle_reflections && paint_env_strength > 0.001) {
+	if (enable_body_reflection && glass_res.a < 0.001) {
 		float coverage = use_banded_body_paint
 			? v_body_paint_coverage
 			: step(paint_env_mask_threshold, texture(paint_env_mask, tex_uv).r);
-		if (coverage > 0.0) {
+		if (coverage > 0.5) {
 			vec3 n = normalize(NORMAL);
-			// Reflexión en espacio vista (estilo matcap PSX/Dreamcast): no colapsa al girar 360°
-			vec3 refl_view = reflect(-VIEW, n);
-			vec2 env_uv = clamp(vec2(0.5 + refl_view.x * 0.45, 0.5 - refl_view.y * 0.48), vec2(0.0), vec2(1.0));
-			vec3 streak = texture(paint_env_map, env_uv).rgb;
-			float grazing = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
-			float sheen = paint_env_strength * (0.35 + 0.65 * grazing * grazing);
-			total_emission += streak * sheen * smoothstep(-0.30, 0.16, v_body_surface_up);
+			vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, n);
+			total_emission += paint_reflection(r, dot(n, VIEW), paint.rgb)
+				* smoothstep(-0.30, 0.16, v_body_surface_up);
 		}
 	}
 

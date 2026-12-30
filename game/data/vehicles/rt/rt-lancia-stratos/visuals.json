@@ -14,7 +14,7 @@
     "paint_spec_strength": 0.56,
     "paint_spec_threshold": 0.88,
     "paint_spec_color": [1.0, 0.97, 0.90],
-    "paint_env_strength": 0.40,
+    "paint_env_strength": 0.06,
     "paint_env_mask_threshold": 0.30,
     "use_glass_reflection": true
   },
