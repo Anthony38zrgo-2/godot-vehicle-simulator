@@ -26,7 +26,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 REPO = Path(__file__).resolve().parent.parent
 ASSETS_ROOT = Path(r"D:\RallyManiacAssets")
@@ -129,6 +129,23 @@ def _mini_cooper_mask(src_path: Path, size: tuple[int, int]) -> np.ndarray:
         draw.rectangle([x0 * sx, y0 * sy, x1 * sx - 1, y1 * sy - 1], fill=255)
     excl_mask = np.asarray(excl) > 127
     return red_paint & (~excl_mask)
+
+
+def _mustang67_mask(id_map_path: Path, size: tuple[int, int]) -> np.ndarray:
+    """Recover red edge texels lost where the baked part IDs blend across UV seams."""
+    body = _id_mask(id_map_path, (255, 0, 0), size)
+    atlas = (REPO / "game/assets/rally/ford_mustang_1967_289_2v"
+             / "ford_mustang_1967_289_2v_chassis_chassis_stylized_psx_1024.png")
+    with Image.open(atlas) as im:
+        rgb = np.asarray(im.convert("RGB"), dtype=np.int16)
+    with Image.open(OUT_DIR / "mustang67_glass_reflection.png") as im:
+        glass = np.asarray(im.convert("RGB"))[..., :2].max(axis=2) > 0
+    # Restrict expansion to the two-texel border. Engine parts also contain red.
+    border = np.asarray(Image.fromarray(body.astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+    r, g, b = rgb.transpose(2, 0, 1)
+    red = r > 1.4 * np.maximum(g, b) + 10
+    lamps = _id_mask(id_map_path, (255, 255, 0), size)
+    return body | (border & red & ~lamps & ~glass)
 
 
 def _golfmk1_mask(id_map_path: Path, albedo_path: Path, size: tuple[int, int]) -> np.ndarray:
@@ -287,7 +304,7 @@ SPECS: list[dict] = [
         "effective_scale": 1.0,
         "lightmap": ASSETS_ROOT / "ford_mustang_1967_psx" / "mustang_chassis_lightmap.png",
         "albedo_raw": ASSETS_ROOT / "ford_mustang_1967_psx" / "mustang_chassis_albedo_raw.png",
-        "mask_mode": "id_map",
+        "mask_mode": "mustang67",
         "id_map": ASSETS_ROOT / "ford_mustang_1967_psx" / "mustang_chassis_part_mask.png",
         "flat_body": True,
     },
@@ -338,6 +355,8 @@ def build_one(spec: dict, diag_dir: Path | None) -> tuple[Path, float]:
         body_mask = _porsche911_mask(size)
     elif mode == "mini_cooper":
         body_mask = _mini_cooper_mask(spec["albedo_raw"], size)
+    elif mode == "mustang67":
+        body_mask = _mustang67_mask(spec["id_map"], size)
     elif mode == "golfmk1":
         body_mask = _golfmk1_mask(spec["id_map"], spec["albedo_raw"], size)
     else:
