@@ -99,7 +99,11 @@ TCA Weather System   ·   kS222
 
 """
 	content += _section("Música de menús" if es else "Menu music")
-	content += """B18   ·   DoomerDoge
+	content += """Doom-Bals   ·   DoomerDoge
+B18   ·   DoomerDoge
+Funeral-Death   ·   DoomerDoge
+Hard Funk   ·   DoomerDoge
+Post Punk 3   ·   DoomerDoge
 %s   ·   Ambient 1   ·   DoomerDoge
 
 """ % ("Pausa" if es else "Pause")

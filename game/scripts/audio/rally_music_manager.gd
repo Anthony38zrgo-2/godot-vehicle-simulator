@@ -2,7 +2,7 @@ extends Node
 
 ## Gestor persistente de música del menú, garaje, pausa y resultados.
 ## - Menú / Garaje-reglajes / Servicio / Resultados-competición:
-##   comparten B18 en reproducción continua, sin cortes al navegar.
+##   alternan Doom-Bals, B18, Funeral-Death, Hard Funk y Post Punk 3 en reproducción continua, sin cortes al navegar.
 ##   NUNCA suena en tramo: entrada a rally y llegada directa a pilotar cortan
 ##   en inmediato (stop). Transición entre etapas solo continúa si ya sonaba.
 ## - Pausa en carrera (Ambient 1): solo para el menú de
@@ -10,7 +10,13 @@ extends Node
 ## - Entrada a rally: corte inmediato (stop). Transición entre etapas: el tema
 ##   del menú sigue sonando para no cortar resultados -> garaje/servicio.
 
-const MENU_MUSIC_PATH := "res://sounds/music/menu/b18.ogg"
+const MENU_MUSIC_PATHS := [
+	"res://sounds/music/menu/doom-bals.ogg",
+	"res://sounds/music/menu/b18.ogg",
+	"res://sounds/music/menu/funeral-death.ogg",
+	"res://sounds/music/menu/hard-funk.ogg",
+	"res://sounds/music/menu/post-punk-3.ogg",
+]
 const GARAGE_MUSIC_PATH := "res://sounds/music/ambient1.ogg"
 const DEFAULT_VOLUME_DB := -3.0
 const GARAGE_VOLUME_DB := -4.0
@@ -121,7 +127,21 @@ func _apply_loop(stream: AudioStream) -> void:
 
 func _load_streams() -> void:
 	if menu_stream == null:
-		menu_stream = _load_single_stream(MENU_MUSIC_PATH)
+		var playlist := AudioStreamPlaylist.new()
+		playlist.loop = true
+		playlist.shuffle = false
+		playlist.fade_time = 0.0
+		for path in MENU_MUSIC_PATHS:
+			var track := _load_single_stream(path, false) as AudioStreamOggVorbis
+			if track == null:
+				push_warning("No se pudo cargar la pista de menú " + path)
+				continue
+			track.loop = false
+			var index := playlist.stream_count
+			playlist.stream_count += 1
+			playlist.set_list_stream(index, track)
+		if playlist.stream_count > 0:
+			menu_stream = playlist
 	if garage_stream == null:
 		garage_stream = _load_single_stream(GARAGE_MUSIC_PATH)
 	if results_stream == null:
@@ -154,7 +174,7 @@ func _play_immediate(p: AudioStreamPlayer, stream: AudioStream, volume_db: float
 
 
 # Menú, garaje, servicio y resultados comparten la misma reproducción.
-# Si B18 ya está sonando, solo cambia el contexto y se fija el volumen.
+# Si la lista ya está sonando, solo cambia el contexto y se fija el volumen.
 func _enter_menu_context(context: String) -> void:
 	if menu_stream == null:
 		_load_streams()
