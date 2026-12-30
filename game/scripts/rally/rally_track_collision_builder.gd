@@ -502,6 +502,9 @@ func build_static_body(mesh_instance: MeshInstance3D, override_transform: Transf
 	if role != "terrain" and _is_wood_impact_material(mesh_instance.mesh.surface_get_material(0)):
 		static_body.set_meta("wood_impact", true)
 	var surface_group := str(SURFACE_GROUP_BY_NODE.get(source_name, ""))
+	# CDI exports share the dirt material between the shoulder and the grassy exterior.
+	if source_name == "collision_terrain_dirt_raura_exterior" and collision_scene_path.get_base_dir().get_file() in ["cdi_stage1", "cdi_stage2", "cdi_stage3", "cdi_stage4"]:
+		surface_group = "Grass"
 	var winter_layer_id := ""
 	var material_names: Array[String] = []
 	for si in mesh_instance.mesh.get_surface_count():

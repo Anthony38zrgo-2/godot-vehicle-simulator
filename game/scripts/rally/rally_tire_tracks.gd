@@ -100,10 +100,7 @@ func opacity_for(surface: String, variant: int, slip: Vector2, slip_speed: float
 		opacity = Vector2(0.08, 0.48)
 	else:
 		match surface:
-			"gravel": opacity = Vector2(0.14, 0.56)
-			"dirt": opacity = Vector2(0.16, 0.62)
-			"sand": opacity = Vector2(0.20, 0.60)
-			"grass": opacity = Vector2(0.10, 0.50)
+			"gravel", "dirt", "sand", "grass": opacity = Vector2(0.65, 0.95)
 			"mud": opacity = Vector2(0.22, 0.68)
 	var hard_surface := variant < 2 or variant == 4
 	var longitudinal := (smoothstep(0.16, 0.48, absf(slip.x)) if hard_surface
@@ -180,6 +177,14 @@ func add_contact(wheel: int, contact: Dictionary, width: float, variant: int, st
 	var relief := 0.0
 	if variant == 2 or variant == 3 or surface in ["mud", "dirt", "sand", "gravel", "grass"]:
 		relief = 0.55 if surface in ["sand", "gravel", "grass"] else 1.0
+	# Dry ribbons use reserved COLOR.a codes instead of the generic ridge height.
+	# Surface transitions break the ribbon, so codes never interpolate across soils.
+	if variant == 5:
+		match surface:
+			"gravel": relief = 0.2
+			"sand": relief = 0.4
+			"dirt": relief = 0.65
+			"grass": relief = 0.8
 	var tone := Color(tint.r, clampf(strength, 0.0, 1.0), smear, relief)
 	var span := start.distance_to(point)
 	var prior_strength := float(prior.tone.g) if not prior.is_empty() else 0.0

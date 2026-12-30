@@ -15,6 +15,12 @@ func verify() -> void:
 	assert(tracks.variant_for("wood_bridge", 0.0, 0) == 5)
 	var asphalt_rolling: float = tracks.opacity_for("asphalt", 0, Vector2.ZERO)
 	assert(asphalt_rolling == 0.0)
+	assert(is_equal_approx(tracks.opacity_for("asphalt", 0, Vector2.ONE), 0.72))
+	for surface in ["gravel", "dirt", "sand", "grass"]:
+		assert(is_equal_approx(tracks.opacity_for(surface, 5, Vector2.ZERO), 0.65))
+		assert(is_equal_approx(tracks.opacity_for(surface, 5, Vector2.ONE), 0.95))
+		assert(is_equal_approx(tracks.opacity_for(surface, 2, Vector2.ONE), 0.70))
+		assert(is_equal_approx(tracks.opacity_for(surface, 4, Vector2.ONE), 0.48))
 	assert(tracks.opacity_for("asphalt", 0, Vector2(0.15, 0.12)) == 0.0, "Normal braking/cornering on asphalt must not skidmark")
 	assert(tracks.opacity_for("asphalt", 0, Vector2(-0.38, 0.0), 5.0) > 0.45, "Hard braking/lockup on asphalt must leave a strong dark mark")
 	assert(tracks.opacity_for("asphalt", 0, Vector2(0.85, 0.0), 0.3) == 0.0, "Near-stopped slip speed must stay gated")
@@ -22,8 +28,8 @@ func verify() -> void:
 	assert(asphalt_rolling < tracks.opacity_for("asphalt", 0, Vector2(0.85, 0.0)) * 0.1)
 	assert(tracks.opacity_for("unknown", 5, Vector2.ZERO) > asphalt_rolling)
 	assert(tracks.opacity_for("unknown", 5, Vector2.ZERO) < tracks.opacity_for("gravel", 5, Vector2.ZERO))
-	assert(tracks.opacity_for("dirt", 2, Vector2.ZERO) > tracks.opacity_for("dirt", 5, Vector2.ZERO))
-	assert(is_equal_approx(tracks.opacity_for("gravel", 5, Vector2(0.18, 0.15)), tracks.opacity_for("gravel", 5, Vector2.ZERO)), "Normal gravel slip must stay at subtle rolling opacity")
+	assert(is_equal_approx(tracks.opacity_for("dirt", 2, Vector2.ZERO), 0.24))
+	assert(is_equal_approx(tracks.opacity_for("gravel", 5, Vector2(0.18, 0.15)), tracks.opacity_for("gravel", 5, Vector2.ZERO)), "Normal gravel slip must stay at rolling opacity")
 	var slope := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -56,6 +62,7 @@ func verify() -> void:
 	tracks.flush_ribbons()
 	var mesh: ArrayMesh = tracks.ribbons[0].mesh
 	var arrays := mesh.surface_get_arrays(0)
+	assert(absf(arrays[Mesh.ARRAY_COLOR][0].a - 0.2) < 0.02, "Gravel shader code lost")
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	assert(vertices[2].y - vertices[0].y > 0.04, "Across-tread vertices must follow the slope")

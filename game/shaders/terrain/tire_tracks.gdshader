@@ -5,6 +5,7 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled;
 // age fading, and optional PS1 ordered-dither quantization.
 
 #include "res://shaders/lib/retro/dither_quantize_fn.gdshaderinc"
+#include "res://shaders/lib/math/hash_noise.gdshaderinc"
 
 uniform float track_time = 0.0;
 uniform float track_opacity_scale : hint_range(0.0, 1.0) = 0.55;
@@ -42,6 +43,46 @@ void fragment() {
 	if (psx_enabled) {
 		shade = psx_quantize_scalar(shade, FRAGCOORD.xy, psx_shade_levels, psx_dither_strength, psx_dither_scale);
 	}
-	ALBEDO = vec3(shade);
+	// Dry surface codes from RallyTireTracks. Snow and ice retain their own relief.
+	bool gravel = abs(COLOR.a - 0.2) < 0.02;
+	bool sand = abs(COLOR.a - 0.4) < 0.02;
+	bool grass = abs(COLOR.a - 0.8) < 0.02;
+	bool dirt = abs(COLOR.a - 0.65) < 0.02;
+	if (asphalt < 0.5 && (gravel || sand || grass || dirt)) {
+		// Keep the grain attached to the tread, even when the camera moves.
+		float grain = value_noise2(UV * (grass ? vec2(10.0, 2.0) : vec2(6.0, 7.0)));
+		float margin = min(UV.x, 1.0 - UV.x);
+		float soft_edge = smoothstep(0.0, sand ? 0.19 : 0.08 + grain * 0.14, margin);
+		float contact = mix(print_mask, 0.78, sand ? 0.60 : 0.22);
+		float lift = 0.0;
+		vec3 absorption;
+		if (gravel) {
+			absorption = vec3(0.16, 0.21, 0.26);
+			contact *= smoothstep(0.12, 0.54, grain);
+			lift = 0.12 * smoothstep(0.72, 0.94, grain);
+		} else if (sand) {
+			absorption = vec3(0.13, 0.21, 0.33);
+			contact *= mix(0.85, 1.0, grain) * smoothstep(0.04, 0.31, margin);
+			lift = 0.16 * (1.0 - smoothstep(0.05, 0.17, margin)) * edge;
+		} else if (dirt) {
+			absorption = vec3(0.17, 0.25, 0.32);
+			contact = mix(contact, 0.72, 0.30) * mix(0.65, 1.0, grain);
+		} else {
+			absorption = vec3(0.25, 0.15, 0.32);
+			contact *= mix(0.35, 1.0, grain);
+		}
+		// Dither the imprint before scaling, so a faint mark fades to neutral.
+		if (psx_enabled) {
+			float quantized = psx_quantize_scalar(contact, FRAGCOORD.xy, psx_shade_levels, psx_dither_strength * 0.4, psx_dither_scale);
+			contact = mix(contact, quantized, 0.25);
+		}
+		ALBEDO = max(vec3(0.0), vec3(1.0) + 5.0 * opacity * (vec3(lift) - absorption * contact * soft_edge));
+#if CURRENT_RENDERER == RENDERER_MOBILE
+		// Forward Mobile scales unshaded output by 0.5 before multiplicative blending.
+		ALBEDO *= 2.0;
+#endif
+	} else {
+		ALBEDO = vec3(shade);
+	}
 	ALPHA = 1.0;
 }
