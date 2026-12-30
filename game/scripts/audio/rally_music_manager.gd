@@ -10,7 +10,7 @@ extends Node
 ## - Entrada a rally: corte inmediato (stop). Transición entre etapas: el tema
 ##   del menú sigue sonando para no cortar resultados -> garaje/servicio.
 
-const MENU_MUSIC_PATH := "res://sounds/music/menu/b18.wav"
+const MENU_MUSIC_PATH := "res://sounds/music/menu/b18.ogg"
 const GARAGE_MUSIC_PATH := "res://sounds/music/ambient1.ogg"
 const DEFAULT_VOLUME_DB := -3.0
 const GARAGE_VOLUME_DB := -4.0
