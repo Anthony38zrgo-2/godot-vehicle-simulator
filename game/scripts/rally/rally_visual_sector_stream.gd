@@ -91,7 +91,8 @@ var _rock_proximity_mask: ImageTexture
 var _rock_proximity_bounds: Vector4 = Vector4.ZERO
 var _painted_tuft_atlas: Texture2D
 var _terrain_materials := {}
-var _ticlio_drainage_material: StandardMaterial3D
+var _ticlio_drainage_material: ShaderMaterial
+var _drainage_normals: Dictionary = {}
 var _procedural_surface_enabled: bool = false
 var _surface_field_image: Image
 var _surface_field_texture: ImageTexture
@@ -1071,6 +1072,7 @@ func _install_cdi_corridor() -> bool:
 				var key := mesh.surface_get_name(surface)
 				var mat: Material = _guardrail_materials.get(key)
 				if key == "ticlio_v_drainage":
+					_apply_drainage_normals(part, surface)
 					mat = _drainage_material()
 				elif mat == null and terrain_palette != null:
 					mat = _terrain_blend_for(key)
@@ -1359,14 +1361,38 @@ static func _count_subtree_nodes(root: Node) -> int:
 	return total
 
 
-func _drainage_material() -> StandardMaterial3D:
+func _drainage_material() -> ShaderMaterial:
 	if _ticlio_drainage_material == null:
-		_ticlio_drainage_material = StandardMaterial3D.new()
-		_ticlio_drainage_material.albedo_texture = load("res://assets/rally/cdi_stage4/cuneta_v.png") as Texture2D
-		_ticlio_drainage_material.albedo_color = Color(0.84, 0.82, 0.79)
-		_ticlio_drainage_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-		_ticlio_drainage_material.roughness = 0.95
+		_ticlio_drainage_material = ShaderMaterial.new()
+		_ticlio_drainage_material.shader = preload("res://shaders/terrain/ticlio_drainage.gdshader")
+		_apply_surface_psx_params(_ticlio_drainage_material)
+		_ticlio_drainage_material.set_shader_parameter("drainage_texture", load("res://assets/rally/cdi_stage4/cuneta_v.png"))
 	return _ticlio_drainage_material
+
+
+func _apply_drainage_normals(part: MeshInstance3D, surface: int) -> void:
+	if part.mesh.get_meta("drainage_surface", -1) == surface:
+		return
+	if _drainage_normals.is_empty():
+		var bank := load("res://data/rally/ss04_drainage_normals.res")
+		_drainage_normals = bank.get_meta("drainage")
+	var source := part.mesh as ArrayMesh
+	var surfaces: Array = source.get("_surfaces")
+	var raw: PackedByteArray = surfaces[surface].vertex_data
+	var count: int = surfaces[surface].vertex_count
+	var packed: PackedByteArray = _drainage_normals.get(hash(raw), PackedByteArray())
+	if packed.size() != count * 8 or raw.size() != count * 20:
+		push_error("Stale SS04 drainage normals: " + str(part.name))
+		return
+	# Keep the imported positions, indices, attributes and shadow mesh untouched.
+	var vertices := raw.slice(0, count * 12)
+	vertices.append_array(packed)
+	surfaces[surface].vertex_data = vertices
+	var result := ArrayMesh.new()
+	result.set("_surfaces", surfaces)
+	result.set_meta("drainage_surface", surface)
+	result.shadow_mesh = source.shadow_mesh
+	part.mesh = result
 
 
 # Both meshes belong to the permanent visual root, outside the sector LOD switches.
@@ -1408,6 +1434,7 @@ func tune_materials(root: Node) -> void:
 			for surface in terrain.mesh.get_surface_count():
 				var original: Material = terrain.mesh.surface_get_material(surface)
 				if original != null and original.resource_name == "ticlio_v_drainage":
+					_apply_drainage_normals(terrain, surface)
 					terrain.set_surface_override_material(surface, _drainage_material())
 				else:
 					terrain.set_surface_override_material(surface, blend)
