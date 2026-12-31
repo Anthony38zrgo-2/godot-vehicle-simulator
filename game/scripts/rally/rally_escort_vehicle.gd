@@ -498,13 +498,21 @@ func _physics_process(delta: float) -> void:
 		var steering_rate := countersteer_speed if returning else steering_speed / (1.0 + steering_speed_decay * planar_speed_kph / 3.6)
 		steering_amount = move_toward(steering_amount, steering_target, maxf(steering_rate, 0.0) * steering_gain * delta)
 	true_steering_amount = steering_amount * maximum_steering_angle
-	var auto_clutch: bool = bool(simulation.domains.get("driving_assistance", {}).get("aids", {}).get("auto_clutch_default_enabled", false))
+	_update_clutch_input()
+	is_shifting = simulation.powertrain_model.shift_remaining_seconds > 0.0
+
+
+func _update_clutch_input() -> void:
 	clutch_amount = 1.0 - clampf(clutch_input, 0.0, 1.0)
+	# During an upshift the gearbox opens the clutch itself. Reporting neutral
+	# as a pedal press here would override the automatic throttle cut.
+	if simulation.powertrain_model.shift_is_upshift:
+		return
+	var auto_clutch: bool = bool(simulation.domains.get("driving_assistance", {}).get("aids", {}).get("auto_clutch_default_enabled", false))
 	if auto_clutch and clutch_input <= 0.0:
 		clutch_amount = 0.0 if current_gear == 0 else 1.0
 	if automatic_transmission and speed < 1.0 and brake_amount > 0.0 and throttle_amount > 0.1 and current_gear == 0:
 		clutch_amount = 0.0
-	is_shifting = simulation.powertrain_model.shift_remaining_seconds > 0.0
 
 
 func set_gamepad_steering_input(value: float, rise_s: float, return_s: float) -> void:
