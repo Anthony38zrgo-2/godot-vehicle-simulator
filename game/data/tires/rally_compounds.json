@@ -720,7 +720,7 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 29000.0,
+          "carcass_stiffness_n_m": 28650.0,
           "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
@@ -834,7 +834,7 @@
           "rolling_resistance_sensitivity": -0.3
         },
         "radial_model": {
-          "carcass_stiffness_n_m": 29000.0,
+          "carcass_stiffness_n_m": 28650.0,
           "pressure_stiffness_n_m_per_kpa": 700.0,
           "reference_sidewall_m": 0.1149,
           "reference_width_m": 0.2,
