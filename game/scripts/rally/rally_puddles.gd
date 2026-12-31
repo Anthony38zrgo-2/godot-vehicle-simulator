@@ -14,6 +14,7 @@ extends Node3D
 ## - Water that has frozen into `ice_mm` does NOT contribute to liquid `fill`, ensuring
 ##   hydrodynamic puddle drag is never applied to frozen puddle ice.
 
+const VehicleSurface := preload("res://scripts/rally/rally_toon_surface.gd")
 const WATER_SHADER = preload("res://shaders/water/water_puddle.gdshader")
 const WATER_DETAIL_TEX = preload("res://assets/rally/water/water_detail.jpg")
 
@@ -273,6 +274,7 @@ const SKY_PARAM_KEYS := [
 ]
 
 static var _mask_images: Dictionary = {}
+static var _filtered_masks: Dictionary = {}
 
 var use_rust_backend: bool = true
 var fixed_snapshot_mode: bool = false
@@ -310,6 +312,21 @@ static func get_mask_image(tex: Texture2D) -> Image:
 	if not _mask_images.has(path):
 		_mask_images[path] = tex.get_image()
 	return _mask_images[path]
+
+
+# Keep the original bathymetry bytes for physics. Import settings vary per checkout.
+static func filtered_mask(tex: Texture2D) -> Texture2D:
+	if tex.has_mipmaps():
+		return tex
+	if not _filtered_masks.has(tex):
+		var img := get_mask_image(tex).duplicate() as Image
+		if img.is_compressed() and img.decompress() != OK:
+			return tex
+		img.convert(Image.FORMAT_R8)
+		if img.generate_mipmaps() != OK:
+			return tex
+		_filtered_masks[tex] = ImageTexture.create_from_image(img)
+	return _filtered_masks[tex]
 
 
 func configure(points: Array[Vector3], seed_value: int, weather, wetness: Node, threshold_scale: float = 1.0) -> void:
@@ -919,8 +936,9 @@ func build() -> void:
 
 				var material := ShaderMaterial.new()
 				material.shader = WATER_SHADER
+				material.set_shader_parameter("paint_env_map", VehicleSurface._gt2_env_map())
 				material.set_shader_parameter("patch_size", size)
-				material.set_shader_parameter("puddle_mask", mask_tex)
+				material.set_shader_parameter("puddle_mask", filtered_mask(mask_tex))
 				material.set_shader_parameter("use_mask_texture", true)
 				material.set_shader_parameter("uv_scale", uv_scale)
 				material.set_shader_parameter("shape_params", shape_params)
@@ -1005,9 +1023,10 @@ func _spawn_shader_prewarm() -> void:
 	q.size = Vector2(0.05, 0.05)
 	var mat := ShaderMaterial.new()
 	mat.shader = WATER_SHADER
+	mat.set_shader_parameter("paint_env_map", VehicleSurface._gt2_env_map())
 	mat.set_shader_parameter("fill", 0.5)
 	mat.set_shader_parameter("rain", 0.5)
-	mat.set_shader_parameter("puddle_mask", MASK_ROUND)
+	mat.set_shader_parameter("puddle_mask", filtered_mask(MASK_ROUND))
 	mat.set_shader_parameter("use_mask_texture", true)
 	mat.set_shader_parameter("water_detail_tex", WATER_DETAIL_TEX)
 	var mi := MeshInstance3D.new()

@@ -148,7 +148,6 @@ void fragment() {
 	}
 	float road_roughness = 0.95;
 	float road_specular = 0.0;
-	vec3 road_emission = vec3(0.0);
 
 	if (terrain_mode == 1) {
 		float seam_pin = smoothstep(0.0, 0.05, side_raw);
@@ -189,7 +188,7 @@ void fragment() {
 					road_roughness = mix(road_roughness, 0.58, mud_vis * 0.65);
 				}
 			}
-			// Always feather road-edge wetness and subtle sky sheen smoothly outward so wet weather
+			// Always feather road-edge wetness smoothly outward so wet weather
 			// never produces a linear seam at the road boundary.
 			if (edge_proc.x > 0.01) {
 				float wet_reach = mix(0.04, 0.20, smoothstep(0.18, 0.82, verge_field));
@@ -197,8 +196,6 @@ void fragment() {
 				float wet_out = (1.0 - smoothstep(wet_reach * 0.18, wet_reach, wet_pos)) * outer_safe * edge_proc.x;
 				ALBEDO *= 1.0 - wet_out * mix(0.22, 0.12, mud_vis);
 				road_roughness = mix(road_roughness, 0.68, wet_out * 0.65);
-				float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-				road_emission = proc_horizon_color * (wet_out * grazing * grazing * 0.04);
 			}
 			float edge_snow = shoulder_is_asphalt_road
 				? clamp(edge_proc.y * 0.90, 0.0, 1.0)
@@ -273,12 +270,10 @@ void fragment() {
 		);
 		float snow_vis = smoothstep(0.0, 0.68, proc.y) * 0.94;
 		float snow_suppress = 1.0 - snow_vis * 0.95;
-		float sheen_w = wet_opt.w * 0.65 * snow_suppress * (1.0 - emergent_stones * 0.60);
 		vec3 gravel_lit = ALBEDO * mix(wet_opt.x, 1.0, emergent_stones * 0.40);
 		vec3 snow_patch = mix(vec3(0.76, 0.79, 0.82), vec3(0.88, 0.90, 0.92), fine);
 		gravel_lit = mix(gravel_lit, snow_patch, snow_vis);
 		ALBEDO = gravel_lit;
-		road_emission = proc_horizon_color * sheen_w;
 		road_roughness = mix(wet_opt.y, 0.96, snow_vis);
 		road_specular = wet_opt.z * 0.65 * snow_suppress * (1.0 - emergent_stones * 0.50) * (1.0 - dry_clay_cov * 0.45);
 	} else if (terrain_mode != 2) {
@@ -286,7 +281,6 @@ void fragment() {
 		ALBEDO = ticlio_winter_ground(ALBEDO, p_tex, n, length(VERTEX), ditch);
 	}
 
-	EMISSION = road_emission;
 	ROUGHNESS = road_roughness;
 	SPECULAR = road_specular;
 }

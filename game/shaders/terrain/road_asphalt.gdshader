@@ -111,7 +111,6 @@ void fragment() {
 	);
 
 	float snow_blend = procedural_surface_enabled ? coverage : (coverage * snow_mask);
-	float sheen_w = wet_opt.w * (1.0 - snow_blend);
 	vec3 wet_pavement = pavement * wet_opt.x;
 	vec3 ribbon_snow = mix(vec3(0.76, 0.80, 0.84), vec3(0.92, 0.94, 0.97), grain);
 	vec3 lit_road = procedural_surface_enabled
@@ -119,7 +118,6 @@ void fragment() {
 		: mix(wet_pavement, winter_asphalt * mix(wet_opt.x, 1.0, snow_mask), coverage);
 
 	ALBEDO = lit_road;
-	EMISSION = proc_horizon_color * sheen_w;
 	ROUGHNESS = mix(wet_opt.y, 0.97, snow_blend);
 	SPECULAR = mix(wet_opt.z, 0.08, snow_blend);
 }
