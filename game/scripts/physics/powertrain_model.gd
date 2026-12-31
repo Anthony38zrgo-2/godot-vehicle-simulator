@@ -18,6 +18,8 @@ var freewheel_locked := false
 var freewheel_lock_requested := false
 var mechanical_drag_ratio: float = 0.0
 var variable_drag_ratio: float = 0.0
+var extra_engine_braking_ratio := 0.0
+var _coast_blend := 0.0
 var constant_brake_ratio: float = 0.0
 var gear_ratios: Array[float] = []
 var reverse_ratio: float = 0.0
@@ -476,6 +478,8 @@ func configure(domains: Dictionary) -> Dictionary:
 	freewheel_lock_requested = false
 	mechanical_drag_ratio = float(values["mechanical_drag_ratio"])
 	variable_drag_ratio = float(values["variable_drag_ratio"])
+	extra_engine_braking_ratio = float(values["extra_engine_braking_ratio"])
+	_coast_blend = 0.0
 	constant_brake_ratio = float(values["constant_brake_ratio"])
 	reverse_ratio = float(values["reverse_ratio"])
 	final_drive_ratio = float(values["final_drive"])
@@ -690,6 +694,12 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 			index += 1
 	values["torque_curve"] = staged_curve
 	values["variable_drag_ratio"] = maxf(float(powertrain.get("variable_drag_ratio", 0.0)), 0.0)
+	var coast := _pick_block_number(powertrain, "extra_engine_braking_ratio", "powertrain", 0.0)
+	if not coast.ok:
+		return coast
+	if coast.value < 0.0 or coast.value > 1.0:
+		return {"ok": false, "error": "powertrain.extra_engine_braking_ratio must be within [0, 1]."}
+	values["extra_engine_braking_ratio"] = coast.value
 	# Legacy profiles retained 15% of their closed-throttle drag at full throttle.
 	var mechanical: Variant = powertrain.get("mechanical_drag_ratio", 0.15 * float(values["variable_drag_ratio"]))
 	if not (mechanical is float or mechanical is int) or not is_finite(float(mechanical)) or float(mechanical) < 0.0:
@@ -1845,6 +1855,7 @@ func reset_compliance() -> void:
 	driveline_backlash_impact_rad_s = 0.0
 	manifold_pressure_kpa = -1.0
 	manifold_fill = 0.0
+	_coast_blend = 0.0
 	clutch_bite = 0.0
 	clutch_slip_rad_s = 0.0
 	clutch_damper_twist_rad = 0.0
@@ -2043,6 +2054,10 @@ static func speed_ratio_for_closed_intake(rpm: float) -> float:
 	return speed / (speed + 600.0 / 0.82)
 
 
+func _coast_weight(throttle: float) -> float:
+	return 1.0 - smoothstep(0.0, 0.2, throttle)
+
+
 func _engine_torque_terms(
 	rpm: float, throttle: float, peak_torque: float, max_rpm: float,
 	idle: float, curve_val: float, variable_drag_ratio_value: float,
@@ -2074,6 +2089,13 @@ func _engine_torque_terms(
 		positive_requested += (reference - internal_drag) * throttle_value * clampf(thermal_derating, 0.0, 1.0)
 		variable_drag = friction
 		constant_brake = scale * vacuum
+	# Scale losses only after the manifold model has computed friction and pumping.
+	if extra_engine_braking_ratio > 0.0 and rpm > 1500.0:
+		var blend := _coast_blend if live_map else _coast_weight(throttle_value)
+		var rpm_gain := minf((rpm - 1500.0) / 4000.0, 1.0)
+		var multiplier := 1.0 + extra_engine_braking_ratio * rpm_gain * blend
+		variable_drag *= multiplier
+		constant_brake *= multiplier
 	var idle_support := 0.0
 	if rpm < idle + 250.0:
 		var idle_error := clampf((idle + 100.0 - rpm) / 250.0, 0.0, 1.5)
@@ -3472,6 +3494,9 @@ func _evaluate_mechanical_overrev_and_missgear(
 
 
 func _advance_engine_torque(delta: float, throttle: float, thermal_derating: float) -> void:
+	if extra_engine_braking_ratio > 0.0:
+		# Fade in over 125 ms on lift. Release immediately on throttle reapplication.
+		_coast_blend = minf(_coast_weight(throttle), _coast_blend + delta / 0.125)
 	# Mismos términos que el estimador (plan §2): par solicitado vs entregado
 	# se distinguen solo por el límite de ataque; el rozamiento interno se
 	# mantiene siempre y la rueda libre corta la transmisión en el solver.

@@ -621,6 +621,32 @@ func _has_driveline_profile(manifest_path: String) -> bool:
 	return false
 
 
+func run_vodka_engine_checks() -> void:
+	for slug in DRIVELINE_PROFILE_SLUGS:
+		var profile := VehicleProfileLoader.load_profile("res://data/vehicles/%s/vehicle.json" % slug)
+		var pm := VehiclePowertrainModel.new()
+		if not profile.ok or not pm.configure(profile.domains).ok:
+			check(false, "load powertrain " + slug)
+			continue
+		if slug != "vodka-v4":
+			check(pm.extra_engine_braking_ratio == 0.0, "stock engine braking " + slug)
+			continue
+		pm.oil_c = 90.0
+		var cv := pm.engine_torque_at_rpm(7125, 1.0) * 7125 * TAU / (60 * 735.49875)
+		check(absf(cv - 200.0) < 0.01, "Vodka 200 CV")
+		check(absf(pm.engine_torque_at_rpm(5100, 1.0) - 219.53) < 0.01, "Vodka 219.53 Nm")
+		check(pm.engine_inertia_kg_m2 == 0.125, "Vodka inertia")
+		pm.engine_rpm = 6000.0
+		for i in 25:
+			pm._advance_engine_torque(0.005, 0.0, 1.0)
+			var expected := -17.73476 * (1.0 + 0.4 * (i + 1) / 25.0)
+			check(absf(pm.engine_torque_nm - expected) < 0.01, "Vodka coast ramp %d" % i)
+		pm._advance_engine_torque(0.005, 0.1, 1.0)
+		check(is_equal_approx(pm._coast_blend, 0.5), "Vodka partial lift")
+		pm._advance_engine_torque(0.005, 0.2, 1.0)
+		check(pm._coast_blend == 0.0, "Vodka coast release")
+
+
 func run_backlash_checks() -> void:
 	const PORSCHE_911_MANIFEST := "res://data/vehicles/porsche-911-24s/vehicle.json"
 	var driveline_count := 0
@@ -798,6 +824,7 @@ func run() -> void:
 	run_validation_checks()
 	run_differential_checks()
 	run_setup_axle_checks()
+	run_vodka_engine_checks()
 	run_backlash_checks()
 	run_chassis_reaction_checks()
 	print("POWERTRAIN_CORRECTION_CONTRACT ", "PASS" if failures.is_empty() else "FAIL")
