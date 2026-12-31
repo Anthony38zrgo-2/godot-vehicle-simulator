@@ -34,7 +34,13 @@ var spawn_yaw: float = 0.0
 var _reset_elapsed := 0.0
 var _reset_duration := 0.0
 var _reset_indicator: Control
-var controls_enabled: bool = true
+const REVERSE_LIMIT_KMH := 3.0
+var _reverse_requested := false
+var controls_enabled: bool = true:
+	set(value):
+		controls_enabled = value
+		if not value:
+			_reverse_requested = false
 var throttle_release_value: float = 0.0
 var brake_release_value: float = 0.0
 var steering_return_speed_pending: bool = false
@@ -370,6 +376,7 @@ func process_reset_control(event: InputEvent = null) -> bool:
 			_reset_indicator.call("update_hold", _reset_elapsed, _reset_duration, event)
 			return true
 	_cancel_reset()
+	_reverse_requested = false
 	vehicle_reset_requested.emit()
 	return true
 
@@ -381,6 +388,7 @@ func _tick_reset(delta: float, held: bool) -> void:
 	_reset_elapsed += delta
 	if _reset_elapsed >= _reset_duration or is_equal_approx(_reset_elapsed, _reset_duration):
 		_cancel_reset()
+		_reverse_requested = false
 		vehicle_reset_requested.emit()
 	else:
 		_reset_indicator.call("update_hold", _reset_elapsed, _reset_duration)
@@ -395,18 +403,34 @@ func _cancel_reset() -> void:
 
 func resolve_manual_gear_request() -> int:
 	if vehicle.automatic_transmission:
+		_reverse_requested = false
 		return vehicle.current_gear
 	if Input.is_action_just_pressed(action_shift_up):
+		_reverse_requested = false
 		if vehicle.current_gear == -1:
 			return 0
 		if vehicle.current_gear < vehicle.maximum_forward_gear:
 			return vehicle.current_gear + 1
-	if Input.is_action_just_pressed(action_shift_down):
-		if vehicle.current_gear > 0:
-			return vehicle.current_gear - 1
-		if vehicle.current_gear == 0 and absf(vehicle.speed * 3.6) < 3.0:
-			return -1
+	var down := Input.is_action_just_pressed(action_shift_down)
+	if not down and not _reverse_requested:
+		return vehicle.current_gear
+	var transmission := vehicle.simulation.powertrain_model
+	# Neutral also appears briefly between forward gears. Only buffer a second
+	# press when neutral is the actual destination of the shift.
+	if transmission.shift_phase != "idle":
+		_reverse_requested = transmission.pending_gear == 0 and _can_select_reverse()
+		return vehicle.current_gear
+	_reverse_requested = false
+	if down and vehicle.current_gear > 0:
+		return vehicle.current_gear - 1
+	if vehicle.current_gear == 0 and _can_select_reverse():
+		return -1
 	return vehicle.current_gear
+
+
+func _can_select_reverse() -> bool:
+	var velocity := vehicle.linear_velocity
+	return Vector2(velocity.x, velocity.z).length() * 3.6 < REVERSE_LIMIT_KMH
 
 
 func emit_assistance_state(state: Dictionary) -> void:
