@@ -30,7 +30,7 @@
       "skin": "Azzurro",
       "blend": "D:\\RallyManiacAssets\\stratos_celeste_psx\\stratos_celeste_exterior.blend",
       "finish": "stylized_shadow_dither_psx_v1",
-      "fit": "KN5 Lancia Stratos HF Stradale Azzurro Celeste + Campagnolo gold-orange rims exterior-only (interior stripped, opaque bluish cabin glass, welded vertices, 2-atlas seamless AC body UV + details UV); measured wheelbase=2.179917 m, tracks=1.405909/1.46004 m, tire R=0.321741/0.322115 m W=0.211145/0.220724 m.",
+      "fit": "KN5 Lancia Stratos HF Stradale Azzurro Celeste + Campagnolo gold-orange rims exterior-only (interior stripped, opaque bluish cabin glass, welded vertices, 2-atlas seamless AC body UV + details UV); measured wheelbase=2.179917 m, tracks=1.405909/1.46004 m, wheels resized to Stradale 205/70 R14 (R=0.3213 m, W=0.205 m) on both axles.",
       "cockpit_enabled": false,
       "visual_damage_enabled": false
     },
@@ -64,22 +64,22 @@
   "wheels": {
     "front_left": {
       "path": "wheel_front_left.glb",
-      "sha256": "13a8f24245ee6b0962f7f32b6556869016a926bf6337fc55f9981b82a587699f",
+      "sha256": "13aa43335ab5463f514bf1ed93af6b27db04c07d88042b8c5b17251b88762532",
       "size_bytes": 53232
     },
     "front_right": {
       "path": "wheel_front_right.glb",
-      "sha256": "51cafbd3155735a16e7b44734f60b7f0a55e34290edd553fcec298b571ee6bce",
+      "sha256": "01f731f6b92f52e80cd8ee04e335902d336f735c09805bcc1227dbe05a237677",
       "size_bytes": 53232
     },
     "rear_left": {
       "path": "wheel_rear_left.glb",
-      "sha256": "684a5cc223699134f5df3da5d79d3e3f1eecef193316e67c449c4355bf8e21d0",
+      "sha256": "a95a571f9e6cd651b0fc6e54be34cd73d5e5c47b6beeb91237ce285255a7222e",
       "size_bytes": 53228
     },
     "rear_right": {
       "path": "wheel_rear_right.glb",
-      "sha256": "c4f0ab203937424d29b75982af3112e55844c58a8bbd81b9b09e453790b03250",
+      "sha256": "9874483b258d71cdba0f71ce19e6e377cc0c91595a09e3323d10280f14f9c8ef",
       "size_bytes": 53232
     }
   },
@@ -90,8 +90,8 @@
         "y": 0.342402,
         "z": -1.089959
       },
-      "radius_metres": 0.321741,
-      "width_metres": 0.211145
+      "radius_metres": 0.3213,
+      "width_metres": 0.205
     },
     "front_right": {
       "center_metres": {
@@ -99,8 +99,8 @@
         "y": 0.342402,
         "z": -1.089959
       },
-      "radius_metres": 0.321741,
-      "width_metres": 0.211145
+      "radius_metres": 0.3213,
+      "width_metres": 0.205
     },
     "rear_left": {
       "center_metres": {
@@ -108,8 +108,8 @@
         "y": 0.323402,
         "z": 1.089959
       },
-      "radius_metres": 0.322115,
-      "width_metres": 0.220724
+      "radius_metres": 0.3213,
+      "width_metres": 0.205
     },
     "rear_right": {
       "center_metres": {
@@ -117,8 +117,8 @@
         "y": 0.323402,
         "z": 1.089959
       },
-      "radius_metres": 0.322115,
-      "width_metres": 0.220724
+      "radius_metres": 0.3213,
+      "width_metres": 0.205
     }
   },
   "geometry": {

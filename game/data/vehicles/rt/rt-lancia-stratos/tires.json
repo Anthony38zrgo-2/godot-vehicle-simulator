@@ -2,17 +2,17 @@
   "tires": {
     "front": {
       "contact_patch": 0.2,
-      "radius": 0.321741,
+      "radius": 0.3213,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 16,
-      "width": 0.211145
+      "width": 0.205
     },
     "rear": {
       "contact_patch": 0.2,
-      "radius": 0.322115,
+      "radius": 0.3213,
       "rim_diameter_inches": 14.0,
       "wheel_mass": 18,
-      "width": 0.220725
+      "width": 0.205
     }
   }
 }

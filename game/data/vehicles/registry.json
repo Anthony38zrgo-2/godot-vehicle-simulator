@@ -169,7 +169,7 @@
       "DisplayName": "Vodka V4",
       "EngineType": "V4",
       "DifficultyTier": "hard",
-      "DifficultyRank": 19,
+      "DifficultyRank": 18,
       "HandlingNote": "Motor central trasero y tracción trasera"
     },
     "gaz24": {
@@ -329,7 +329,7 @@
       "DisplayName": "Lancia Stratos HF",
       "EngineType": "V6",
       "DifficultyTier": "hard",
-      "DifficultyRank": 18,
+      "DifficultyRank": 19,
       "HandlingNote": "MR extremo · 276 CV y batalla corta"
     }
   }

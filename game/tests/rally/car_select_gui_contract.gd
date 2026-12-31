@@ -48,7 +48,7 @@ func run() -> void:
 	print("ROSTER ", keys)
 	var porsche := keys.find("rt-porsche-356b-2000gs")
 	check(porsche >= 0 and keys.find("rt-saab-96-v4") == porsche + 1, "Saab después del 356")
-	check(keys.back() == "vodka-v4", "Último coche es Vodka V4")
+	check(keys.slice(-2) == ["vodka-v4", "rt-lancia-stratos"], "El Stratos es el más difícil, seguido del Vodka V4")
 
 	print("[3] Comprobando rotación continua del modelo 3D...")
 	var initial_rot: float = menu_scene.car_turntable.rotation.y
