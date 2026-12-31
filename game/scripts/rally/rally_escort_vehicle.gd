@@ -1641,7 +1641,7 @@ func apply_pool_plan(mounted_ids: Array, spare_ids: Array) -> Dictionary:
 	ensure_tire_inventory()
 	sync_tire_inventory()
 	if not tire_inventory.is_pool_mode():
-		return {"ok": false, "error": "El inventario no esta en modo pool de 10 ruedas."}
+		return {"ok": false, "error": "El inventario no esta en modo pool."}
 	if mounted_ids.size() != 4:
 		return {"ok": false, "error": "El plan de montaje debe incluir exactamente 4 ruedas."}
 	if spare_ids.size() > tire_inventory.capacity:
@@ -1700,7 +1700,7 @@ func apply_pool_plan(mounted_ids: Array, spare_ids: Array) -> Dictionary:
 func service_tire_inventory(wheel_compounds: Dictionary, spare_count: int, replace_all: bool = false) -> Dictionary:
 	ensure_tire_inventory()
 	sync_tire_inventory()
-	# Modo pool (10 ruedas): reutilizar sin crear. Modo legacy: comportamiento previo.
+	# Modo pool: reutilizar sin crear. Modo legacy: comportamiento previo.
 	if not tire_inventory.is_pool_mode():
 		for i in 4:
 			var compound := str(wheel_compounds.get(["FL", "FR", "RL", "RR"][i], tire_inventory.mounted[i].compound_id))

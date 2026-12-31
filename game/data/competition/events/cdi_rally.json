@@ -94,8 +94,7 @@
   "tire_rules": {
     "allowed_compound_ids": [
       "gravel_normal",
-      "asphalt_dry",
-      "asphalt_mixed"
+      "asphalt_dry"
     ],
     "default_compound_id": "gravel_normal",
     "compound_label_overrides": {
@@ -106,10 +105,6 @@
       "asphalt_dry": {
         "label": "Asfalto",
         "short_label": "ASFALTO"
-      },
-      "asphalt_mixed": {
-        "label": "Mixto",
-        "short_label": "MIXTO"
       }
     }
   },

@@ -167,10 +167,12 @@ func _build_slots(vehicle: Node3D) -> void:
 		add_child(sp_slot)
 		_spare_slots.append(sp_slot)
 
-	for k in 6:
-		var col := k % 3
-		var row := k / 3
-		var rect := Rect2(48.0 + float(col) * 192.0, 540.0 + float(row) * 66.0, 184.0, 60.0)
+	var columns := 4 if garage.get("draft_stock_ids").size() + garage.get("draft_spare_ids").size() > 6 else 3
+	var pitch := 576.0 / columns
+	for k in columns * 2:
+		var col := k % columns
+		var row := k / columns
+		var rect := Rect2(48.0 + float(col) * pitch, 540.0 + float(row) * 66.0, pitch - 8.0, 60.0)
 		var st_slot := GarageTireSlot3D.new()
 		st_slot.setup(self, "stock", k, rect, Vector3(0.26, 0.36, -0.10))
 		add_child(st_slot)
@@ -389,8 +391,8 @@ class GarageTireSlot3D extends Control:
 			title_lbl.size = Vector2(56.0, 16.0)
 			title_lbl.add_theme_font_size_override("font_size", 12)
 
-			status_lbl.position = Vector2(114.0, 5.0)
-			status_lbl.size = Vector2(size.x - 122.0, 16.0)
+			status_lbl.position = Vector2(60.0, 0.0)
+			status_lbl.size = Vector2(size.x - 68.0, 16.0)
 			status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			status_lbl.add_theme_font_size_override("font_size", 9)
 

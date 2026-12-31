@@ -713,6 +713,14 @@
     }
   },
   "strategy": {
+    "favor_gravel": "APOSTAR POR GRAVA",
+    "balanced": "EQUILIBRADA",
+    "favor_asphalt": "APOSTAR POR ASFALTO",
+    "mounted": "Montados",
+    "trunk": "Maletero",
+    "service": "Asistencia",
+    "total": "Total",
+    "route": "RECORRIDO",
     "title": "ESTRATEGIA DE NEUMÁTICOS",
     "drag_hint": "Arrastra para cambiar",
     "current_weather": "ACTUAL  {icon} {name} · {temp} °C",

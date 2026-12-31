@@ -1,8 +1,9 @@
 extends RefCounted
 class_name RallyTireInventory
-## Pool fijo de 10 ruedas con identidad única: montadas + maletera + parque + bajas.
-## Sin reposición: mover ≠ crear. Total siempre 10 en modo pool.
+## Pool fijo de ruedas con identidad única: montadas + maletera + parque + bajas.
+## Sin reposición: mover ≠ crear.
 const TOTAL_POOL_SIZE := 10
+const CDI_POOL_SIZE := 12
 const RIM_DAMAGE_THRESHOLD := 0.005
 
 var mounted: Array = []
@@ -23,9 +24,8 @@ func total_count() -> int:
 	return mounted.size() + spares.size() + service_stock.size() + discarded.size()
 
 func is_pool_mode() -> bool:
-	# Modo pool una vez construido el pool de 10 (estrategia inicial).
-	# Saves legacy: 4 montados + 0-2 repuestos, sin stock ni bajas.
-	return total_count() == TOTAL_POOL_SIZE and not service_stock.is_empty() or total_count() == TOTAL_POOL_SIZE and not discarded.is_empty() or (mounted.size() == 4 and (service_stock.size() + discarded.size() > 0))
+	# Las partidas anteriores al parque solo tienen montadas y repuestos.
+	return mounted.size() == 4 and (not service_stock.is_empty() or not discarded.is_empty())
 
 func find_tire(tire_id: int) -> Dictionary:
 	for arr in [mounted, spares, service_stock, discarded]:
@@ -232,7 +232,7 @@ func restore(data: Dictionary) -> bool:
 		return false
 	if carried.size() > capacity:
 		return false
-	if loaded.size() + carried.size() + stock.size() + disc.size() > TOTAL_POOL_SIZE:
+	if loaded.size() + carried.size() + stock.size() + disc.size() > CDI_POOL_SIZE:
 		return false
 	var seen := {}
 	var highest := 0

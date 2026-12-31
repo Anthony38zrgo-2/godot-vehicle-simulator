@@ -2699,7 +2699,7 @@ func _open_setup_window() -> void:
 
 
 func _apply_initial_tire_strategy(data: Dictionary) -> void:
-	# Construye el pool fijo de 10 con ids 1..10: 4 montados + N maletera + resto parque.
+	# Construye el pool del evento: 4 montados + N maletera + resto parque.
 	if vehicle == null or vehicle.tire_inventory == null:
 		return
 	var inv = vehicle.tire_inventory
@@ -2722,13 +2722,14 @@ func _apply_initial_tire_strategy(data: Dictionary) -> void:
 		inv.spares.append(inv.item(cid, vehicle.fresh_tire_state(cid)))
 		if inv.spares.size() >= inv.capacity:
 			break
+	var pool_limit := RallyTireInventory.CDI_POOL_SIZE if event_manager != null and event_manager.event_doc.get("event_id") == "cdi_rally" else RallyTireInventory.TOTAL_POOL_SIZE
 	var stock_cids: Array = data.get("service_compounds", [])
 	for raw in stock_cids:
 		var cid := str(raw)
 		if not RallyTireCompound.is_valid(cid):
 			continue
 		inv.service_stock.append(inv.item(cid, vehicle.fresh_tire_state(cid)))
-		if inv.total_count() >= RallyTireInventory.TOTAL_POOL_SIZE:
+		if inv.total_count() >= pool_limit:
 			break
 	vehicle.apply_tire_inventory()
 	if event_manager != null and not mounted_cids.is_empty():

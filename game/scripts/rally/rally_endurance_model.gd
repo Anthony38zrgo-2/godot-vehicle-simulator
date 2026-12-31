@@ -2,7 +2,7 @@ class_name RallyEnduranceModel
 extends RefCounted
 ## Pure endurance rally AI simulation model (endurance_rally_v2).
 ## Deterministic by (seed, leg, driver_id, purpose, sector). Zero scene/physics dependencies.
-## Models: vehicle physics deltas, Andean altitude & grades, 10-tire pool & spares,
+## Models: vehicle physics deltas, Andean altitude & grades, tire pool & spares,
 ## tactical push modes, contextual subsystem wear, cascading failures, emergency kits,
 ## and 30-minute service park triage with overtime penalties.
 
@@ -20,15 +20,15 @@ const PRIORITY_REPAIR_ORDER := [
 
 
 static func init_tire_pool(entry: Dictionary) -> Dictionary:
-	var plan: Dictionary = entry.get("tire_pool_plan", {"gravel_normal": 4, "asphalt_dry": 2, "asphalt_mixed": 4})
+	var plan: Dictionary = entry.get("tire_pool_plan", {"gravel_normal": 6, "asphalt_dry": 6})
 	var pool: Array = []
 	var next_id := 1
-	for cid: String in ["gravel_normal", "asphalt_mixed", "asphalt_dry"]:
+	for cid: String in ["gravel_normal", "asphalt_dry"]:
 		var count := int(plan.get(cid, 0))
 		for _i in count:
 			pool.append({"id": next_id, "compound": cid, "wear": 0.0, "punctured": false})
 			next_id += 1
-	while pool.size() < 10:
+	while pool.size() < RallyTireInventory.CDI_POOL_SIZE:
 		pool.append({"id": next_id, "compound": "gravel_normal", "wear": 0.0, "punctured": false})
 		next_id += 1
 	return {
@@ -41,7 +41,7 @@ static func init_tire_pool(entry: Dictionary) -> Dictionary:
 
 
 static func fit_tires_for_surface(row: Dictionary, target_surface: String, repair_punctures: bool = false) -> int:
-	## Selects 4 mounted tires + up to spares_target spares from the fixed 10-tire pool.
+	## Selects 4 mounted tires + up to spares_target spares from the fixed tire pool.
 	## Returns the number of wheel changes performed (for service park time accounting).
 	var tstate: Dictionary = row.get("tire_state", {})
 	if tstate.is_empty():
@@ -52,20 +52,9 @@ static func fit_tires_for_surface(row: Dictionary, target_surface: String, repai
 			if bool(tire.get("punctured", false)) and float(tire.get("wear", 0.0)) < 0.92:
 				tire["punctured"] = false
 
-	var ratings: Dictionary = row.get("ratings", {})
-	var risk := float(ratings.get("risk_appetite", 50.0)) / 100.0
-	var desired_order: Array[String] = []
-	if target_surface == "gravel_mud":
-		desired_order = ["gravel_normal", "asphalt_mixed", "asphalt_dry"]
-	elif target_surface == "asphalt_snow":
-		desired_order = ["asphalt_mixed", "gravel_normal", "asphalt_dry"]
-	else:
-		# Upcoming asphalt loop in CDI includes Abra Ticlio snow (SS04/SS05).
-		# High-risk tarmac attackers gamble on asphalt_dry; safer drivers take asphalt_mixed.
-		if risk >= 0.72:
-			desired_order = ["asphalt_dry", "asphalt_mixed", "gravel_normal"]
-		else:
-			desired_order = ["asphalt_mixed", "asphalt_dry", "gravel_normal"]
+	var desired_order: Array[String] = ["gravel_normal", "asphalt_dry"]
+	if target_surface.begins_with("asphalt"):
+		desired_order.reverse()
 
 	var chosen_compound := desired_order[0]
 	for cid in desired_order:
@@ -97,10 +86,20 @@ static func fit_tires_for_surface(row: Dictionary, target_surface: String, repai
 	var new_mounted: Array = []
 	var new_spares: Array = []
 	var spares_target := clampi(int(tstate.get("spares_target", 2)), 1, 2)
+	# At the start, keep five of each compound for the car and service combined.
+	var initial_spares := {}
+	if old_mounted.is_empty() and pool.size() == RallyTireInventory.CDI_POOL_SIZE:
+		initial_spares = {"gravel_normal": -5, "asphalt_dry": -5}
+		for tire: Dictionary in pool:
+			initial_spares[tire.compound] += 1
 	for c: Dictionary in candidates:
 		if new_mounted.size() < 4:
 			new_mounted.append(int(c["id"]))
 		elif new_spares.size() < spares_target:
+			if not initial_spares.is_empty():
+				if initial_spares[c.compound] <= 0:
+					continue
+				initial_spares[c.compound] -= 1
 			new_spares.append(int(c["id"]))
 
 	var changes := 0

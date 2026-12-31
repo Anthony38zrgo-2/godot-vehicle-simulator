@@ -713,6 +713,14 @@
     }
   },
   "strategy": {
+    "favor_gravel": "FAVOR GRAVEL",
+    "balanced": "BALANCED",
+    "favor_asphalt": "FAVOR ASPHALT",
+    "mounted": "Mounted",
+    "trunk": "Trunk",
+    "service": "Service",
+    "total": "Total",
+    "route": "ITINERARY",
     "title": "TIRE STRATEGY",
     "drag_hint": "Drag to swap",
     "current_weather": "CURRENT  {icon} {name} · {temp} °C",

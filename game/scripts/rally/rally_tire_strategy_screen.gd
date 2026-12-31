@@ -1,6 +1,6 @@
 extends Control
 class_name RallyTireStrategyScreen
-## Selección inicial de los 10 neumáticos del evento.
+## Selección inicial de los neumáticos del evento.
 
 signal back_requested
 signal strategy_confirmed(initial_inventory_data: Dictionary)
@@ -13,10 +13,9 @@ const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
 const _Step1ViewScene := preload("res://ui/screens/strategy/tire_strategy_step1_view.tscn")
 const _Step2ViewScene := preload("res://ui/screens/strategy/tire_strategy_step2_view.tscn")
 
-const _DaySummary := preload("res://ui/screens/strategy/tire_day_summary.gd")
 
 const LOGICAL_SIZE := Vector2(1280.0, 800.0)
-const POOL_SIZE := 10
+const POOL_SIZE := RallyTireInventory.TOTAL_POOL_SIZE
 const MOUNTED_COUNT := 4
 
 var manager: RallyEventManager
@@ -41,6 +40,7 @@ var _confirmed := false
 var _board_3d: StrategyBoard3DScript = null
 
 # Real Control node tree
+var _cdi_view: Control
 var _logical_root: Control
 var _step1_view: Control
 var _step2_view: Control
@@ -57,6 +57,9 @@ func _ready() -> void:
 	theme = _Theme.get_menu_theme()
 
 	_build_ui_tree()
+	if _cdi_view != null:
+		_resize_canvas()
+		return
 
 	_board_3d = StrategyBoard3DScript.new()
 	_board_3d.name = "StrategyBoard3D"
@@ -122,6 +125,13 @@ func _build_ui_tree() -> void:
 	_Theme.apply_label(title_lbl, "primary", 19, false, true)
 	_logical_root.add_child(title_lbl)
 
+	if manager != null and manager.event_doc.get("event_id") == "cdi_rally":
+		allowed_compounds = manager.get_allowed_compound_ids()
+		_cdi_view = preload("res://ui/screens/strategy/cdi_tire_strategy.gd").new()
+		_logical_root.add_child(_cdi_view)
+		_cdi_view.configure(self)
+		return
+
 	# Forecast, presets and inventory controls share the board.
 	_step1_view = _Step1ViewScene.instantiate()
 	_step1_view.preset_selected.connect(func(cid: String) -> void: apply_compound_to_mounted_all(cid))
@@ -130,12 +140,6 @@ func _build_ui_tree() -> void:
 	_step2_view = _Step2ViewScene.instantiate()
 	_step2_view.spare_count_selected.connect(_set_spare_count)
 	_logical_root.add_child(_step2_view)
-
-	var summary := _DaySummary.new()
-	summary.position = Vector2(866, 252)
-	summary.size = Vector2(358, 416)
-	_logical_root.add_child(summary)
-	summary.configure(manager)
 
 	# Footer controls
 	_footer_hint_lbl = Label.new()
@@ -178,7 +182,11 @@ func _resize_canvas() -> void:
 
 
 func _stock_count() -> int:
-	return POOL_SIZE - MOUNTED_COUNT - carried_spares_count
+	return _pool_size() - MOUNTED_COUNT - carried_spares_count
+
+
+func _pool_size() -> int:
+	return RallyTireInventory.CDI_POOL_SIZE if _cdi_view != null else POOL_SIZE
 
 
 func _init_data() -> void:
@@ -341,6 +349,9 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _confirmed:
 		return
 	event = _menu_stick.translate(event)
+	if _cdi_view != null:
+		_cdi_view.handle_input(event)
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back_requested.emit()
@@ -524,15 +535,14 @@ func _reconcile_pool() -> void:
 func _on_confirm() -> void:
 	if _confirmed:
 		return
-	_reconcile_pool()
+	if _cdi_view == null:
+		_reconcile_pool()
 	var mounted_out: Array = mounted_compounds.duplicate()
 	var spares_out: Array = []
 	for i in carried_spares_count:
 		spares_out.append(str(spare_compounds[i]) if i < spare_compounds.size() else str(allowed_compounds[0]))
-	var service_out: Array = []
-	for i in _stock_count():
-		service_out.append(str(service_extra_compounds[i]) if i < service_extra_compounds.size() else str(allowed_compounds[0]))
-	if mounted_out.size() + spares_out.size() + service_out.size() != POOL_SIZE:
+	var service_out := service_extra_compounds.duplicate()
+	if mounted_out.size() + spares_out.size() + service_out.size() != _pool_size():
 		return
 	_confirmed = true
 	strategy_confirmed.emit({

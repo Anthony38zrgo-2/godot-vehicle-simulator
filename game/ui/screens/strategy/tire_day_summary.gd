@@ -3,9 +3,9 @@ extends Control
 
 const _Tokens := preload("res://scripts/ui/core/ui_token_registry.gd")
 const _I18n := preload("res://scripts/ui/services/ui_localization_service.gd")
-const _GRAVEL := Color("#ffcb78")
-const _ASPHALT := Color("#a9e2ff")
-
+var _gravel := _Tokens.get_color("surface_gravel")
+var _asphalt := _Tokens.get_color("surface_asphalt")
+var first_surface := ""
 var _blocks: Array[Dictionary] = []
 var _gravel_km := 0.0
 var _asphalt_km := 0.0
@@ -47,6 +47,8 @@ func configure(manager: RallyEventManager) -> void:
 		for sector in parsed.get("sector_lengths_km", []):
 			km += float(sector)
 		var surface := str(parsed.get("surface", "")).get_slice("_", 0)
+		if sid == manager.current_stage_id() or first_surface.is_empty():
+			first_surface = surface
 		var stage := "SS%02d" % int(sid.get_slice("_stage", 1))
 		if block.is_empty():
 			block = {"first": stage, "last": stage, "km": 0.0, "surfaces": []}
@@ -70,58 +72,41 @@ func _draw() -> void:
 	if _blocks.is_empty() or _total_km <= 0.0:
 		return
 	var ink := _Tokens.get_color("text_primary")
-	var muted := _Tokens.get_color("text_muted")
+	var muted := _Tokens.get_color("text_muted").lerp(ink, 0.4)
 	var border := _Tokens.get_color("border_card")
 	draw_style_box(_Tokens.get_flat_stylebox(_Tokens.get_color("bg_surface"), border, 1,
 		_Tokens.get_radius("default")), Rect2(Vector2.ZERO, size))
-	_text(_I18n.t("strategy.day_title"), Vector2(18, 29), 20, ink)
+	_text(_I18n.t("strategy.route"), Vector2(24, 45), 26, ink)
+	var gravel_pct := roundi(_gravel_km * 100.0 / _total_km)
+	_text(_I18n.t("cdi_intro.gravel_pct", {"pct": gravel_pct}), Vector2(24, 108), 23, _gravel)
+	_text(_I18n.t("cdi_intro.asphalt_pct", {"pct": 100 - gravel_pct}), Vector2(212, 108), 23, _asphalt)
+	var width := size.x - 48.0
+	var split := width * _gravel_km / _total_km
+	draw_rect(Rect2(24, 128, split, 8), _gravel)
+	draw_rect(Rect2(24 + split, 128, width - split, 8), _asphalt)
 
-	var gravel := _gravel_km / _total_km
-	var asphalt := _asphalt_km / _total_km
-	var center := Vector2(83, 111)
-	draw_circle(center, 56.0, border, true, -1.0, true)
-	_draw_slice(center, 55.0, -PI * 0.5, gravel, _GRAVEL)
-	_draw_slice(center, 55.0, -PI * 0.5 + gravel * TAU, asphalt, _ASPHALT)
-	var gravel_pct := roundi(gravel * 100.0)
-	var asphalt_pct := roundi((gravel + asphalt) * 100.0) - gravel_pct
-	_text(_I18n.t("cdi_intro.gravel_pct", {"pct": gravel_pct}), Vector2(164, 101), 22, _GRAVEL)
-	_text(_I18n.t("cdi_intro.asphalt_pct", {"pct": asphalt_pct}), Vector2(164, 134), 22, _ASPHALT)
-
-	var columns := [18.0, 133.0, 259.0]
-	_text(_I18n.t("strategy.col_block"), Vector2(columns[0], 205), 13, muted)
-	_text(_I18n.t("strategy.col_surface"), Vector2(columns[1], 205), 13, muted)
-	_text(_I18n.t("strategy.col_distance"), Vector2(columns[2], 205), 13, muted)
+	var columns := [24.0, 158.0, 288.0]
+	_text(_I18n.t("strategy.col_block"), Vector2(columns[0], 203), 18, muted)
+	_text(_I18n.t("strategy.col_surface"), Vector2(columns[1], 203), 18, muted)
+	_text(_I18n.t("strategy.col_distance"), Vector2(columns[2], 203), 18, muted)
 	for i in _blocks.size():
 		var block := _blocks[i]
-		var y := 238.0 + 37.0 * i
-		draw_line(Vector2(18, y - 20), Vector2(size.x - 18, y - 20), border)
+		var y := 257.0 + 74.0 * i
+		draw_line(Vector2(18, y - 35), Vector2(size.x - 18, y - 35), border)
 		var stages := str(block.first) if block.first == block.last else "%s–%s" % [block.first, block.last]
 		var surfaces: Array = block.surfaces
 		var surface_label := _I18n.t("strategy.surface_mixed")
 		var surface_color := ink
 		if surfaces == ["gravel"]:
 			surface_label = _I18n.t("strategy.surface_gravel")
-			surface_color = _GRAVEL
+			surface_color = _gravel
 		elif surfaces == ["asphalt"]:
 			surface_label = _I18n.t("strategy.surface_asphalt")
-			surface_color = _ASPHALT
-		_text(stages, Vector2(columns[0], y), 17, ink)
-		_text(surface_label, Vector2(columns[1], y), 17, surface_color)
+			surface_color = _asphalt
+		_text(stages, Vector2(columns[0], y), 21, ink)
+		_text(surface_label, Vector2(columns[1], y), 21, surface_color)
 		var km_str := ("%.1f" % block.km).replace(".", ",") if _I18n.get_locale() == "es" else ("%.1f" % block.km)
-		_text(km_str + " km", Vector2(columns[2], y), 17, ink)
-
-
-func _draw_slice(center: Vector2, radius: float, start: float, fraction: float, color: Color) -> void:
-	if fraction <= 0.0:
-		return
-	if fraction >= 1.0:
-		draw_circle(center, radius, color, true, -1.0, true)
-		return
-	var points := PackedVector2Array([center])
-	var segments := maxi(2, ceili(fraction * 120))
-	for i in range(segments + 1):
-		points.append(center + Vector2.from_angle(start + TAU * fraction * i / segments) * radius)
-	draw_colored_polygon(points, color)
+		_text(km_str + " km", Vector2(columns[2], y), 21, ink)
 
 
 func _text(value: String, baseline: Vector2, font_size: int, color: Color) -> void:
