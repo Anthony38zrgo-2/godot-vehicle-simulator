@@ -2,22 +2,20 @@ extends Node
 
 ## Gestor persistente de música del menú, garaje, pausa y resultados.
 ## - Menú / Garaje-reglajes / Servicio / Resultados-competición:
-##   alternan Doom-Bals, B18, Funeral-Death, Hard Funk y Post Punk 3 en reproducción continua, sin cortes al navegar.
+##   comparten una lista aleatoria en reproducción continua, sin cortes al navegar.
 ##   NUNCA suena en tramo: entrada a rally y llegada directa a pilotar cortan
 ##   en inmediato (stop). Transición entre etapas solo continúa si ya sonaba.
-## - Pausa en carrera (Ambient 1): solo para el menú de
+## - Pausa en carrera (DM-Tempest2): solo para el menú de
 ##   pausa; cada apertura corta y reinicia desde el inicio, sin fade in.
 ## - Entrada a rally: corte inmediato (stop). Transición entre etapas: el tema
 ##   del menú sigue sonando para no cortar resultados -> garaje/servicio.
 
 const MENU_MUSIC_PATHS := [
-	"res://sounds/music/menu/doom-bals.ogg",
-	"res://sounds/music/menu/b18.ogg",
-	"res://sounds/music/menu/funeral-death.ogg",
-	"res://sounds/music/menu/hard-funk.ogg",
-	"res://sounds/music/menu/post-punk-3.ogg",
+	"res://sounds/music/menu/the_course.mp3",
+	"res://sounds/music/menu/skylab_9000.mp3",
+	"res://sounds/music/menu/mekalopolis.mp3",
 ]
-const GARAGE_MUSIC_PATH := "res://sounds/music/ambient1.ogg"
+const GARAGE_MUSIC_PATH := "res://sounds/music/garage_theme.mp3"
 const DEFAULT_VOLUME_DB := -3.0
 const GARAGE_VOLUME_DB := -4.0
 const RESULTS_VOLUME_DB := -4.0
@@ -129,10 +127,10 @@ func _load_streams() -> void:
 	if menu_stream == null:
 		var playlist := AudioStreamPlaylist.new()
 		playlist.loop = true
-		playlist.shuffle = false
+		playlist.shuffle = true
 		playlist.fade_time = 0.0
 		for path in MENU_MUSIC_PATHS:
-			var track := _load_single_stream(path, false) as AudioStreamOggVorbis
+			var track := _load_single_stream(path, false) as AudioStreamMP3
 			if track == null:
 				push_warning("No se pudo cargar la pista de menú " + path)
 				continue
@@ -307,7 +305,7 @@ func on_pause_opened() -> void:
 		_load_streams()
 	if garage_stream == null or garage_player == null:
 		return
-	# Pausa: Ambient 1 siempre se reinicia desde 0, sin fade in,
+	# Pausa: DM-Tempest2 siempre se reinicia desde 0, sin fade in,
 	# aunque ya estuviera en pausa (re-pulsar pausa = reinicio).
 	_kill_all_tweens()
 	_stop_immediate(menu_player)
@@ -330,7 +328,7 @@ func is_playing_menu_music() -> bool:
 
 
 func is_playing_garage_music() -> bool:
-	# Garaje-reglajes y servicio usan el tema del menú; pausa usa Ambient 1.
+	# Garaje-reglajes y servicio usan el tema del menú; pausa usa DM-Tempest2.
 	if current_context == "garage" or current_context == "service":
 		return menu_player != null and menu_player.playing and menu_player.stream == menu_stream
 	if current_context == "pause":

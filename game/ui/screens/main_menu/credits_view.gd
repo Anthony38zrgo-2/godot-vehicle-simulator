@@ -99,12 +99,10 @@ TCA Weather System   ·   kS222
 
 """
 	content += _section("Música de menús" if es else "Menu music")
-	content += """Doom-Bals   ·   DoomerDoge
-B18   ·   DoomerDoge
-Funeral-Death   ·   DoomerDoge
-Hard Funk   ·   DoomerDoge
-Post Punk 3   ·   DoomerDoge
-%s   ·   Ambient 1   ·   DoomerDoge
+	content += """The Course
+Skylab 9000
+Mekalopolis
+%s   ·   DM-Tempest2   ·   Unreal Tournament 2004
 
 """ % ("Pausa" if es else "Pause")
 	content += _section("Audio y efectos provisionales" if es else "Temporary audio and effects")

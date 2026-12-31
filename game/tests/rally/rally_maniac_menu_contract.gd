@@ -310,10 +310,11 @@ func test_menu_to_garage_music_flow() -> void:
 	if music != null:
 		check(music.is_playing_menu_music(), "La música del menú debe estar reproduciéndose en el primer menú")
 		var playlist := music.menu_stream as AudioStreamPlaylist
-		check(playlist != null and playlist.loop and not playlist.shuffle and playlist.stream_count == 5, "El menú debe alternar Doom-Bals, B18, Funeral-Death, Hard Funk y Post Punk 3 en bucle")
+		check(playlist != null and playlist.loop and playlist.shuffle and playlist.stream_count == 3, "Tres temas de menú en orden aleatorio")
+		check(music.garage_stream is AudioStreamMP3 and music.garage_stream.loop and music.GARAGE_MUSIC_PATH.ends_with("/garage_theme.mp3"), "DM-Tempest2 en bucle durante la pausa")
 		if playlist != null:
 			for index in playlist.stream_count:
-				var track := playlist.get_list_stream(index) as AudioStreamOggVorbis
+				var track := playlist.get_list_stream(index) as AudioStreamMP3
 				check(track != null and not track.loop, "Cada pista debe terminar para que avance la lista")
 
 		# Navegar a stage_select, car_select y weather_select: la música debe seguir sonando
