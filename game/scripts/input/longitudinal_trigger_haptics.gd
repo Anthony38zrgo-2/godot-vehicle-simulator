@@ -8,6 +8,22 @@ const GODOT_PULSE_KEEPALIVE_S := 0.12
 
 var _rust_haptics: RefCounted = null
 var _rust_probed := false
+var _sdl_output: Object
+
+
+func set_sdl_output(output: Object) -> void:
+	if _sdl_output != output:
+		stop()
+		_sdl_output = output
+		_last_pad_signature.clear()
+
+
+func _stop_motors(pad: int) -> void:
+	if _sdl_output != null:
+		_sdl_output.rumble(0.0, 0.0, 0)
+	else:
+		Input.stop_joy_vibration(pad)
+
 
 class Channel:
 	var engaged_mask := 0
@@ -71,7 +87,7 @@ func has_native_impulse_triggers() -> bool:
 
 func resolve_active_mode(cfg: Dictionary) -> String:
 	var requested := String(cfg.get("hardware_mode", "auto"))
-	if requested == MODE_DUAL_MOTOR_FALLBACK:
+	if _sdl_output != null or requested == MODE_DUAL_MOTOR_FALLBACK:
 		return MODE_DUAL_MOTOR_FALLBACK
 	if has_native_impulse_triggers():
 		return MODE_IMPULSE_TRIGGERS
@@ -106,7 +122,7 @@ func update_from_vehicle(
 	if profile.longitudinal_trigger_haptics.is_empty():
 		_reset_channels()
 		result = _empty_result()
-		result["mode"] = MODE_IMPULSE_TRIGGERS if has_native_impulse_triggers() else MODE_DUAL_MOTOR_FALLBACK
+		result["mode"] = MODE_IMPULSE_TRIGGERS if _sdl_output == null and has_native_impulse_triggers() else MODE_DUAL_MOTOR_FALLBACK
 	else:
 		for i in 4:
 			var peak_slip := tire_model.get_wheel_longitudinal_peak_slip(i)
@@ -192,7 +208,7 @@ func apply_to_hardware(
 	var mode := String(result.get("mode", ""))
 	if mode == MODE_IMPULSE_TRIGGERS and _rust_haptics != null:
 		if _last_pad >= 0 and (_last_fallback_weak > 0.0 or _last_fallback_strong > 0.0):
-			Input.stop_joy_vibration(_last_pad)
+			_stop_motors(_last_pad)
 			_last_fallback_weak = 0.0
 			_last_fallback_strong = 0.0
 		var lt_out := float(result.get("lt_output", 0.0))
@@ -235,7 +251,7 @@ func apply_to_hardware(
 			_last_native_lt = 0.0
 			_last_native_rt = 0.0
 		if _last_pad >= 0 and _last_pad != active_pad:
-			Input.stop_joy_vibration(_last_pad)
+			_stop_motors(_last_pad)
 			_last_fallback_weak = -1.0
 			_last_fallback_strong = -1.0
 		var trig_weak := float(result.get("weak_motor", 0.0))
@@ -246,7 +262,7 @@ func apply_to_hardware(
 		_last_pad = active_pad
 		if weak <= 0.0 and strong <= 0.0:
 			if _last_fallback_weak != 0.0 or _last_fallback_strong != 0.0:
-				Input.stop_joy_vibration(active_pad)
+				_stop_motors(active_pad)
 				_last_fallback_weak = 0.0
 				_last_fallback_strong = 0.0
 			_fallback_refresh_timer = 0.0
@@ -254,7 +270,10 @@ func apply_to_hardware(
 		_fallback_refresh_timer += maxf(delta, 0.0)
 		var changed := not is_equal_approx(weak, _last_fallback_weak) or not is_equal_approx(strong, _last_fallback_strong)
 		if changed or _fallback_refresh_timer >= GODOT_PULSE_KEEPALIVE_S * 0.5:
-			Input.start_joy_vibration(active_pad, weak, strong, GODOT_PULSE_KEEPALIVE_S)
+			if _sdl_output != null:
+				_sdl_output.rumble(strong, weak, int(GODOT_PULSE_KEEPALIVE_S * 1000))
+			else:
+				Input.start_joy_vibration(active_pad, weak, strong, GODOT_PULSE_KEEPALIVE_S)
 			_last_fallback_weak = weak
 			_last_fallback_strong = strong
 			_fallback_refresh_timer = 0.0
@@ -269,7 +288,7 @@ func stop() -> void:
 	_last_native_lt = 0.0
 	_last_native_rt = 0.0
 	if _last_pad >= 0:
-		Input.stop_joy_vibration(_last_pad)
+		_stop_motors(_last_pad)
 	_last_pad = -1
 	_last_fallback_weak = 0.0
 	_last_fallback_strong = 0.0

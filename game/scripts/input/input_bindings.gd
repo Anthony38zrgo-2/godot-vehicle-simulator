@@ -1,5 +1,7 @@
 extends Node
 
+signal transmission_selected(enabled: bool)
+
 const INPUT_PROFILE_PATH := "res://data/input/input_profile.json"
 
 const THROTTLE := "Throttle"
@@ -38,12 +40,13 @@ const WORKSHOP_WHEELS := "Workshop Wheels"
 const WORKSHOP_REPAIRS := "Workshop Repairs"
 const WORKSHOP_QUICK_REPAIR := "Workshop Quick Repair"
 
+const DEFAULT_AUTOMATIC_TRANSMISSION := false
 const USER_PATH := "user://input_bindings.json"
 
 var input_profile: InputProfile
 var _base: Dictionary
 var _changes: Dictionary = {}
-var automatic_transmission := false
+var automatic_transmission := DEFAULT_AUTOMATIC_TRANSMISSION
 var _path: String
 var _contexts := {}
 var hold_seconds := {}
@@ -219,7 +222,11 @@ func restore_defaults() -> String:
 
 
 func set_automatic_transmission(enabled: bool) -> String:
-	return _save(_changes, enabled)
+	var result := _save(_changes, enabled)
+	if result.is_empty():
+		# A deliberate selection also overrides a temporary in-stage toggle.
+		transmission_selected.emit(enabled)
+	return result
 
 
 func _save(changes: Dictionary, automatic := automatic_transmission) -> String:
@@ -238,3 +245,143 @@ func _save(changes: Dictionary, automatic := automatic_transmission) -> String:
 	_changes = changes
 	_apply(candidate)
 	return ""
+
+# SDL can miss a Windows controller even while XInput reports a connected slot.
+# Forward standard Godot events so menu focus, rebinding and pedal curves still apply.
+const XINPUT_MASKS := [4096, 8192, 16384, 32768, 32, 0, 16, 64, 128, 256, 512, 1, 2, 4, 8]
+const XINPUT_IDLE := [0, 0, 0, 0, 0, 0, 0]
+var _xinput: Object
+var _slot := -1
+var _retry_ms := 0
+var _previous := PackedInt32Array(XINPUT_IDLE)
+
+
+signal pad_family_changed(family: String)
+var pad_family := "xbox"
+var _sdl: Object
+var _sdl_active := false
+var _sdl_scanning := false
+var _native_id := -1
+
+
+static func family_for_name(device_name: String, guid: String = "") -> String:
+	var label := device_name.to_lower()
+	var vendor := guid.substr(8, 4).to_lower() if guid.length() == 32 else ""
+	if vendor == "4c05" or "playstation" in label or "dualshock" in label or "dualsense" in label or "ps4" in label or "ps5" in label:
+		return "ps"
+	if vendor == "7e05" or "nintendo" in label or "switch" in label or "joy-con" in label:
+		return "switch"
+	if vendor == "5e04" or "xbox" in label or "xinput" in label:
+		return "xbox"
+	return "generic"
+
+
+func _set_family(value: String) -> void:
+	if pad_family != value:
+		pad_family = value
+		pad_family_changed.emit(value)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_name() != "Windows" or DisplayServer.get_name() == "headless":
+		return
+	if ClassDB.class_exists("RallyXInput"):
+		_xinput = ClassDB.instantiate("RallyXInput")
+	if ClassDB.class_exists("RallySdlPad"):
+		_sdl = ClassDB.instantiate("RallySdlPad")
+
+
+func _input(event: InputEvent) -> void:
+	if _native_id < 0 or event.device == _native_id:
+		return
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		_select_native(event.device)
+
+
+func _select_native(id: int) -> void:
+	_native_id = id
+	_set_family(family_for_name(Input.get_joy_name(id), Input.get_joy_guid(id)))
+
+
+func _process(_delta: float) -> void:
+	if not get_window().has_focus():
+		_release_slot()
+		return
+	var native := Input.get_connected_joypads()
+	if not native.is_empty():
+		_release_slot()
+		if not native.has(_native_id):
+			_select_native(native[0])
+		return
+	_native_id = -1
+	if _slot < 0 and Time.get_ticks_msec() >= _retry_ms:
+		_retry_ms = Time.get_ticks_msec() + 750
+		if _xinput != null:
+			for index in 4:
+				if not _xinput.read_slot(index).is_empty():
+					_release_slot()
+					_slot = index
+					_set_family("xbox")
+					print("RALLY_XINPUT connected slot=", index)
+					break
+		if _slot < 0 and not _sdl_active and _sdl != null:
+			_sdl_scanning = true
+			var family: String = _sdl.discover()
+			if not family.is_empty():
+				_sdl_active = true
+				_set_family(family)
+				print("RALLY_SDL3 connected family=", family)
+	if _slot < 0 and not _sdl_active:
+		return
+	var state: PackedInt32Array = _sdl.sample() if _sdl_active else _xinput.read_slot(_slot)
+	if state.is_empty():
+		_release_slot()
+	elif state != _previous:
+		_forward_state(state, _sdl_active)
+
+
+func _release_slot() -> void:
+	if _slot >= 0 or _sdl_active:
+		_forward_state(PackedInt32Array(XINPUT_IDLE), _sdl_active)
+		_slot = -1
+		_sdl_active = false
+		_retry_ms = 0
+	if _sdl_scanning:
+		_sdl.close()
+		_sdl_scanning = false
+
+
+func sdl_output() -> Object:
+	return _sdl if _sdl_active else null
+
+
+func _forward_xinput(state: PackedInt32Array) -> void:
+	_forward_state(state, false)
+
+
+func _forward_state(state: PackedInt32Array, sdl: bool) -> void:
+	var old := _previous
+	_previous = state
+	for axis in 6:
+		if state[axis + 1] == old[axis + 1]:
+			continue
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = axis
+		motion.axis_value = clampf(state[axis + 1] / (32767.0 if axis < 4 or sdl else 255.0), -1.0, 1.0)
+		Input.parse_input_event(motion)
+	for index in range(21 if sdl else XINPUT_MASKS.size()):
+		var mask: int = (1 << index) if sdl else XINPUT_MASKS[index]
+		if (state[0] ^ old[0]) & mask:
+			var button := InputEventJoypadButton.new()
+			button.device = 0
+			button.button_index = index
+			button.pressed = (state[0] & mask) != 0
+			Input.parse_input_event(button)
+
+func connected_pads() -> Array[int]:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty() and (_slot >= 0 or _sdl_active):
+		pads.append(0)
+	return pads

@@ -10,4 +10,5 @@ crate-type = ["cdylib"]
 godot = { version = "0.5.5", features = ["api-4-7"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Gaming_Input", "Foundation_Collections"] }
+windows = { version = "0.58", features = ["Gaming_Input", "Foundation_Collections", "Win32_UI_Input_XboxController"] }
+sdl3-sys = { version = "0.7.4", default-features = false, features = ["build-from-source-static", "no-sdl-audio", "no-sdl-gpu", "no-sdl-render", "no-sdl-camera", "no-sdl-dialog", "no-sdl-tray"] }

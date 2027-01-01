@@ -17,3 +17,8 @@ struct RallyNativeExtension;
 
 #[gdextension]
 unsafe impl ExtensionLibrary for RallyNativeExtension {}
+
+#[cfg(windows)]
+mod xinput;
+#[cfg(windows)]
+mod sdl_pad;

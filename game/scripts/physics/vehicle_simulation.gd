@@ -4040,21 +4040,30 @@ func _update_automatic_shift(dt: float, throttle: float, brake: float, speed: fl
 		return
 	var rpm := pm.engine_rpm / pm.maximum_rpm
 	var road := road_rpm(speed, gear) / pm.maximum_rpm
-	var threshold := 0.90 if throttle > 0.65 else 0.70
+	var demand_time := 0.10
 	var direction := 0
 	if gear > 1 and (rpm < 0.48 or brake > 0.1 or speed < 2.0) and road < 0.34 and road_rpm(speed, gear - 1) < pm.maximum_rpm * 0.90:
 		if _auto_wait <= 0.0 or brake > 0.55 or speed < 2.0:
 			direction = -1
 	elif gear < pm.maximum_forward_gear and _auto_wait <= 0.0 and brake < 0.1 and throttle > 0.05:
-		if gear == 1 and rpm > 0.96 and road > 0.42:
-			# Sustained wheelspin on launch. Let second gear reduce wheel torque.
+		# Rally shift map: hold the gear through partial lifts and leave a
+		# small margin before torque starts tapering at the rev limiter.
+		var high := minf(pm.auto_upshift_full + 0.03, 0.96)
+		var threshold := lerpf(pm.auto_upshift_low + 0.10, high, smoothstep(0.05, 0.85, throttle))
+		var next_rpm := road_rpm(speed, gear + 1) / pm.maximum_rpm
+		if rpm >= threshold and road >= threshold * 0.85 and next_rpm > 0.36:
 			direction = 1
-		elif rpm >= threshold and road >= threshold * 0.8 and road_rpm(speed, gear + 1) > pm.maximum_rpm * 0.36:
-			direction = 1
+		elif rpm > 0.96:
+			# During wheelspin require sustained demand and enough road
+			# speed to pull the next ratio once grip returns.
+			var can_pull := road >= 0.46 if gear == 1 else road >= 0.56 and next_rpm >= 0.42
+			if can_pull:
+				direction = 1
+				demand_time = 0.30
 	if direction == 0 or direction * _auto_demand < 0.0:
 		_auto_demand = 0.0
 	_auto_demand += dt * direction
-	if absf(_auto_demand) + 0.000001 >= 0.10:
+	if absf(_auto_demand) + 0.000001 >= demand_time:
 		pm.request_shift(direction)
 		_auto_demand = 0.0
 

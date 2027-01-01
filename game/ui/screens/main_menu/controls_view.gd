@@ -77,6 +77,7 @@ func _ready() -> void:
 	Styles.apply_tone_button(reset, "chrome", 15)
 	reset.pressed.connect(_restore)
 	reset.focus_exited.connect(_cancel_confirmation)
+	bindings.pad_family_changed.connect(_refresh_pad_icons)
 	visibility_changed.connect(_cancel)
 	visibility_changed.connect(func(): scroll.set_deferred("scroll_vertical", 0))
 	refresh()
@@ -109,6 +110,13 @@ func _cell(row: Control, action: String, key: bool) -> Button:
 	Styles.apply_tone_button(cell, "chrome", 16, 6, 1)
 	cell.custom_minimum_size = Vector2(190, 42)
 	cell.expand_icon = true
+	if not key:
+		var badge := Control.new()
+		badge.name = "PadIcon"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(badge)
+		badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		badge.draw.connect(_draw_pad_icon.bind(badge))
 	cell.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var label: Label = labels[action]
 	cell.focus_entered.connect(func(): label.add_theme_color_override("font_color", Tokens.get_color("accent_rally")))
@@ -174,23 +182,84 @@ func refresh() -> void:
 	_range_changed(0)
 
 
+const PAD_LABELS := {
+	"ps": ["Cross", "Circle", "Square", "Triangle", "Share", "PS", "Options", "L3", "R3", "L1", "R1"],
+	"switch": ["B", "A", "Y", "X", "−", "Home", "+", "LS", "RS", "L", "R"],
+	"generic": ["1", "2", "3", "4", "Back", "Home", "Start", "LS", "RS", "L1", "R1"],
+}
+const PAD_TRIGGERS := {"ps": ["L2", "R2"], "switch": ["ZL", "ZR"], "generic": ["L2", "R2"]}
+
+
+func _refresh_pad_icons(_family: String) -> void:
+	var index := 0
+	for action in labels:
+		_show_binding(pads[index], bindings.binding(action, false))
+		index += 1
+
+
+func _draw_pad_icon(cell: Control) -> void:
+	var label: String = cell.get_meta("pad_label", "")
+	if label.is_empty():
+		return
+	var center := cell.size * 0.5
+	var color := Color("f2f5fa")
+	var shape := PAD_LABELS.ps.find(label)
+	if shape >= 0 and shape < 4:
+		color = [Color("8fbfff"), Color("ff8588"), Color("ff9adb"), Color("72ebc9")][shape]
+		cell.draw_circle(center, 14, Color("202733"))
+		cell.draw_circle(center, 14, Color("697382"), false, 1.0, true)
+		if shape == 0:
+			for sign_x in [-1, 1]:
+				var v := Vector2(sign_x * 6, 6)
+				cell.draw_line(center - v, center + v, color, 2.5, true)
+		elif shape == 1:
+			cell.draw_circle(center, 7, color, false, 2.4, true)
+		elif shape == 2:
+			cell.draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), color, false, 2.3)
+		else:
+			cell.draw_polyline(PackedVector2Array([center + Vector2(0,-8), center + Vector2(8,6), center + Vector2(-8,6), center + Vector2(0,-8)]), color, 2.3, true)
+		return
+	var font := ThemeDB.fallback_font
+	var w := maxf(28, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 14)
+	var half := (w - 28) * 0.5
+	var fill := Color("dbe3ee")
+	cell.draw_line(center - Vector2(half, 0), center + Vector2(half, 0), fill, 28)
+	for side in [-1, 1]:
+		cell.draw_circle(center + Vector2(half * side, 0), 14, fill, true, -1, true)
+	cell.draw_string(font, center + Vector2(-w / 2, 6), label, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Color("151b24"))
+
+
 func _show_binding(cell: Button, event: InputEvent) -> void:
 	var stem := ""
+	var family: String = bindings.pad_family
+	var badge := ""
 	var caption := "—"
 	if event is InputEventKey:
 		caption = OS.get_keycode_string(event.physical_keycode)
 		stem = "T_%s_Key_Dark" % {"Escape": "Esc", "Delete": "Del", "Insert": "Ins", "Backspace": "BackSpace"}.get(caption, caption)
 	elif event is InputEventJoypadButton:
 		caption = "Start" if event.button_index == JOY_BUTTON_START else event.as_text().get_slice(" (", 0)
-		if event.button_index < BUTTONS.size():
+		if PAD_LABELS.has(family) and event.button_index < PAD_LABELS[family].size():
+			badge = PAD_LABELS[family][event.button_index]
+		elif event.button_index < BUTTONS.size():
 			stem = "T_X_" + BUTTONS[event.button_index]
 	elif event is InputEventJoypadMotion:
 		caption = "%d%s" % [event.axis, "+" if event.axis_value > 0 else "-"]
-		if event.axis < AXES.size():
+		if PAD_TRIGGERS.has(family) and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			badge = PAD_TRIGGERS[family][event.axis - JOY_AXIS_TRIGGER_LEFT]
+		elif event.axis < AXES.size():
 			stem = "T_X_" + AXES[event.axis][int(event.axis_value > 0)]
 	var path := "res://assets/input_prompts/%s.png" % stem
 	cell.icon = load(path) if ResourceLoader.exists(path) else null
 	cell.text = "" if cell.icon else caption
+	var icon_layer := cell.get_node_or_null("PadIcon")
+	if icon_layer != null:
+		icon_layer.set_meta("pad_label", badge)
+		icon_layer.queue_redraw()
+	if not badge.is_empty():
+		caption = badge
+		cell.text = ""
+	cell.queue_redraw()
 	cell.tooltip_text = caption
 	cell.accessibility_name = caption
 

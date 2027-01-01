@@ -209,6 +209,8 @@ var shift_time_seconds: float = 0.0
 var gear_inertia_shift_seconds: float = 0.0
 var shift_remaining_seconds: float = 0.0
 var automatic_transmission: bool = false
+var auto_upshift_low := 0.65
+var auto_upshift_full := 0.92
 var pending_gear: int = 0
 var shift_phase: String = "idle"
 var shift_phase_seconds: float = 0.0
@@ -544,6 +546,8 @@ func configure(domains: Dictionary) -> Dictionary:
 	synchronizer_capacity_nm = float(values["synchronizer_capacity"])
 	synchronizer_tolerance_rad_s = float(values["synchronizer_tolerance"])
 	automatic_transmission = bool(values["automatic_transmission"])
+	auto_upshift_low = values["auto_upshift_low"]
+	auto_upshift_full = values["auto_upshift_full"]
 	downshift_rev_matching_enabled = bool(values["downshift_rev_matching"])
 	downshift_blip_torque_fraction = float(values["downshift_blip_fraction"])
 	downshift_target_rpm_fraction = float(values["downshift_target_fraction"])
@@ -1034,6 +1038,9 @@ static func validate_powertrain_config(domains: Dictionary) -> Dictionary:
 	values["synchronizer_tolerance"] = maxf(
 		float(powertrain.get("synchronizer_tolerance_rad_s", 0.1)), 0.0001
 	)
+	var shift_config: Dictionary = powertrain.get("automatic_shift", {})
+	values["auto_upshift_low"] = clampf(float(shift_config.get("upshift_normalized_rpm_low_throttle", 0.65)), 0.55, 0.75)
+	values["auto_upshift_full"] = clampf(float(shift_config.get("upshift_normalized_rpm_full_throttle", 0.92)), 0.85, 0.96)
 	values["automatic_transmission"] = bool(powertrain.get("automatic_transmission", false))
 	values["downshift_rev_matching"] = bool(powertrain.get("downshift_rev_matching_enabled", false))
 	values["downshift_blip_fraction"] = clampf(

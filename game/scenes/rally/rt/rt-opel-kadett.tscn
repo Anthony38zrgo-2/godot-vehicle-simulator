@@ -11,9 +11,9 @@
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-opel-kadett/wheel_front_right.glb" id="front_right"]
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-opel-kadett/wheel_rear_left.glb" id="rear_left"]
 [ext_resource type="PackedScene" path="res://assets/rally/rt/rt-opel-kadett/wheel_rear_right.glb" id="rear_right"]
-[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/lights_damaged.png" id="lights_damaged"]
-[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/windows_damaged.png" id="windows_damaged"]
-[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/interior_windows_damaged.png" id="interior_windows_damaged"]
+[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/damage_lights.png" id="lights_damaged"]
+[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/damage_windows.png" id="windows_damaged"]
+[ext_resource type="Texture2D" path="res://assets/rally/rt/rt-opel-kadett/damage/damage_interior_windows.png" id="interior_windows_damaged"]
 
 [ext_resource type="Script" path="res://scripts/rally/kadett_paint.gd" id="paint"]
 

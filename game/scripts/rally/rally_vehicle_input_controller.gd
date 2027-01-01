@@ -50,12 +50,18 @@ var _haptics_joypad := -1
 var trigger_haptics := LongitudinalTriggerHapticsScript.new()
 var chassis_haptics := ChassisHapticsScript.new()
 
-func apply_transmission_preference() -> void:
+func _on_transmission_selected(enabled: bool) -> void:
 	_reverse_requested = false
-	if vehicle != null and is_inside_tree():
-		var bindings := get_node_or_null("/root/InputBindings")
-		if bindings != null:
-			vehicle.set_automatic_transmission(bindings.automatic_transmission)
+	if is_instance_valid(vehicle):
+		vehicle.set_automatic_transmission(enabled)
+
+
+func apply_transmission_preference() -> void:
+	if not is_inside_tree():
+		return
+	var bindings := get_node_or_null("/root/InputBindings")
+	if bindings != null:
+		_on_transmission_selected(bindings.automatic_transmission)
 
 
 func arm_start_handbrake() -> void:
@@ -82,6 +88,9 @@ func _ready() -> void:
 		push_error("Rally input controller cannot resolve its vehicle: " + str(vehicle_path))
 		set_physics_process(false)
 		return
+	var bindings := get_node_or_null("/root/InputBindings")
+	if bindings != null and not bindings.transmission_selected.is_connected(_on_transmission_selected):
+		bindings.transmission_selected.connect(_on_transmission_selected)
 	call_deferred("apply_transmission_preference")
 	set_spawn_pose(vehicle.global_position, vehicle.global_rotation.y)
 	steering_return_speed_pending = true
@@ -174,7 +183,8 @@ func _physics_process(delta: float) -> void:
 	if vehicle.automatic_transmission:
 		request_automatic_direction(throttle_value, Input.is_action_just_pressed(action_shift_down), Input.is_action_just_pressed(action_shift_up))
 	var next_gear := resolve_manual_gear_request()
-	var connected_pads := Input.get_connected_joypads()
+	var bindings := get_node_or_null("/root/InputBindings")
+	var connected_pads: Array[int] = bindings.connected_pads() if bindings != null else Input.get_connected_joypads()
 	vehicle.throttle_input = throttle_value
 	vehicle.brake_input = brake_value
 	_apply_steering_input(input_profile, connected_pads)
@@ -182,6 +192,7 @@ func _physics_process(delta: float) -> void:
 	vehicle.clutch_input = clutch_value
 	if next_gear != vehicle.current_gear:
 		vehicle.shift(next_gear - vehicle.current_gear)
+	trigger_haptics.set_sdl_output(bindings.sdl_output() if bindings != null else null)
 	_update_trigger_haptics(delta, input_profile, connected_pads)
 
 

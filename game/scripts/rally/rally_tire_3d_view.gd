@@ -276,7 +276,11 @@ static func copy_wheel_meshes(
 		if mesh_node.mesh != null and mesh_node.is_visible_in_tree():
 			var copy := _duplicate_mesh_node(mesh_node)
 			pivot.add_child(copy)
-			copy.transform = Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO) * (
+			# La cámara mira desde +Y. Orientar la cara exterior de la rueda
+			# real (también si se usó la delantera izquierda como repuesto).
+			var right_side := wheel_root.name == &"WheelFrontRight" or wheel_root.name == &"WheelRearRight"
+			var axis := Vector3.BACK if right_side else Vector3.FORWARD
+			copy.transform = Transform3D(Basis(axis, PI * 0.5), Vector3.ZERO) * (
 				wheel_root.global_transform.affine_inverse() * mesh_node.global_transform
 			)
 			if tint_damage:

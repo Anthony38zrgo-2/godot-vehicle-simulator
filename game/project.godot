@@ -10,7 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Rust Godot Vehicle Simulator"
+config/name="Rally Inca"
+config/icon="res://ford.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Rust Godot Vehicle Simulator"
 config/version="1.0"
 run/main_scene="res://scenes/rally/rally_proving_ground.tscn"
 config/features=PackedStringArray("4.7")
