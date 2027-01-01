@@ -4,6 +4,7 @@ extends RefCounted
 ## en SubViewports transparentes sin duplicar nodos pesados ni físicas.
 
 const WHEELS := ["WheelFrontLeft", "WheelFrontRight", "WheelRearLeft", "WheelRearRight"]
+const Highlight := preload("res://scripts/rally/rally_tire_highlight.gd")
 const HeldPreviewScript := preload("res://scripts/rally/rally_held_part_preview.gd")
 
 
@@ -40,11 +41,13 @@ static func create_viewport_container(
 	camera.look_at_from_position(camera.position, Vector3.ZERO, up_vector)
 
 	var key_light := DirectionalLight3D.new()
+	key_light.name = "Key"
 	key_light.rotation_degrees = Vector3(-72.0, 24.0, 0.0)
 	key_light.light_energy = 1.95
 	world.add_child(key_light)
 
 	var fill_light := DirectionalLight3D.new()
+	fill_light.name = "Fill"
 	fill_light.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
 	fill_light.light_energy = 0.75
 	world.add_child(fill_light)
@@ -94,7 +97,13 @@ static func create_wheel_view(
 	pivot.name = "ModelPivot"
 	pivot.rotation = base_rotation
 	world.add_child(pivot)
+	var rim := DirectionalLight3D.new()
+	rim.name = "Rim"
+	rim.rotation_degrees = Vector3(12, 155, 0)
+	rim.light_color = Color("#d4e6ff")
+	world.add_child(rim)
 	populate_wheel_pivot(pivot, vehicle, wheel_index, tire_data, show_pedestal, tint_damage)
+	Highlight.light(container, "held" if update_mode == SubViewport.UPDATE_ALWAYS else "idle")
 	return container
 
 
@@ -296,15 +305,17 @@ static func _duplicate_mesh_node(source: MeshInstance3D) -> MeshInstance3D:
 
 static func _add_compound_pedestal(pivot: Node3D, ring_color: Color) -> void:
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.305
-	torus.outer_radius = 0.335
-	torus.rings = 24
+	torus.inner_radius = 0.314
+	torus.outer_radius = 0.328
+	torus.rings = 48
 	torus.ring_segments = 8
 	var ring := MeshInstance3D.new()
+	ring.name = "CompoundRing"
 	ring.mesh = torus
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(ring_color, 0.88)
+	mat.albedo_color = Color(ring_color.lerp(Color("#767878"), 0.42), 1.0)
 	ring.material_override = mat
 	ring.position = Vector3(0.0, -0.15, 0.0)
 	pivot.add_child(ring)

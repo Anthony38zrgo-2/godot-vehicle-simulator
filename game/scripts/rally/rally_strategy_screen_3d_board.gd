@@ -439,11 +439,9 @@ class CompoundBrushCard3D extends Control:
 	func refresh_visual_style() -> void:
 		if panel_bg == null:
 			return
-		var ring_col := Tire3DViewScript.compound_ring_color(compound_id)
-		var is_dragging_me := board != null and board._drag_type == "strategy_compound_brush" and board._drag_compound_id == compound_id
-		var bg := RallyUITheme.BG_HOVER if (_hovered or is_dragging_me) else RallyUITheme.BG_CARD
-		var border := ring_col if (_hovered or is_dragging_me) else Color(ring_col, 0.45)
-		panel_bg.add_theme_stylebox_override("panel", Tire3DViewScript.make_slot_style(bg, border, 2 if (_hovered or is_dragging_me) else 1, RallyUITheme.CORNER_RADIUS))
+		var dragged := board != null and board._drag_type == "strategy_compound_brush" and board._drag_compound_id == compound_id
+		var mode := "held" if dragged else ("hover" if _hovered else "idle")
+		Tire3DViewScript.Highlight.style(panel_bg, wheel_view, mode)
 
 	func _get_drag_data(_pos: Vector2) -> Variant:
 		if not visible or board == null or not is_instance_valid(board.screen):
@@ -619,42 +617,18 @@ class StrategySlot3D extends Control:
 		var focus_id := str(board.screen.get("_focus_id"))
 		var is_focused := focus_id == ("%s:%d" % [slot_kind, slot_index])
 
-		var bg := RallyUITheme.BG_CARD if slot_active else Color(RallyUITheme.BG_SURFACE, 0.80)
-		var border := RallyUITheme.BORDER_CARD if slot_active else RallyUITheme.BORDER_SUBTLE
-		var width := 1
-
-		if board._drag_type == "strategy_compound_brush":
-			if slot_active and compound_id != board._drag_compound_id:
-				bg = Color("#193627") if _hovered else Color("#13281d")
-				border = RallyUITheme.STATUS_SUCCESS
-				width = 2
+		var mode := "focus" if is_focused else ("hover" if _hovered and slot_active else "idle")
+		if board._drag_type != "":
+			var source := board._drag_type == "strategy_pool_slot" and board._drag_src_kind == slot_kind and board._drag_src_index == slot_index
+			var payload := {"drag_type": board._drag_type, "compound_id": board._drag_compound_id,
+				"slot_kind": board._drag_src_kind, "slot_index": board._drag_src_index}
+			if source:
+				mode = "held"
+			elif _can_drop_data(Vector2.ZERO, payload):
+				mode = "target" if _hovered else "valid"
 			else:
-				border = Color(RallyUITheme.TEXT_DIM, 0.35)
-		elif board._drag_type == "strategy_pool_slot":
-			if board._drag_src_kind == slot_kind and board._drag_src_index == slot_index:
-				bg = Color("#2a2010")
-				border = RallyUITheme.ACCENT_RALLY
-				width = 2
-			elif not slot_active and slot_kind == "spare" and board._drag_src_kind == "stock":
-				bg = Color("#193627") if _hovered else Color("#13281d")
-				border = RallyUITheme.STATUS_SUCCESS
-				width = 2
-			elif slot_active:
-				bg = Color("#193627") if _hovered else Color("#13281d")
-				border = RallyUITheme.STATUS_SUCCESS
-				width = 2
-			else:
-				border = Color(RallyUITheme.TEXT_DIM, 0.35)
-		elif is_focused:
-			bg = RallyUITheme.BG_HOVER
-			border = RallyUITheme.BORDER_FOCUS
-			width = 2
-		elif _hovered and slot_active:
-			bg = RallyUITheme.BG_ELEVATED
-			border = Color(RallyUITheme.ACCENT_RALLY, 0.78)
-			width = 1
-
-		panel_bg.add_theme_stylebox_override("panel", Tire3DViewScript.make_slot_style(bg, border, width, RallyUITheme.CORNER_RADIUS))
+				mode = "blocked"
+		Tire3DViewScript.Highlight.style(panel_bg, wheel_view, mode)
 
 	func _gui_input(event: InputEvent) -> void:
 		if not visible or board == null or not is_instance_valid(board.screen):

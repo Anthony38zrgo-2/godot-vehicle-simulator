@@ -12,12 +12,13 @@ const SLOT_BRAKES := 10
 const SLOT_ALIGNMENT := 11
 const SLOT_HEADLIGHTS := 12
 const REPAIR_TARGETS := {SLOT_COOLING: "cooling", SLOT_BRAKES: "brakes", SLOT_ALIGNMENT: "alignment", SLOT_HEADLIGHTS: "headlights"}
-const SLOT_SIZE := Vector2(204, 212)
+const SLOT_SIZE := Vector2(204, 196)
 const TOOL_SLOT_SIZE := Vector2(224, 210)
 const WHEEL_VIEW_SIZE := Vector2(118, 118)
 var host: CanvasLayer
 var selected := 0
 var held := -1
+var _drag_wheel := -1
 var category := "wheels"
 var board: Control
 var info: Label
@@ -108,6 +109,12 @@ func _build() -> void:
 			var tire := tire_at(index)
 			var tile := _slot(index, "", coords[index], not tire.is_empty() and _tire_has_problem(tire), SLOT_SIZE)
 			_populate_wheel_card(tile, index, _slot_display_name(index), tire)
+			for style in ["normal", "hover", "pressed", "focus"]:
+				tile.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+			tile.damaged = not tire.is_empty() and _tire_has_problem(tire)
+			for event in [tile.focus_entered, tile.focus_exited, tile.mouse_entered, tile.mouse_exited]:
+				event.connect(tile.refresh_wheel)
+			tile.refresh_wheel()
 		var bin := _slot(9, _I18n.t("workshop.discard"), Vector2(0.89, 0.52), false, Vector2(176, 190))
 		_style_discard_slot(bin)
 		_add_axle_pressure_bar(false)
@@ -293,11 +300,11 @@ func _populate_wheel_card(tile: Button, index: int, slot_label: String, tire: Di
 		return
 
 	var dmg_tags := _tire_damage_tags(tire)
-	var view_dim := 104.0 if not dmg_tags.is_empty() else (114.0 if not slot_label.is_empty() else 128.0)
+	var view_dim := 88.0 if not dmg_tags.is_empty() else (98.0 if not slot_label.is_empty() else 112.0)
 	var view := _wheel_view(index, false, Vector2(view_dim, view_dim))
 	view.name = "WheelView"
 	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	view.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	vbox.add_child(view)
 
 	var sep := ColorRect.new()
@@ -550,7 +557,7 @@ func _wheel_view(index: int, live_update: bool = false, dimensions: Vector2 = WH
 		tire_at(index),
 		dimensions,
 		Vector3.ZERO,
-		false,
+		true,
 		mode,
 		false
 	)
@@ -850,15 +857,33 @@ func activate() -> void:
 			dialog.popup_centered()
 		else:
 			host._on_drop_action({"source_type":"mounted" if source<4 else "spare","index":source if source<4 else source-5,"tire":tire_at(source)},"mounted" if selected<4 else "spare",selected if selected<4 else selected-5)
+	_refresh_wheel_states()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		var data: Variant = get_viewport().gui_get_drag_data()
+		if data is Dictionary and data.get("slot", -1) in [0, 1, 2, 3, 5, 6]:
+			_drag_wheel = data.slot
+			_refresh_wheel_states()
+	elif what == NOTIFICATION_DRAG_END and _drag_wheel >= 0:
+		_drag_wheel = -1
+		_refresh_wheel_states()
+
+
+func _refresh_wheel_states() -> void:
 	for b in buttons:
-		b.modulate = Color("e5a93c") if b.index == held else (Color("8bdfac") if held>=0 and compatible(held,b.index) else Color.WHITE)
+		if not is_instance_valid(b):
+			continue
+		if b.index in [0, 1, 2, 3, 5, 6]:
+			b.refresh_wheel()
+		else:
+			b.modulate = Color("e5a93c") if b.index == held else (Color("8bdfac") if held>=0 and compatible(held,b.index) else Color.WHITE)
 
 func cancel_transfer() -> bool:
 	var was := held >= 0
 	held = -1
-	for b in buttons:
-		if is_instance_valid(b):
-			b.modulate = Color.WHITE
+	_refresh_wheel_states()
 	return was
 
 
@@ -1033,6 +1058,21 @@ class PartDragPreview extends HeldPreviewScript:
 class ServiceSlot extends Button:
 	var workshop: VBoxContainer
 	var index: int
+	var damaged := false
+
+	func refresh_wheel() -> void:
+		var src: int = workshop._drag_wheel if workshop._drag_wheel >= 0 else workshop.held
+		var over: bool = is_hovered() or (has_focus() and workshop._drag_wheel < 0)
+		var mode := "damage" if damaged else "idle"
+		if src == index:
+			mode = "held"
+		elif src >= 0:
+			mode = ("target" if over else "valid") if workshop.compatible(src, index) else "blocked"
+		elif over:
+			mode = "focus" if has_focus() else "hover"
+		var view := find_child("WheelView", true, false) as SubViewportContainer
+		Tire3DViewScript.Highlight.style(self, view, mode)
+
 	func _get_drag_data(_pos: Vector2) -> Variant:
 		if workshop.tire_at(index).is_empty() and not workshop.tool_available(index): return null
 		var preview := PartDragPreview.new()

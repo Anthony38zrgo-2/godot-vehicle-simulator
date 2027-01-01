@@ -489,40 +489,17 @@ class GarageTireSlot3D extends Control:
 		var is_selected := sel_id > 0 and tire_id == sel_id
 		var is_focused := focus_path == my_path
 
-		var sb := RallyUITheme.make_flat_panel(
-			RallyUITheme.BG_HOVER if (_hovered or is_selected) else RallyUITheme.BG_CARD,
-			RallyUITheme.BORDER_CARD,
-			1,
-			RallyUITheme.CORNER_RADIUS
-		)
-
+		var mode := "focus" if is_focused else ("hover" if _hovered else "idle")
 		var drag_id := board._active_drag_tire_id
 		if drag_id > 0:
 			if drag_id == tire_id:
-				sb.bg_color = Color("#2a2010")
-				sb.border_color = RallyUITheme.ACCENT_RALLY
-				sb.set_border_width_all(2)
+				mode = "held"
 			else:
-				var check_res: Dictionary = g.call("can_pool_drop_from_id", drag_id, slot_kind, slot_index)
-				if bool(check_res.get("ok", false)):
-					sb.bg_color = Color("#193627") if _hovered else Color("#13281d")
-					sb.border_color = RallyUITheme.STATUS_SUCCESS
-					sb.set_border_width_all(2)
-				else:
-					sb.bg_color = Color("#241216")
-					sb.border_color = Color(RallyUITheme.STATUS_DANGER, 0.55)
-					sb.set_border_width_all(1)
+				var result: Dictionary = g.call("can_pool_drop_from_id", drag_id, slot_kind, slot_index)
+				mode = ("target" if _hovered else "valid") if result.get("ok", false) else "blocked"
 		elif is_selected:
-			sb.bg_color = Color("#2a2010")
-			sb.border_color = RallyUITheme.ACCENT_RALLY
-			sb.set_border_width_all(2)
-		elif is_focused:
-			sb.border_color = RallyUITheme.BORDER_FOCUS
-			sb.set_border_width_all(2)
-		elif _hovered:
-			sb.border_color = RallyUITheme.BORDER_HOVER
-
-		panel_bg.add_theme_stylebox_override("panel", sb)
+			mode = "held"
+		Tire3DViewScript.Highlight.style(panel_bg, wheel_view, mode)
 
 	func _gui_input(event: InputEvent) -> void:
 		if not visible or board == null or not is_instance_valid(board.garage):
