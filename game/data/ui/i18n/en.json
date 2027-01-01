@@ -215,6 +215,10 @@
     "hint": "Light per-camera adjustments · Saved automatically"
   },
   "controls": {
+    "transmission": "Transmission",
+    "manual": "Manual",
+    "automatic": "Automatic",
+    "auto_hint": "Stopped, gas released: down for R, up for 1st.",
     "hold_reset": "RESET CAR",
     "reserved": "Inactive on stage",
     "title": "CONTROLS",
@@ -244,7 +248,7 @@
       "Shift Up": "Shift up",
       "Shift Down": "Shift down",
       "Toggle Headlights": "Headlights",
-      "Toggle Transmission": "Automatic transmission",
+      "Toggle Transmission": "Toggle transmission (stage)",
       "Toggle Traction Control": "Traction control",
       "aid_1": "Stability control",
       "aid_2": "ABS",

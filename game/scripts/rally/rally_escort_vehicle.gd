@@ -235,6 +235,7 @@ func apply_setup_values(values: Dictionary) -> Dictionary:
 	var result := simulation.apply_setup_values(effective)
 	if not bool(result.get("ok", false)):
 		return result
+	set_automatic_transmission(automatic_transmission)
 	if preserve_fuel:
 		simulation.thermal_model.fuel_remaining_litres = retained_fuel
 		result.values["fuel.initial_kg"] = retained_fuel * simulation.mass_model.fuel_density_kg_per_litre
@@ -1053,11 +1054,16 @@ func shift(delta_gears: int) -> void:
 	simulation.powertrain_model.request_shift(delta_gears)
 
 
+func set_automatic_transmission(enabled: bool) -> void:
+	automatic_transmission = enabled
+	simulation.powertrain_model.automatic_transmission = enabled
+	driving_assistance_state["automatic_transmission"] = enabled
+	simulation.reset_auto_shift()
+
+
 func toggle_driving_assistance(assistance_name: String) -> Dictionary:
 	if assistance_name == "automatic_transmission":
-		automatic_transmission = not automatic_transmission
-		simulation.powertrain_model.automatic_transmission = automatic_transmission
-		driving_assistance_state[assistance_name] = automatic_transmission
+		set_automatic_transmission(not automatic_transmission)
 	elif bool(simulation.assistance_available.get(assistance_name, false)):
 		driving_assistance_state[assistance_name] = not bool(driving_assistance_state.get(assistance_name, false))
 	match assistance_name:

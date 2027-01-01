@@ -50,7 +50,16 @@ var _haptics_joypad := -1
 var trigger_haptics := LongitudinalTriggerHapticsScript.new()
 var chassis_haptics := ChassisHapticsScript.new()
 
+func apply_transmission_preference() -> void:
+	_reverse_requested = false
+	if vehicle != null and is_inside_tree():
+		var bindings := get_node_or_null("/root/InputBindings")
+		if bindings != null:
+			vehicle.set_automatic_transmission(bindings.automatic_transmission)
+
+
 func arm_start_handbrake() -> void:
+	apply_transmission_preference()
 	start_handbrake_held = true
 	throttle_release_value = 0.0
 	brake_release_value = 0.0
@@ -73,6 +82,7 @@ func _ready() -> void:
 		push_error("Rally input controller cannot resolve its vehicle: " + str(vehicle_path))
 		set_physics_process(false)
 		return
+	call_deferred("apply_transmission_preference")
 	set_spawn_pose(vehicle.global_position, vehicle.global_rotation.y)
 	steering_return_speed_pending = true
 	if not vehicle.tyre_contact_impact.is_connected(_on_vehicle_tyre_contact_impact):
@@ -161,6 +171,8 @@ func _physics_process(delta: float) -> void:
 	var clutch_value := clampf(action_strength(action_clutch) + handbrake_value, 0.0, 1.0)
 	process_transmission_controls()
 	process_assistance_controls()
+	if vehicle.automatic_transmission:
+		request_automatic_direction(throttle_value, Input.is_action_just_pressed(action_shift_down), Input.is_action_just_pressed(action_shift_up))
 	var next_gear := resolve_manual_gear_request()
 	var connected_pads := Input.get_connected_joypads()
 	vehicle.throttle_input = throttle_value
@@ -339,6 +351,7 @@ func apply_steering_return_speed() -> void:
 
 func process_transmission_controls() -> void:
 	if Input.is_action_just_pressed(action_toggle_transmission):
+		_reverse_requested = false
 		emit_assistance_state(vehicle.toggle_driving_assistance("automatic_transmission"))
 	if Input.is_action_just_pressed(action_toggle_traction_control):
 		emit_assistance_state(vehicle.toggle_driving_assistance("traction_control"))
@@ -399,6 +412,30 @@ func _cancel_reset() -> void:
 	_reset_elapsed = 0.0
 	if is_instance_valid(_reset_indicator):
 		_reset_indicator.hide()
+
+
+func request_automatic_direction(gas: float, down: bool, up: bool) -> void:
+	var pm := vehicle.simulation.powertrain_model
+	if pm.shift_phase != "idle":
+		return
+	var stopped := _can_select_reverse()
+	if stopped and gas <= 0.01 and down != up:
+		if down and pm.current_gear in [0, 1]:
+			pm.set_gear(-1)
+			return
+		if up and pm.current_gear == -1:
+			pm.set_gear(1)
+			return
+	if pm.current_gear != 0:
+		return
+	if stopped:
+		pm.set_gear(1)
+	elif vehicle.linear_velocity.dot(-vehicle.global_basis.z) > 0.0:
+		var speed := Vector2(vehicle.linear_velocity.x, vehicle.linear_velocity.z).length()
+		for gear in range(1, pm.maximum_forward_gear + 1):
+			if vehicle.simulation.road_rpm(speed, gear) < pm.maximum_rpm * 0.85:
+				pm.set_gear(gear)
+				break
 
 
 func resolve_manual_gear_request() -> int:

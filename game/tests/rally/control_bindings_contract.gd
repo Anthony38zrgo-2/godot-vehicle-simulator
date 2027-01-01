@@ -61,7 +61,19 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var controls = view.controls
-	check(controls.keys[0].has_focus(), "First key focused")
+	check(controls.transmission.has_focus(), "Transmission focused")
+	check(not service.automatic_transmission, "Manual default")
+	controls.transmission.pressed.emit()
+	check(service.automatic_transmission, "Automatic selected")
+	for fraction in [0.25, 0.75]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = controls.transmission.global_position + controls.transmission.size * Vector2(fraction, 0.5)
+		for pressed in [true, false]:
+			click.pressed = pressed
+			root.push_input(click, true)
+		check(service.automatic_transmission == (fraction > 0.5), "Mouse segment")
+	controls.keys[0].grab_focus()
 	for action in service.input_profile.action_definitions:
 		if service.binding(action, false):
 			check(service.binding(action, true) != null, "Missing keyboard binding: " + action)
@@ -105,12 +117,24 @@ func run() -> void:
 	check(service.rebind(Bindings.CLUTCH, axis) == "", "Axis capture")
 	service.free()
 	service = Bindings.new(path)
+	check(service.automatic_transmission, "Automatic persisted")
 	controls.bindings = service
 	check(key.is_action_pressed(camera) and b.is_action_pressed(camera), "Both devices survive reload")
 	check(service.binding(Bindings.CLUTCH, false) != null and service.binding(Bindings.CLUTCH, false).axis_value == -1, "Signed axis survives reload")
 	check(service.restore_defaults() == "" and y.is_action_pressed(camera), "Restore defaults")
+	check(service.automatic_transmission, "Restore keeps mode")
 	service.free()
 	view.free()
+	for value in ["", ', "automatic_transmission": "false"']:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string('{"schema_version":1,"actions":{}' + value + '}')
+		file.close()
+		service = Bindings.new(path)
+		check(not service.automatic_transmission, "Legacy or invalid preference")
+		service.free()
+	service = Bindings.new(path + "/invalid.json")
+	check(service.set_automatic_transmission(true) == "error" and not service.automatic_transmission, "Failed write preserves mode")
+	service.free()
 	var controller := TestController.new()
 	root.add_child(controller)
 	var car := RallyEscortVehicle.new()

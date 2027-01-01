@@ -3467,7 +3467,8 @@ func step(body: RigidBody3D, state: PhysicsDirectBodyState3D, inputs: Dictionary
 			substep_audit["fuel_integrated_s"] = float(substep_audit["fuel_integrated_s"]) + _fuel_elapsed
 		_flush_fuel_work()
 	if bool(inputs.get("automatic_transmission", false)):
-		_update_automatic_shift(float(inputs.get("throttle", 0.0)))
+		_update_automatic_shift(dt, float(inputs.get("throttle", 0.0)), float(inputs.get("brake", 0.0)),
+			Vector2(velocity.x, velocity.z).length(), float(inputs.get("handbrake", 0.0)) > 0.05 or float(inputs.get("clutch", 1.0)) < 0.95)
 	publication_sequence += 1
 	if publication_sequence == 240:
 		print(
@@ -4009,19 +4010,53 @@ func _wheel_steer_angle(index: int, input_value: float) -> float:
 	return lerp_angle(center_angle, correction, clampf(ackermann, 0.0, 1.0))
 
 
-func _update_automatic_shift(throttle: float) -> void:
-	if not powertrain_model.automatic_transmission or powertrain_model.shift_remaining_seconds > 0.0:
+var _auto_wait := 0.0
+var _auto_demand := 0.0
+
+
+func reset_auto_shift() -> void:
+	_auto_wait = 0.0
+	_auto_demand = 0.0
+
+
+func road_rpm(speed: float, gear: int) -> float:
+	return speed * 60.0 / (TAU * wheel_radii[0]) * powertrain_model.final_drive_ratio * powertrain_model.gear_ratios[gear - 1]
+
+
+func _update_automatic_shift(dt: float, throttle: float, brake: float, speed: float, held: bool) -> void:
+	var pm := powertrain_model
+	var gear := pm.current_gear
+	if pm.shift_phase != "idle":
+		_auto_wait = 0.4
+		_auto_demand = 0.0
 		return
-	var normalized_rpm := powertrain_model.engine_rpm / maxf(powertrain_model.maximum_rpm, 1.0)
-	if powertrain_model.current_gear == 0 and absf(wheel_spins[2]) * wheel_radii[2] > 1.0:
-		powertrain_model.set_gear(1)
-	elif (
-		powertrain_model.current_gear < powertrain_model.maximum_forward_gear
-		and normalized_rpm > (0.90 if throttle > 0.65 else 0.70)
-	):
-		powertrain_model.request_shift(1)
-	elif powertrain_model.current_gear > 1 and normalized_rpm < 0.34:
-		powertrain_model.request_shift(-1)
+	_auto_wait = maxf(0.0, _auto_wait - dt)
+	var grounded := 0
+	for load in wheel_loads:
+		if load > 50.0:
+			grounded += 1
+	if not pm.automatic_transmission or gear < 1 or held or grounded < 2:
+		_auto_demand = 0.0
+		return
+	var rpm := pm.engine_rpm / pm.maximum_rpm
+	var road := road_rpm(speed, gear) / pm.maximum_rpm
+	var threshold := 0.90 if throttle > 0.65 else 0.70
+	var direction := 0
+	if gear > 1 and (rpm < 0.48 or brake > 0.1 or speed < 2.0) and road < 0.34 and road_rpm(speed, gear - 1) < pm.maximum_rpm * 0.90:
+		if _auto_wait <= 0.0 or brake > 0.55 or speed < 2.0:
+			direction = -1
+	elif gear < pm.maximum_forward_gear and _auto_wait <= 0.0 and brake < 0.1 and throttle > 0.05:
+		if gear == 1 and rpm > 0.96 and road > 0.42:
+			# Sustained wheelspin on launch. Let second gear reduce wheel torque.
+			direction = 1
+		elif rpm >= threshold and road >= threshold * 0.8 and road_rpm(speed, gear + 1) > pm.maximum_rpm * 0.36:
+			direction = 1
+	if direction == 0 or direction * _auto_demand < 0.0:
+		_auto_demand = 0.0
+	_auto_demand += dt * direction
+	if absf(_auto_demand) + 0.000001 >= 0.10:
+		pm.request_shift(direction)
+		_auto_demand = 0.0
 
 
 func _surface_for_collider(collider: Variant) -> String:

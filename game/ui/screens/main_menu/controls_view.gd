@@ -12,6 +12,8 @@ var keys: Array[Button] = []
 var pads: Array[Button] = []
 var labels := {}
 var headings := {}
+var transmission := Button.new()
+var transmission_label: Label
 var reset := Button.new()
 var notice: Label
 var scroll: ScrollContainer
@@ -26,6 +28,15 @@ var swap_source := ""
 func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 8)
+	var mode := _row(self)
+	transmission_label = _label(mode)
+	mode.add_child(transmission)
+	transmission.custom_minimum_size.x = 392
+	Styles.apply_tone_button(transmission, "chrome", 15)
+	transmission.pressed.connect(func(): _select_mode(not bindings.automatic_transmission))
+	transmission.gui_input.connect(_mode_input)
+	transmission.focus_entered.connect(_mode_hint)
+	transmission.focus_exited.connect(func(): notice.text = I18n.t("controls.hint"))
 	var header := _row(self)
 	for id in ["action", "keyboard", "gamepad"]:
 		var label := _label(header)
@@ -108,16 +119,47 @@ func _cell(row: Control, action: String, key: bool) -> Button:
 
 
 func wire_focus(tab: Button, back: Button) -> void:
+	transmission.focus_neighbor_top = transmission.get_path_to(tab)
+	transmission.focus_neighbor_bottom = transmission.get_path_to(keys[0])
 	for column in [keys, pads]:
 		Focus.wire_vertical_cycle(column + [reset])
-		column[0].focus_neighbor_top = column[0].get_path_to(tab)
+		column[0].focus_neighbor_top = column[0].get_path_to(transmission)
 	for key in keys:
 		key.focus_neighbor_left = key.get_path_to(tab)
 	reset.focus_neighbor_left = reset.get_path_to(tab)
 	reset.focus_neighbor_bottom = reset.get_path_to(back)
 
 
+func _mode_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		transmission.accept_event()
+		if event.pressed:
+			_select_mode(event.position.x >= transmission.size.x * 0.5)
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		transmission.accept_event()
+		_select_mode(event.is_action_pressed("ui_right"))
+
+
+func _mode_hint() -> void:
+	notice.text = I18n.t("controls.auto_hint" if bindings.automatic_transmission else "controls.hint")
+
+
+func _select_mode(enabled: bool) -> void:
+	if confirming or swap_event != null or not pending.is_empty():
+		return
+	var result: String = bindings.set_automatic_transmission(enabled)
+	refresh()
+	if result.is_empty():
+		_mode_hint()
+	else:
+		notice.text = I18n.t("controls.error")
+
+
 func refresh() -> void:
+	transmission_label.text = I18n.t("controls.transmission")
+	var manual := I18n.t("controls.manual")
+	var automatic := I18n.t("controls.automatic")
+	transmission.text = ("%s      |      [ %s ]" if bindings.automatic_transmission else "[ %s ]      |      %s") % [manual, automatic]
 	for id in headings:
 		headings[id].text = I18n.t("controls." + id)
 	var index := 0

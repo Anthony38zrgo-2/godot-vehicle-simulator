@@ -215,6 +215,10 @@
     "hint": "Ajustes ligeros por cámara · Se guardan automáticamente"
   },
   "controls": {
+    "transmission": "Transmisión",
+    "manual": "Manual",
+    "automatic": "Automático",
+    "auto_hint": "En parado, sin gas: bajar para R, subir para 1.ª",
     "hold_reset": "RESTABLECER COCHE",
     "reserved": "Sin función en pista",
     "title": "CONTROLES",
@@ -244,7 +248,7 @@
       "Shift Up": "Subir marcha",
       "Shift Down": "Bajar marcha",
       "Toggle Headlights": "Luces",
-      "Toggle Transmission": "Cambio automático",
+      "Toggle Transmission": "Alternar transmisión (tramo)",
       "Toggle Traction Control": "Control de tracción",
       "aid_1": "Control de estabilidad",
       "aid_2": "ABS",

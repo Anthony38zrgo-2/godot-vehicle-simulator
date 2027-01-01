@@ -290,7 +290,7 @@ func _entry() -> Control:
 		return camera.first_focus()
 	if sound.visible:
 		return sound.preset
-	return controls.keys[0] if controls.visible else language_option
+	return controls.transmission if controls.visible else language_option
 
 
 func wire_focus() -> void:

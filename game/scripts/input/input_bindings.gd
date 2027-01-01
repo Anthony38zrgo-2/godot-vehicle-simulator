@@ -43,6 +43,7 @@ const USER_PATH := "user://input_bindings.json"
 var input_profile: InputProfile
 var _base: Dictionary
 var _changes: Dictionary = {}
+var automatic_transmission := false
 var _path: String
 var _contexts := {}
 var hold_seconds := {}
@@ -74,6 +75,8 @@ func _init(path := USER_PATH) -> void:
 		var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if saved is Dictionary and saved.get("schema_version") == 1 and saved.get("actions") is Dictionary:
 			_changes = saved.actions
+			if saved.get("automatic_transmission") is bool:
+				automatic_transmission = saved.automatic_transmission
 	var candidate := _profile_with(_changes)
 	if candidate == null:
 		push_warning("Invalid control overrides. Using default bindings.")
@@ -215,7 +218,11 @@ func restore_defaults() -> String:
 	return _save({})
 
 
-func _save(changes: Dictionary) -> String:
+func set_automatic_transmission(enabled: bool) -> String:
+	return _save(_changes, enabled)
+
+
+func _save(changes: Dictionary, automatic := automatic_transmission) -> String:
 	var candidate := _profile_with(changes)
 	if candidate == null:
 		return "error"
@@ -223,10 +230,11 @@ func _save(changes: Dictionary) -> String:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return "error"
-	var ok := file.store_string(JSON.stringify({"schema_version": 1, "actions": changes}, "  "))
+	var ok := file.store_string(JSON.stringify({"schema_version": 1, "actions": changes, "automatic_transmission": automatic}, "  "))
 	file.close()
 	if not ok or DirAccess.rename_absolute(temp, _path) != OK:
 		return "error"
+	automatic_transmission = automatic
 	_changes = changes
 	_apply(candidate)
 	return ""
