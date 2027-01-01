@@ -486,7 +486,8 @@ func load_cdi_asphalt(snow_station: float, keep_ticlio_roadside_snow: bool = fal
 		rail.cull_mode = BaseMaterial3D.CULL_DISABLED
 		rail.disable_fog = true
 		rail.roughness = 0.64
-		_guardrail_materials[layer] = ObjectMaterial.from_standard(rail)
+		rail.resource_name = layer
+		_guardrail_materials[layer] = ObjectMaterial.cached(rail, _object_materials)
 	return true
 
 

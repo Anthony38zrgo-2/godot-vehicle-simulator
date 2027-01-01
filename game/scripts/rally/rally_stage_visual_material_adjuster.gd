@@ -137,8 +137,9 @@ func adjust_node(node: Node) -> void:
 					adjusted_surface_count += 1
 				else:
 					adjust_material(base_mat)
-					if _is_stage_object(str(mesh_instance.name).to_lower(), base_mat.resource_name.to_lower()):
-						var object_mat := ObjectMaterial.cached(base_mat, object_materials)
+					var rail := ObjectMaterial.is_guardrail(mesh_name) or ObjectMaterial.is_guardrail(base_mat.resource_name)
+					if rail or _is_stage_object(mesh_name, base_mat.resource_name.to_lower()):
+						var object_mat := ObjectMaterial.cached(base_mat, object_materials, false, rail)
 						if object_mat != base_mat:
 							mesh_instance.set_surface_override_material(surface_index, object_mat)
 	for child in node.get_children():

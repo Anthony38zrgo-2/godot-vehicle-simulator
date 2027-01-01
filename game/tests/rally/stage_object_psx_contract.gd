@@ -53,6 +53,7 @@ func _run() -> void:
 	var finish_post := _add_box(stage, "Meta_R_soporte_1", "Meta negro", Vector3.ZERO, Vector3.ONE)
 	var classic_finish := _add_box(stage, "ClassicSign", "fin_gate_finish.001", Vector3.ZERO, Vector3.ONE)
 	var checkpoint := _add_box(stage, "Checkpoint", "checkpoint", Vector3(0.0, 5.0, 0.0), Vector3.ONE)
+	var rail := _add_box(stage, "Guardarrail_L_150", "arm_1b", Vector3.ZERO, Vector3.ONE)
 	var adjuster := RallyStageVisualMaterialAdjuster.new()
 	adjuster.adjust_node(stage)
 	adjuster.free()
@@ -72,6 +73,21 @@ func _run() -> void:
 	var person := people.front() as Sprite3D if not people.is_empty() else null
 	var person_mat := person.material_override as ShaderMaterial if person != null else null
 	var ok := house_mat != null and person_mat != null and terrain.get_active_material(0) is StandardMaterial3D and mountain.get_active_material(0) is StandardMaterial3D
+	var rail_mat := rail.get_active_material(0) as ShaderMaterial
+	ok = ok and rail_mat != null and rail_mat.get_shader_parameter("psx_snap_strength") == 0.0
+	var shared := StandardMaterial3D.new()
+	var cache := {}
+	var fence := ObjectMaterial.cached(shared, cache) as ShaderMaterial
+	var barrier := ObjectMaterial.cached(shared, cache, false, true) as ShaderMaterial
+	ok = ok and fence.get_shader_parameter("psx_snap_strength") > 0.0
+	ok = ok and barrier.get_shader_parameter("psx_snap_strength") == 0.0
+	ok = ok and barrier.get_shader_parameter("psx_affine_strength") == fence.get_shader_parameter("psx_affine_strength")
+	for layer in ["arm_1a", "arm_1b", "arm_1a_reverse", "Guardrail.001"]:
+		var panel := StandardMaterial3D.new()
+		panel.resource_name = layer
+		panel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		var converted := ObjectMaterial.cached(panel, cache) as ShaderMaterial
+		ok = ok and converted.get_shader_parameter("psx_snap_strength") == 0.0
 	var start_keeper := markers.get_node("StartMarker/Timekeeper") as Sprite3D
 	var finish_keeper := markers.get_node("FinishMarker/Timekeeper") as Sprite3D
 	var rider := markers.get_node("FinishMarker/MountedMarshal") as Sprite3D
